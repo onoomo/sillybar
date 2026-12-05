@@ -52,6 +52,16 @@ if [ ! -f "$TOOLS/za/zipalign" ]; then
   chmod +x "$TOOLS/za/zipalign"
   rm -rf "$TOOLS/bt" "$TOOLS/bt.zip"
 fi
+if [ ! -f "$TOOLS/apksigner.jar" ]; then
+  echo "=== 下载 apksigner (build-tools 33.0.2) ==="
+  curl -fsSL --retry 5 -o "$TOOLS/bt2.zip" \
+    "https://dl.google.com/android/repository/build-tools_r33.0.2-linux.zip"
+  unzip -o -q "$TOOLS/bt2.zip" -d "$TOOLS/bt2"
+  cp "$TOOLS/bt2/android-13/lib/apksigner.jar" "$TOOLS/apksigner.jar"
+  cp "$TOOLS/bt2/android-13/apksigner" "$TOOLS/apksigner"
+  chmod +x "$TOOLS/apksigner"
+  rm -rf "$TOOLS/bt2" "$TOOLS/bt2.zip"
+fi
 
 # ---- 1. 获取原版 APK（3 大分片合并）----
 if [ ! -f "$WORK/original.apk" ]; then
@@ -105,8 +115,8 @@ echo "=== [6/8] apktool 重打包 ==="
 rm -f "$WORK/unsigned.apk"
 java -jar "$TOOLS/apktool.jar" b "$WORK/decompiled" -o "$WORK/unsigned.apk"
 
-# ---- 7. 签名（测试签名，可换正式 keystore）----
-echo "=== [7/8] 签名 ==="
+# ---- 7. 准备 keystore（测试签名，可换正式 keystore）----
+echo "=== [7/8] 准备签名密钥 ==="
 KS="$ROOT/signing/test.jks"
 if [ ! -f "$KS" ]; then
   mkdir -p "$ROOT/signing"
@@ -115,18 +125,23 @@ if [ ! -f "$KS" ]; then
     -storepass 123456 -keypass 123456 \
     -dname "CN=SillyTavern CI, OU=CI, O=CI, L=NA, ST=NA, C=CN" >/dev/null 2>&1
 fi
-cp "$WORK/unsigned.apk" "$OUT/SillyTavern-v1.6-online.apk"
-jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
-  -keystore "$KS" -storepass 123456 \
-  "$OUT/SillyTavern-v1.6-online.apk" sillytavern >/dev/null 2>&1
 
-# ---- 7.5 zipalign 对齐（jarsigner 签名后必须对齐，否则安装报
+# ---- 7.5 zipalign 对齐（必须在签名前！否则安装报
 #      INSTALL_FAILED_INVALID_APK: Failed to extract native libraries, res=-2）----
-echo "=== [7.5/8] zipalign 页对齐 ==="
-cp "$OUT/SillyTavern-v1.6-online.apk" "$WORK/aligned.apk"
-LD_LIBRARY_PATH="$TOOLS/za/lib64" "$TOOLS/za/zipalign" -p -f 4 "$OUT/SillyTavern-v1.6-online.apk" "$WORK/aligned.apk"
-mv "$WORK/aligned.apk" "$OUT/SillyTavern-v1.6-online.apk"
-echo "  zipalign 完成，.so 已按 4096 对齐"
+echo "=== [7.5/8] zipalign 页对齐（签名前）==="
+LD_LIBRARY_PATH="$TOOLS/za/lib64" "$TOOLS/za/zipalign" -p -f 4 \
+  "$WORK/unsigned.apk" "$WORK/aligned.apk"
+
+# ---- 7.6 apksigner 签名（v2/v3，高版本 Android 必需；jarsigner 只有 v1 会报
+#      INSTALL_PARSE_FAILED_NO_CERTIFICATES: No signature version 2）----
+echo "=== [7.6/8] apksigner 签名 (v2/v3) ==="
+cp "$WORK/aligned.apk" "$OUT/SillyTavern-v1.6-online.apk"
+java -jar "$TOOLS/apksigner.jar" sign \
+  --ks "$KS" --ks-key-alias sillytavern \
+  --ks-pass pass:123456 --key-pass pass:123456 \
+  --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+  "$OUT/SillyTavern-v1.6-online.apk"
+echo "  apksigner 签名完成"
 
 # ---- 8. 校验产物 ----
 echo "=== [8/8] 产物校验 ==="
@@ -138,7 +153,7 @@ if unzip -l "$OUT/SillyTavern-v1.6-online.apk" | grep -q 'assets/runtime.zip'; t
 else
   echo "  内置 runtime.zip: 已移除 OK"
 fi
-jarsigner -verify "$OUT/SillyTavern-v1.6-online.apk" 2>&1 | tail -1
+java -jar "$TOOLS/apksigner.jar" verify --print-certs "$OUT/SillyTavern-v1.6-online.apk" 2>&1 | grep -iE "Verified using v2|Verified using v3|v2 scheme" | head -3
 # 校验 .so 页对齐（防止安装报 Failed to extract native libraries）
 python3 - "$OUT/SillyTavern-v1.6-online.apk" <<'PY'
 import sys, zipfile, struct
