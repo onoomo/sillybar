@@ -10,35 +10,37 @@
 
 ## 下载 APK
 
-GitHub 仓库单文件上限 100 MB，本 APK 有 118 MB，无法作为单个文件放进仓库，
-因此已切成 **12 个分片** 存放在 [`packs/1.0.0/`](packs/1.0.0/)：
+GitHub 单文件上限约 50 MB，本 APK 118 MB，已切成 **3 个大分片**（每片约 39 MB）放在
+[`packs/1.0.0/`](packs/1.0.0/)：`apk-part-0`、`apk-part-1`、`apk-part-2`。
 
-直接下载基址：
-`https://raw.githubusercontent.com/onoomo/sillybar/main/packs/1.0.0/`
+下载基址：`https://raw.githubusercontent.com/onoomo/sillybar/main/packs/1.0.0/`
 
-### 一键合并（Python）
+### 一键下载 + 合并（Python，推荐）
 
 ```bash
-# 在任意空目录执行，需 Python 3
 python3 - <<'PY'
 import urllib.request
 base = "https://raw.githubusercontent.com/onoomo/sillybar/main/packs/1.0.0/"
 with open("SillyTavern-v1.6-slim.apk", "wb") as out:
-    for i in range(12):
-        name = f"1.0.0.part{i:02d}"
-        print("downloading", name)
-        out.write(urllib.request.urlopen(base + name).read())
+    for i in range(3):
+        print("downloading apk-part-%d" % i)
+        out.write(urllib.request.urlopen(base + "apk-part-%d" % i).read())
 print("done -> SillyTavern-v1.6-slim.apk")
 PY
 ```
 
 合并后校验 MD5：`b16971f6790ab710d06b5e29c5ccb1fd`
 
-### 一键合并（Windows 命令行）
+### Windows 命令行合并
+
+先下载 3 个文件到同一目录，然后：
 
 ```bat
-copy /b 1.0.0.part00+1.0.0.part01+1.0.0.part02+1.0.0.part03+1.0.0.part04+1.0.0.part05+1.0.0.part06+1.0.0.part07+1.0.0.part08+1.0.0.part09+1.0.0.part10+1.0.0.part11 SillyTavern-v1.6-slim.apk
+copy /b apk-part-0+apk-part-1+apk-part-2 SillyTavern-v1.6-slim.apk
 ```
+
+> 兼容：`packs/1.0.0/` 里还保留了旧版 12 片（`1.0.0.part00`~`part11`）+ `manifest.json`，
+> 供 App 内在线下载使用，效果相同。
 
 ## 安装
 
