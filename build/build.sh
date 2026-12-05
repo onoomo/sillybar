@@ -41,6 +41,17 @@ if [ ! -f "$TOOLS/r8.jar" ]; then
   curl -fsSL --retry 5 -o "$TOOLS/r8.jar" \
     "https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.3.37/r8-8.3.37.jar"
 fi
+if [ ! -f "$TOOLS/za/zipalign" ]; then
+  echo "=== 下载 zipalign (build-tools 33.0.2) ==="
+  curl -fsSL --retry 5 -o "$TOOLS/bt.zip" \
+    "https://dl.google.com/android/repository/build-tools_r33.0.2-linux.zip"
+  unzip -o -q "$TOOLS/bt.zip" -d "$TOOLS/bt"
+  mkdir -p "$TOOLS/za/lib64"
+  cp "$TOOLS/bt/android-13/zipalign" "$TOOLS/za/zipalign"
+  cp "$TOOLS/bt/android-13/lib64/libc++.so" "$TOOLS/bt/android-13/lib64/libc++.so.1" "$TOOLS/za/lib64/" 2>/dev/null || true
+  chmod +x "$TOOLS/za/zipalign"
+  rm -rf "$TOOLS/bt" "$TOOLS/bt.zip"
+fi
 
 # ---- 1. 获取原版 APK（3 大分片合并）----
 if [ ! -f "$WORK/original.apk" ]; then
@@ -109,6 +120,14 @@ jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
   -keystore "$KS" -storepass 123456 \
   "$OUT/SillyTavern-v1.6-online.apk" sillytavern >/dev/null 2>&1
 
+# ---- 7.5 zipalign 对齐（jarsigner 签名后必须对齐，否则安装报
+#      INSTALL_FAILED_INVALID_APK: Failed to extract native libraries, res=-2）----
+echo "=== [7.5/8] zipalign 页对齐 ==="
+cp "$OUT/SillyTavern-v1.6-online.apk" "$WORK/aligned.apk"
+LD_LIBRARY_PATH="$TOOLS/za/lib64" "$TOOLS/za/zipalign" -p -f 4 "$OUT/SillyTavern-v1.6-online.apk" "$WORK/aligned.apk"
+mv "$WORK/aligned.apk" "$OUT/SillyTavern-v1.6-online.apk"
+echo "  zipalign 完成，.so 已按 4096 对齐"
+
 # ---- 8. 校验产物 ----
 echo "=== [8/8] 产物校验 ==="
 SIZE=$(stat -c%s "$OUT/SillyTavern-v1.6-online.apk")
@@ -120,5 +139,21 @@ else
   echo "  内置 runtime.zip: 已移除 OK"
 fi
 jarsigner -verify "$OUT/SillyTavern-v1.6-online.apk" 2>&1 | tail -1
+# 校验 .so 页对齐（防止安装报 Failed to extract native libraries）
+python3 - "$OUT/SillyTavern-v1.6-online.apk" <<'PY'
+import sys, zipfile, struct
+p=sys.argv[1]
+bad=[]
+with open(p,"rb") as f, zipfile.ZipFile(p) as z:
+    for i in z.infolist():
+        if not i.filename.endswith('.so'): continue
+        f.seek(i.header_offset); h=f.read(30)
+        nl,el=struct.unpack_from('<HH',h,26)
+        off=i.header_offset+30+nl+el
+        if off % 4096: bad.append((i.filename, off%4096))
+if bad:
+    print("  ERROR: .so 未页对齐:", bad); sys.exit(1)
+print("  .so 4096 页对齐: OK")
+PY
 echo ""
 echo "=== 构建完成: $OUT/SillyTavern-v1.6-online.apk ==="
