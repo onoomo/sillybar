@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# ============================================================
+# SillyBar 方案A（联网下载运行时版）可复现构建脚本
+#
+# 从仓库原有原版 APK 分片出发，重新构建出：
+#   - 移除内置 assets/runtime.zip
+#   - 注入 RuntimeFetcher 下载器（ghproxy 优先 → raw 回退）
+#   - 首次启动联网下载 49 分片 runtime（约49MB）
+#   - APK 体积约 50MB
+#
+# 用法（本地或 CI）:
+#   bash build.sh
+# 产物: out/SillyTavern-v1.6-online.apk
+# ============================================================
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+WORK="$ROOT/.work"
+OUT="$ROOT/out"
+REPO_RAW="https://raw.githubusercontent.com/onoomo/sillybar/main"
+
+echo "=== [0/8] 环境检查 ==="
+java -version 2>&1 | head -1
+python3 --version
+command -v curl >/dev/null && echo "curl ok"
+command -v javac >/dev/null && echo "javac ok"
+
+mkdir -p "$WORK" "$OUT"
+
+# ---- 工具准备（带缓存）----
+TOOLS="$ROOT/.tools"
+mkdir -p "$TOOLS"
+if [ ! -f "$TOOLS/apktool.jar" ]; then
+  echo "=== 下载 apktool 2.9.3 ==="
+  curl -fsSL --retry 5 -o "$TOOLS/apktool.jar" \
+    "https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar"
+fi
+if [ ! -f "$TOOLS/r8.jar" ]; then
+  echo "=== 下载 R8 (含 d8) ==="
+  curl -fsSL --retry 5 -o "$TOOLS/r8.jar" \
+    "https://repo1.maven.org/maven2/com/android/tools/r8/8.3.37/r8-8.3.37.jar"
+fi
+
+# ---- 1. 获取原版 APK（3 大分片合并）----
+if [ ! -f "$WORK/original.apk" ]; then
+  echo "=== [1/8] 下载原版 APK 分片并合并 ==="
+  for i in 0 1 2; do
+    curl -fsSL --retry 8 --retry-delay 3 -o "$WORK/apk-part-$i" \
+      "$REPO_RAW/packs/1.0.0/apk-part-$i"
+  done
+  cat "$WORK/apk-part-0" "$WORK/apk-part-1" "$WORK/apk-part-2" > "$WORK/original.apk"
+fi
+MD5=$(md5sum "$WORK/original.apk" | awk '{print $1}')
+echo "原版 APK MD5: $MD5 (期望 b16971f6790ab710d06b5e29c5ccb1fd)"
+if [ "$MD5" != "b16971f6790ab710d06b5e29c5ccb1fd" ]; then
+  echo "ERROR: 原版 APK MD5 不符"; exit 1
+fi
+
+# ---- 2. 干净反编译 ----
+echo "=== [2/8] apktool 反编译 ==="
+rm -rf "$WORK/decompiled"
+java -jar "$TOOLS/apktool.jar" d "$WORK/original.apk" -o "$WORK/decompiled" -f
+
+# ---- 3. 注入 smali 补丁 ----
+echo "=== [3/8] 注入下载逻辑到 smali ==="
+SMALI="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity.smali"
+python3 "$ROOT/patches/patch_smali.py" "$SMALI"
+
+# ---- 4. 编译下载器 Java → class → dex ----
+echo "=== [4/8] 编译 RuntimeFetcher → classes3.dex ==="
+rm -rf "$WORK/javac" "$WORK/d8out"
+mkdir -p "$WORK/javac" "$WORK/d8out"
+javac --release 8 -d "$WORK/javac" "$ROOT/src/com/sillytavern/mobile/RuntimeFetcher.java"
+java -cp "$TOOLS/r8.jar" com.android.tools.r8.D8 \
+  --min-api 24 --output "$WORK/d8out" \
+  "$WORK/javac/com/sillytavern/mobile/RuntimeFetcher.class"
+cp "$WORK/d8out/classes.dex" "$WORK/decompiled/classes3.dex"
+echo "  classes3.dex: $(stat -c%s "$WORK/decompiled/classes3.dex") bytes"
+
+# ---- 5. 移除内置 runtime.zip + 调整 apktool.yml ----
+echo "=== [5/8] 移除内置 runtime.zip ==="
+rm -f "$WORK/decompiled/assets/runtime.zip"
+python3 - "$WORK/decompiled/apktool.yml" <<'PY'
+import sys
+p=sys.argv[1]; s=open(p).read()
+s=s.replace('- assets/runtime.zip\n','')
+open(p,'w').write(s)
+print('  apktool.yml doNotCompress 已更新')
+PY
+
+# ---- 6. 重打包 ----
+echo "=== [6/8] apktool 重打包 ==="
+rm -f "$WORK/unsigned.apk"
+java -jar "$TOOLS/apktool.jar" b "$WORK/decompiled" -o "$WORK/unsigned.apk"
+
+# ---- 7. 签名（测试签名，可换正式 keystore）----
+echo "=== [7/8] 签名 ==="
+KS="$ROOT/signing/test.jks"
+if [ ! -f "$KS" ]; then
+  mkdir -p "$ROOT/signing"
+  keytool -genkeypair -v -keystore "$KS" -alias sillytavern \
+    -keyalg RSA -keysize 2048 -validity 10000 \
+    -storepass 123456 -keypass 123456 \
+    -dname "CN=SillyTavern CI, OU=CI, O=CI, L=NA, ST=NA, C=CN" >/dev/null 2>&1
+fi
+cp "$WORK/unsigned.apk" "$OUT/SillyTavern-v1.6-online.apk"
+jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+  -keystore "$KS" -storepass 123456 \
+  "$OUT/SillyTavern-v1.6-online.apk" sillytavern >/dev/null 2>&1
+
+# ---- 8. 校验产物 ----
+echo "=== [8/8] 产物校验 ==="
+SIZE=$(stat -c%s "$OUT/SillyTavern-v1.6-online.apk")
+echo "  产物大小: $((SIZE/1048576)) MB ($SIZE bytes)"
+unzip -l "$OUT/SillyTavern-v1.6-online.apk" | grep -q 'classes3.dex' && echo "  classes3.dex: OK"
+if unzip -l "$OUT/SillyTavern-v1.6-online.apk" | grep -q 'assets/runtime.zip'; then
+  echo "  ERROR: 仍含内置 runtime.zip"; exit 1
+else
+  echo "  内置 runtime.zip: 已移除 OK"
+fi
+jarsigner -verify "$OUT/SillyTavern-v1.6-online.apk" 2>&1 | tail -1
+echo ""
+echo "=== 构建完成: $OUT/SillyTavern-v1.6-online.apk ==="
