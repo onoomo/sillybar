@@ -13,6 +13,9 @@ on:
       - 'build/**'
       - '.github/workflows/build.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -65,6 +68,22 @@ jobs:
           name: SillyTavern-v1.6-online
           path: build/out/SillyTavern-v1.6-online.apk
           retention-days: 90
+
+      - name: Publish APK to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.0-online
+          name: 联网版 v1.1.0（约50MB）· 自构建
+          body: |
+            联网版（方案A）· GitHub Actions 自构建产物。
+            - 产物：SillyTavern-v1.6-online.apk（约50MB）
+            - 运行时：首次启动从 packs/runtime-1.19.1-slim/ 下载49分片（ghproxy优先 → raw回退），MD5 2a2287db30b1ffb9bb96794865fc6346
+            - 签名：测试签名，可独立安装；如需覆盖原版安装需把原 keystore 配到 Actions Secrets
+            - 每次 push build/** 自动重建并覆盖本 Release 的 APK
+          files: build/out/SillyTavern-v1.6-online.apk
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build summary
         run: |
