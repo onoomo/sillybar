@@ -37,8 +37,9 @@ if [ ! -f "$TOOLS/apktool.jar" ]; then
 fi
 if [ ! -f "$TOOLS/r8.jar" ]; then
   echo "=== 下载 R8 (含 d8) ==="
+  # R8 只在 Google Maven 仓库，不在 Maven Central（repo1.maven.org 会 404）
   curl -fsSL --retry 5 -o "$TOOLS/r8.jar" \
-    "https://repo1.maven.org/maven2/com/android/tools/r8/8.3.37/r8-8.3.37.jar"
+    "https://dl.google.com/dl/android/maven2/com/android/tools/r8/8.3.37/r8-8.3.37.jar"
 fi
 
 # ---- 1. 获取原版 APK（3 大分片合并）----
