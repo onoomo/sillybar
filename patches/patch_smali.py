@@ -66,19 +66,22 @@ def main():
     path = sys.argv[1]
     s = open(path, encoding='utf-8').read()
 
-    if MARK in s:
-        print("[skip] already patched"); return
+    # 每一步各自幂等，保证新增步骤对已 patch 过的文件也能生效
+    # 1) 方法开头注入下载调用
+    if 'RuntimeFetcher;->ensureRuntime' in s:
+        print("[skip] step1 download already injected")
+    else:
+        assert s.count(OLD1) == 1, "anchor1 count=%d" % s.count(OLD1)
+        s = s.replace(OLD1, NEW1)
 
-    # 1) 方法开头
-    assert s.count(OLD1) == 1, "anchor1 count=%d" % s.count(OLD1)
-    s = s.replace(OLD1, NEW1)
-
-    # 2) 输入源替换
+    # 2) 输入源替换（assets -> 下载文件）
     start = s.find(START2)
-    assert start > 0, "anchor2 start not found"
-    end = s.find(END2, start)
-    assert end > start, "anchor2 end not found"
-    s = s[:start] + NEW2 + s[end:]
+    if start < 0:
+        print("[skip] step2 input source already replaced")
+    else:
+        end = s.find(END2, start)
+        assert end > start, "anchor2 end not found"
+        s = s[:start] + NEW2 + s[end:]
 
     # 2.5) onCreate 开头注入 CrashLogger.install()（诊断版：崩溃写日志到 Download）
     oc_anchor = '''.method protected onCreate(Landroid/os/Bundle;)V
@@ -103,6 +106,36 @@ def main():
         print("[skip] crash logger already installed")
     else:
         print("[warn] onCreate anchor not found for crash logger")
+
+    # 4) 缩短启动页停留：showBrowser() 中 loadUrl 后固定延时 6000ms(0x1770)
+    #    才把 WebView 切到前台（隐藏"正在初始化..."启动页）。
+    #    改为 1800ms(0x708)：明显加快，仍给 WebView 首帧渲染留时间。
+    #    幂等：检测 0x708 已存在则跳过。
+    SPLASH_OLD = '''    const-wide/16 v2, 0x1770
+
+    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    .line 1268
+    return-void
+.end method
+
+.method private showError'''
+    SPLASH_NEW = '''    const-wide/16 v2, 0x708
+
+    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    .line 1268
+    return-void
+.end method
+
+.method private showError'''
+    if SPLASH_OLD in s:
+        s = s.replace(SPLASH_OLD, SPLASH_NEW, 1)
+        print("[ok] splash delay 6000ms -> 1800ms")
+    elif 'const-wide/16 v2, 0x708' in s:
+        print("[skip] splash delay already shortened")
+    else:
+        print("[warn] splash delay anchor not found")
 
     # 3) 提示文字（可选）：解压 -> 下载
     esc_old = ''.join('\\u%04x' % ord(c) if ord(c) > 127 else c
