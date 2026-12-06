@@ -80,6 +80,30 @@ def main():
     assert end > start, "anchor2 end not found"
     s = s[:start] + NEW2 + s[end:]
 
+    # 2.5) onCreate 开头注入 CrashLogger.install()（诊断版：崩溃写日志到 Download）
+    oc_anchor = '''.method protected onCreate(Landroid/os/Bundle;)V
+    .locals 2
+
+    .line 149
+    invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
+'''
+    oc_new = '''.method protected onCreate(Landroid/os/Bundle;)V
+    .locals 2
+
+    .line 149
+    invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
+
+    # [FIX-A] install crash logger (writes stack trace to /sdcard/Download/sillybar_crash.txt)
+    invoke-static {}, Lcom/sillytavern/mobile/CrashLogger;->install()V
+'''
+    if oc_anchor in s and 'CrashLogger;->install' not in s:
+        s = s.replace(oc_anchor, oc_new, 1)
+        print("[ok] crash logger installed in onCreate")
+    elif 'CrashLogger;->install' in s:
+        print("[skip] crash logger already installed")
+    else:
+        print("[warn] onCreate anchor not found for crash logger")
+
     # 3) 提示文字（可选）：解压 -> 下载
     esc_old = ''.join('\\u%04x' % ord(c) if ord(c) > 127 else c
                       for c in '首次启动，正在解压运行环境（约 130MB，仅需一次）…')
