@@ -83,6 +83,14 @@ echo "=== [2/8] apktool 反编译 ==="
 rm -rf "$WORK/decompiled"
 java -jar "$TOOLS/apktool.jar" d "$WORK/original.apk" -o "$WORK/decompiled" -f
 
+# ---- 2.5 应用自定义透明 PNG 图标 ----
+echo "=== [2.5/8] 应用透明 PNG 图标（去白底） ==="
+if [ -d "$ROOT/icons/res" ]; then
+  python3 "$ROOT/patches/apply_icon.py" "$WORK/decompiled" "$ROOT/icons/res"
+else
+  echo "  (未找到 icons/res，跳过图标替换，沿用原图标)"
+fi
+
 # ---- 3. 注入 smali 补丁 ----
 echo "=== [3/8] 注入下载逻辑到 smali ==="
 SMALI="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity.smali"

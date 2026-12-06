@@ -5,8 +5,10 @@ on:
   push:
     branches: [main]
     paths:
-      - 'src/**'
       - 'build.sh'
+      - 'src/**'
+      - 'patches/**'
+      - 'icons/**'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -34,14 +36,6 @@ jobs:
             https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
           sudo chmod +x /usr/local/bin/apktool
 
-      - name: Cache tools & downloads
-        uses: actions/cache@v4
-        with:
-          path: |
-            .tools
-            .work
-          key: sillybar-build-${{ runner.os }}-v2
-
       - name: Build APK
         run: bash build.sh
 
@@ -51,9 +45,7 @@ jobs:
           test -f out/SillyTavern-v1.6-online.apk
           SIZE=$(stat -c%s out/SillyTavern-v1.6-online.apk)
           echo "APK size: $((SIZE/1048576)) MB"
-          if [ $((SIZE/1048576)) -gt 70 ]; then
-            echo "ERROR: APK too large"; exit 1
-          fi
+          if [ $((SIZE/1048576)) -gt 70 ]; then echo "ERROR: APK too large"; exit 1; fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -65,14 +57,14 @@ jobs:
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0-fix
-          name: SillyBar 联网版 v1.2.0（闪退修复）
+          tag_name: v1.2.1
+          name: SillyBar 联网版 v1.2.1（去白底图标 + 移除Seraphina）
           body: |
-            ## 修复：启动闪退
-            - 根因：build.sh 漏打包匿名内部类 RuntimeFetcher$1，导致 NoClassDefFoundError
-            - 修复1：下载改为单线程顺序（移除 Callable 匿名类），并加断点续传
-            - 修复2：D8 打包全部 class，杜绝漏类
-            - 修复3：catch Throwable 兜底，Error 不再逃逸
+            ## v1.2.1 更新
+            - 应用透明去白底圆形图标（5档密度）
+            - 移除内置默认角色 Seraphina
+            - 单线程稳健下载 + 断点续传 + 异常兜底
+            - 修复启动闪退（D8打包全部class）
             - 注意：Gitee 仓库 ST-jianjing 需设为公开才有国内加速
           files: out/SillyTavern-v1.6-online.apk
           overwrite_files: true
