@@ -25,8 +25,10 @@ public final class RuntimeFetcher {
     private static final int PART_COUNT = 49;
     // v1.2.1: 移除内置默认角色 Seraphina 后重新打包的 runtime MD5
     private static final String EXPECT_MD5 = "355f709388acce1fbcadf5fe21af5c8e";
-    // v1.2.1 分片为 49 等分，首片约 877667 字节；旧版分片为 1MB，据此识别并作废旧分片
-    private static final long EXPECTED_FIRST_PART_SIZE = 877667L;
+    // v1.2.1 分片为 49 等分：总大小 43005668 字节
+    //   base=877666, remainder=34 → 前34片 877667，后15片 877666
+    // 逐片精确校验大小，防止断点续传复用旧版/损坏分片导致 MD5 不符
+    private static final long TOTAL_SIZE = 43005668L;
     private static final int CONNECT_TIMEOUT = 10000;
     private static final int READ_TIMEOUT = 30000;
 
@@ -57,19 +59,31 @@ public final class RuntimeFetcher {
             throw new IOException("无法创建分片目录: " + partsDir);
         }
 
-        // 【修复】单线程顺序下载；已存在的分片跳过，实现断点续传。
-        // 若首片大小是旧版 1MB(1048576)，说明是旧 runtime 的残留分片，全部作废重下。
-        File firstPart = partFile(partsDir, 0);
-        if (firstPart.isFile() && firstPart.length() != EXPECTED_FIRST_PART_SIZE) {
-            log("检测到旧版分片，清除后重新下载");
-            cleanParts(partsDir);
-        }
+        // 【修复 v1.2.3】断点续传时逐片校验精确大小， ANY 片不符即重下该片。
+        // 旧逻辑只检查首片，若首片恰好是新版大小而其他片是旧版残留，
+        // 会误用旧分片导致合并 MD5 不符。现在每片都按 expectedPartSize 校验。
+        int reused = 0, redownloaded = 0;
         for (int i = 0; i < PART_COUNT; i++) {
             File pf = partFile(partsDir, i);
-            if (pf.isFile() && pf.length() > 0) continue;
+            long expect = expectedPartSize(i);
+            if (pf.isFile() && pf.length() == expect) {
+                reused++;
+                continue; // 大小完全正确，可安全复用
+            }
+            if (pf.isFile()) {
+                log("分片 " + i + " 大小不符(" + pf.length() + "!=" + expect + ")，重新下载");
+                pf.delete();
+            }
             downloadPart(i, partsDir);
+            // 下载后再校验一次大小
+            if (!pf.isFile() || pf.length() != expect) {
+                throw new IOException("分片 " + i + " 下载后大小异常(" +
+                    (pf.isFile() ? pf.length() : -1) + "!=" + expect + ")");
+            }
+            redownloaded++;
             log("分片 " + (i + 1) + "/" + PART_COUNT + " 完成");
         }
+        log("分片校验完成: 复用 " + reused + " 片, 重下 " + redownloaded + " 片");
 
         // 按序合并到临时文件（顺序必须与分片序号一致）
         File tmp = new File(target.getAbsolutePath() + ".download");
@@ -91,7 +105,10 @@ public final class RuntimeFetcher {
         }
 
         // 整体 MD5 校验
-        if (!md5Matches(tmp)) {
+        String actualMd5 = md5Of(tmp);
+        if (!EXPECT_MD5.equals(actualMd5)) {
+            log("MD5不符! 实际=" + actualMd5 + " 期望=" + EXPECT_MD5 +
+                " 合并大小=" + tmp.length() + "(期望" + TOTAL_SIZE + ")");
             tmp.delete();
             cleanParts(partsDir);
             throw new IOException("运行环境下载校验失败(MD5不符)，请检查网络后重试");
@@ -107,6 +124,14 @@ public final class RuntimeFetcher {
 
     private static File partFile(File dir, int idx) {
         return new File(dir, String.format("runtime-1.19.1-slim.part%03d", idx));
+    }
+
+    /** 第 i 片的精确大小：49 等分，前 48 片 877667，最后一片 877666。 */
+    private static long expectedPartSize(int idx) {
+        long base = TOTAL_SIZE / PART_COUNT;      // 877666
+        long remainder = TOTAL_SIZE % PART_COUNT; // 42
+        // split -n 会把余数分摊到前面若干片：前 remainder 片各 +1
+        return base + (idx < remainder ? 1 : 0);
     }
 
     /** 单片下载：镜像间回退，每镜像 2 次重试；校验内容非 HTML 错误页。 */
@@ -169,7 +194,8 @@ public final class RuntimeFetcher {
         }
     }
 
-    private static boolean md5Matches(File f) throws IOException {
+    /** 计算文件 MD5 十六进制字符串 */
+    private static String md5Of(File f) throws IOException {
         try {
             MessageDigest md = MessageDigest.getInstance("MD5");
             InputStream in = new BufferedInputStream(new FileInputStream(f), 1 << 16);
@@ -183,10 +209,14 @@ public final class RuntimeFetcher {
             byte[] d = md.digest();
             StringBuilder sb = new StringBuilder();
             for (byte b : d) sb.append(String.format("%02x", b & 0xff));
-            return sb.toString().equals(EXPECT_MD5);
+            return sb.toString();
         } catch (Exception e) {
             throw new IOException(e);
         }
+    }
+
+    private static boolean md5Matches(File f) throws IOException {
+        return EXPECT_MD5.equals(md5Of(f));
     }
 
     private static void copyFile(File from, File to) throws IOException {
