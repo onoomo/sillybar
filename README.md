@@ -1,52 +1,68 @@
-# sillybar — SillyTavern 酒馆 App
+# SillyBar（SillyTavern 安卓联网版）
 
-独立离线版 SillyTavern（v1.6 slim），无需 Termux / 服务器，安装即用。
+基于 SillyTavern 的安卓打包版。**本体约 50MB**，不内置运行时；首次启动从网络下载 49 个分片 runtime（约 49MB）到本地后即可离线使用。
 
-## 最新版本：1.0.0（自构建）
+## 目录结构
 
-- 独立 APK：`SillyTavern-v1.6-slim.apk`，约 118 MB
-- 含：通知栏权限、外部存储权限、局域网保活、设置分栏折叠 + 滚动条、外部存储读写实测等全部改动
-- 签名证书 SHA1 `5089c2b3…34abf`，可直接覆盖安装，不丢角色卡/配置/聊天记录
+```
+.
+├── .github/workflows/build.yml   # GitHub Actions 自动构建 + Release 发布
+├── build.sh                       # 一键构建脚本（唯一入口）
+├── version.txt                    # 版本号，决定 Release 标签
+├── src/                           # Java 桥源码
+│   └── com/sillytavern/mobile/
+│       ├── RuntimeFetcher.java    # 分片下载器（镜像回退 + 断点续传）
+│       ├── BackupBridge.java      # 备份导入导出 / 图片管理 / 性能配置
+│       ├── SplashProgress.java    # 启动进度条
+│       ├── CrashLogger.java       # 崩溃日志
+│       └── LogCleaner.java        # 启动清理旧日志
+├── patches/
+│   ├── patch_smali.py             # smali 注入（下载器/桥/进度/日志清理）
+│   ├── apply_icon.py              # 透明图标替换
+│   ├── lan_button.js              # 设置面板 + 全部前端增强
+│   ├── bootstrap.cjs              # 后端启动优化（V8 堆/日志瘦身）
+│   └── 图片/placeholder.svg       # 图片懒加载占位图
+├── icons/res/                     # 透明去白底图标（5 档密度）
+├── packs/                         # 分发数据：原版 APK 分片 + 各版本 runtime 分片
+└── _archive/                      # 旧版文件归档（不参与构建，仅留档）
+```
 
-## 下载 APK
+## 自动构建（推荐）
 
-GitHub 单文件上限约 50 MB，本 APK 118 MB，已切成 **3 个大分片**（每片约 39 MB）放在
-[`packs/1.0.0/`](packs/1.0.0/)：`apk-part-0`、`apk-part-1`、`apk-part-2`。
+推送到 `main` 或手动在 Actions 页面点 **Run workflow** 即触发构建：
 
-下载基址：`https://raw.githubusercontent.com/onoomo/sillybar/main/packs/1.0.0/`
+1. 拉取原版 APK 三分片（来自 `packs/1.0.0/`）合并
+2. apktool 反编译 → 应用透明图标 → 注入 smali 补丁
+3. 编译 Java 桥 → D8 打成 `classes3.dex`
+4. 注入前端/后端补丁，移除内置 `runtime.zip`
+5. zipalign 对齐 → apksigner v1/v2/v3 签名
+6. 校验产物 → 上传 Artifact → 发布 Release
 
-### 一键下载 + 合并（Python，推荐）
+改版本号只需改 `version.txt`，Release 标签随之更新。
+
+## 本地构建
 
 ```bash
-python3 - <<'PY'
-import urllib.request
-base = "https://raw.githubusercontent.com/onoomo/sillybar/main/packs/1.0.0/"
-with open("SillyTavern-v1.6-slim.apk", "wb") as out:
-    for i in range(3):
-        print("downloading apk-part-%d" % i)
-        out.write(urllib.request.urlopen(base + "apk-part-%d" % i).read())
-print("done -> SillyTavern-v1.6-slim.apk")
-PY
+# 依赖：JDK 17、python3、curl、unzip
+bash build.sh
+# 产物：out/SillyTavern-v1.6-online.apk
 ```
 
-合并后校验 MD5：`b16971f6790ab710d06b5e29c5ccb1fd`
+脚本会自动下载 apktool / R8 / zipalign / apksigner 到 `.tools/`（带缓存）。
 
-### Windows 命令行合并
+## 主要功能
 
-先下载 3 个文件到同一目录，然后：
+- **联网 runtime**：Gitee → ghproxy.net → gh-proxy.com → raw 多级镜像自动回退，逐片精确大小校验 + MD5 校验 + 断点续传
+- **设置面板**（最近聊天设置）：外部存储权限、存储瘦身、局域网访问、导入与导出、图片管理、性能优化（角色并发自动/2/4/8）
+- **界面优化**：夜间模式、图片懒加载、长对话防卡顿、回车发送、后台省电、字号、动画、全面屏、触控
+- **后端优化**：V8 堆上限 512MB、日志瘦身、启动自动清理旧日志
 
-```bat
-copy /b apk-part-0+apk-part-1+apk-part-2 SillyTavern-v1.6-slim.apk
-```
+## 安装注意
 
-> 兼容：`packs/1.0.0/` 里还保留了旧版 12 片（`1.0.0.part00`~`part11`）+ `manifest.json`，
-> 供 App 内在线下载使用，效果相同。
+- 签名与旧版不同，**先卸载旧版再安装**
+- runtime 首次启动需联网下载；国内加速依赖 Gitee 仓库 `ST-jianjing` 保持公开
+- 聊天图片按角色分文件夹存储（`user/images/{角色名}/`），由酒馆原生支持；系统不会自动删除图片，仅手动管理
 
-## 安装
+## 关于旧版
 
-把合并得到的 `SillyTavern-v1.6-slim.apk` 传到手机，直接安装（允许安装未知来源应用）。
-覆盖安装不会丢失数据。
-
-## 使用说明
-
-详见 Releases 页面与 App 内「最近聊天设置」弹窗。
+`_archive/` 保存了整理前的旧构建脚本与旧版源码（根目录旧版 + `build/` 旧目录），仅作留档，不参与构建。需要追溯历史可查阅该目录或 git 提交记录。

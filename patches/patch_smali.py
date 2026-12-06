@@ -137,6 +137,94 @@ def main():
     else:
         print("[warn] splash delay anchor not found")
 
+    # 3.5) 注册 STBackup 备份桥：在 STLan 桥注册之后追加。
+    #      BackupBridge 为顶层类，构造接收 runtimeBase()（File），内部定位 SillyTavern 数据根。
+    BK_ANCHOR = '''    const-string v2, "STLan"
+
+    invoke-virtual {v0, v1, v2}, Landroid/webkit/WebView;->addJavascriptInterface(Ljava/lang/Object;Ljava/lang/String;)V
+'''
+    BK_NEW = '''    const-string v2, "STLan"
+
+    invoke-virtual {v0, v1, v2}, Landroid/webkit/WebView;->addJavascriptInterface(Ljava/lang/Object;Ljava/lang/String;)V
+
+    # [STBackup] register整机数据备份桥（导入与导出）
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
+
+    move-result-object v3
+
+    new-instance v4, Lcom/sillytavern/mobile/BackupBridge;
+
+    invoke-direct {v4, v3}, Lcom/sillytavern/mobile/BackupBridge;-><init>(Ljava/io/File;)V
+
+    const-string v5, "STBackup"
+
+    invoke-virtual {v0, v4, v5}, Landroid/webkit/WebView;->addJavascriptInterface(Ljava/lang/Object;Ljava/lang/String;)V
+'''
+    if 'STBackup' in s:
+        print("[skip] STBackup bridge already registered")
+    elif s.count(BK_ANCHOR) == 1:
+        s = s.replace(BK_ANCHOR, BK_NEW, 1)
+        print("[ok] STBackup bridge registered")
+    else:
+        print("[warn] STBackup anchor not found (count=%d)" % s.count(BK_ANCHOR))
+
+    # 3.6) 启动页进度条：showLoading 末尾挂载 SplashProgress（status TextView + handler）
+    #      showLoading .locals 5，v1/v2 空闲可用；setContentView 之后 view 已 attach。
+    SP_ANCHOR = '''    .line 1026
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+
+    .line 1027
+    return-void
+.end method
+
+.method private slimMapFiles'''
+    SP_NEW = '''    .line 1026
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+
+    # [SPLASH-PROGRESS] 挂载启动页文本进度条
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->handler:Landroid/os/Handler;
+
+    iget-object v2, p0, Lcom/sillytavern/mobile/MainActivity;->status:Landroid/widget/TextView;
+
+    invoke-static {v1, v2}, Lcom/sillytavern/mobile/SplashProgress;->attach(Landroid/os/Handler;Landroid/widget/TextView;)V
+
+    .line 1027
+    return-void
+.end method
+
+.method private slimMapFiles'''
+    if 'SplashProgress;->attach' in s:
+        print("[skip] splash progress already attached")
+    elif s.count(SP_ANCHOR) == 1:
+        s = s.replace(SP_ANCHOR, SP_NEW, 1)
+        print("[ok] splash progress attached in showLoading")
+    else:
+        print("[warn] splash progress anchor not found (count=%d)" % s.count(SP_ANCHOR))
+
+    # 3.7) 启动 Node 前清空旧 node-startup.log（在 native 打开句柄之前截断，避免空洞）
+    #      锚点：nodeLogPath 赋值之后、构造 Thread 之前。此时 v4 = 日志绝对路径，
+    #      紧随其后 v4 被 new-instance Thread 覆盖，故直接用 v4 传参，零寄存器冲突。
+    LC_ANCHOR = '''    iput-object v4, p0, Lcom/sillytavern/mobile/MainActivity;->nodeLogPath:Ljava/lang/String;
+
+    .line 221
+    new-instance v4, Ljava/lang/Thread;'''
+    LC_NEW = '''    iput-object v4, p0, Lcom/sillytavern/mobile/MainActivity;->nodeLogPath:Ljava/lang/String;
+
+    # [LOG-CLEANER] 启动 Node 前清空旧日志（native 句柄打开之前）
+    invoke-static {v4}, Lcom/sillytavern/mobile/LogCleaner;->clear(Ljava/lang/String;)V
+
+    .line 221
+    new-instance v4, Ljava/lang/Thread;'''
+    if 'LogCleaner;->clear' in s:
+        print("[skip] log cleaner already injected")
+    elif s.count(LC_ANCHOR) == 1:
+        s = s.replace(LC_ANCHOR, LC_NEW, 1)
+        print("[ok] log cleaner injected before Node thread")
+    else:
+        print("[warn] log cleaner anchor not found (count=%d)" % s.count(LC_ANCHOR))
+
     # 3) 提示文字（可选）：解压 -> 下载
     esc_old = ''.join('\\u%04x' % ord(c) if ord(c) > 127 else c
                       for c in '首次启动，正在解压运行环境（约 130MB，仅需一次）…')

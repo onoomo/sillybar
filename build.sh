@@ -96,23 +96,97 @@ echo "=== [3/8] 注入下载逻辑到 smali ==="
 SMALI="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity.smali"
 python3 "$ROOT/patches/patch_smali.py" "$SMALI"
 
-# ---- 4. 编译下载器 Java → class → dex ----
-echo "=== [4/8] 编译 RuntimeFetcher + CrashLogger → classes3.dex ==="
-rm -rf "$WORK/javac" "$WORK/d8out"
-mkdir -p "$WORK/javac" "$WORK/d8out"
-javac --release 8 -d "$WORK/javac" \
+# ---- 4. 编译下载器 + 备份桥 Java → class → dex ----
+echo "=== [4/8] 编译 RuntimeFetcher + CrashLogger + BackupBridge → classes3.dex ==="
+rm -rf "$WORK/javac" "$WORK/d8out" "$WORK/javastub"
+mkdir -p "$WORK/javac" "$WORK/d8out" "$WORK/javastub/android/webkit" "$WORK/javastub/android/os" "$WORK/javastub/android/widget"
+# @JavascriptInterface 必须是 RUNTIME retention，否则 WebView 反射不到桥方法。
+# 用本地 stub 编译（含 @Retention(RUNTIME)），D8 时不打包 stub 本身，
+# 运行时由系统提供真正的 android.webkit.JavascriptInterface。
+cat > "$WORK/javastub/android/webkit/JavascriptInterface.java" <<'STUB'
+package android.webkit;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+public @interface JavascriptInterface {}
+STUB
+# SplashProgress 只用到 Handler.postDelayed 和 TextView.setText/isShown，
+# 用最小 stub 编译；D8 排除 stub，运行时用系统真类。
+cat > "$WORK/javastub/android/os/Handler.java" <<'STUB'
+package android.os;
+public class Handler {
+    public final boolean postDelayed(Runnable r, long delayMillis) { return true; }
+}
+STUB
+cat > "$WORK/javastub/android/widget/TextView.java" <<'STUB'
+package android.widget;
+public class TextView {
+    public void setText(CharSequence t) {}
+    public boolean isShown() { return true; }
+}
+STUB
+javac -d "$WORK/javac" \
+  "$WORK/javastub/android/webkit/JavascriptInterface.java" \
+  "$WORK/javastub/android/os/Handler.java" \
+  "$WORK/javastub/android/widget/TextView.java" \
   "$ROOT/src/com/sillytavern/mobile/RuntimeFetcher.java" \
-  "$ROOT/src/com/sillytavern/mobile/CrashLogger.java"
+  "$ROOT/src/com/sillytavern/mobile/CrashLogger.java" \
+  "$ROOT/src/com/sillytavern/mobile/BackupBridge.java" \
+  "$ROOT/src/com/sillytavern/mobile/SplashProgress.java" \
+  "$ROOT/src/com/sillytavern/mobile/LogCleaner.java"
 # 关键修复：必须把所有 class（含匿名内部类如 RuntimeFetcher$1）都喂给 D8。
 # 旧版只传两个 class，漏掉 Callable 匿名类 RuntimeFetcher$1，导致运行期
 # NoClassDefFoundError 闪退。用 find 收集全部 class，一劳永逸。
-mapfile -t CLASS_FILES < <(find "$WORK/javac" -name '*.class' -type f | sort)
+# 排除 android.webkit.JavascriptInterface stub（运行时用系统真类）。
+mapfile -t CLASS_FILES < <(find "$WORK/javac/com/sillytavern" -name '*.class' -type f | sort)
 echo "  D8 输入 class: ${CLASS_FILES[@]##*/}"
 java -cp "$TOOLS/r8.jar" com.android.tools.r8.D8 \
   --min-api 24 --output "$WORK/d8out" \
   "${CLASS_FILES[@]}"
 cp "$WORK/d8out/classes.dex" "$WORK/decompiled/classes3.dex"
 echo "  classes3.dex: $(stat -c%s "$WORK/decompiled/classes3.dex") bytes"
+
+# ---- 4.5 注入新版前端补丁（导入与导出分栏）----
+echo "=== [4.5/8] 注入前端补丁 lan_button.js（导入与导出）==="
+if [ -f "$ROOT/patches/lan_button.js" ]; then
+  cp -f "$ROOT/patches/lan_button.js" "$WORK/decompiled/assets/patch/lan_button.js"
+  # 图片懒加载占位图：把"图片"文件夹整体复制进 APK 持久保存（自动清理不删图片），
+  # 再把占位图 SVG 转成 data URI 内联到前端，WebView 无需新增路径映射即可调用。
+  if [ -d "$ROOT/patches/图片" ]; then
+    mkdir -p "$WORK/decompiled/assets/patch/图片"
+    cp -f "$ROOT/patches/图片/"* "$WORK/decompiled/assets/patch/图片/" 2>/dev/null || true
+    python3 - "$WORK/decompiled/assets/patch/图片/placeholder.svg" "$WORK/decompiled/assets/patch/lan_button.js" <<'PY'
+import sys, base64
+svg_path, js_path = sys.argv[1], sys.argv[2]
+try:
+    with open(svg_path, 'rb') as f:
+        b64 = base64.b64encode(f.read()).decode('ascii')
+    uri = 'data:image/svg+xml;base64,' + b64
+    with open(js_path, 'r', encoding='utf-8') as f:
+        js = f.read()
+    n = js.count('__ST_PLACEHOLDER_URI__')
+    js = js.replace('__ST_PLACEHOLDER_URI__', uri)
+    with open(js_path, 'w', encoding='utf-8') as f:
+        f.write(js)
+    print('  占位图已内联 (%d 处, data URI %d bytes)' % (n, len(uri)))
+except Exception as e:
+    print('  !! 占位图内联失败: %s' % e)
+PY
+  fi
+  echo "  lan_button.js 已更新 ($(stat -c%s "$WORK/decompiled/assets/patch/lan_button.js") bytes)"
+else
+  echo "  (未找到 patches/lan_button.js，沿用原补丁)"
+fi
+# 后端优化：日志瘦身 + Node 堆上限（同样只改 patch 文件，不碰 dex）
+if [ -f "$ROOT/patches/bootstrap.cjs" ]; then
+  cp -f "$ROOT/patches/bootstrap.cjs" "$WORK/decompiled/assets/patch/bootstrap.cjs"
+  echo "  bootstrap.cjs 已更新 ($(stat -c%s "$WORK/decompiled/assets/patch/bootstrap.cjs") bytes)"
+else
+  echo "  (未找到 patches/bootstrap.cjs，沿用原补丁)"
+fi
 
 # ---- 5. 移除内置 runtime.zip + 调整 apktool.yml ----
 echo "=== [5/8] 移除内置 runtime.zip ==="

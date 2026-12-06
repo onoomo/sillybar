@@ -1,0 +1,13 @@
+# 构建工具与中间产物（体积大，CI 会重新下载/生成）
+.tools/
+.work/
+out/
+
+# 签名私钥不入库（CI 首次构建自动生成测试签名）
+signing/*.jks
+signing/*.keystore
+
+# 本地缓存
+__pycache__/
+*.pyc
+.DS_Store

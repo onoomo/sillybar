@@ -82,8 +82,12 @@ public final class RuntimeFetcher {
             }
             redownloaded++;
             log("分片 " + (i + 1) + "/" + PART_COUNT + " 完成");
+            // 下载进度：分片阶段占 0-90%
+            SplashProgress.setProgress((i + 1) * 90 / PART_COUNT,
+                "\u4e0b\u8f7d\u8fd0\u884c\u73af\u5883\uff08\u7ea649MB\uff09"); // 下载运行环境（约49MB）
         }
         log("分片校验完成: 复用 " + reused + " 片, 重下 " + redownloaded + " 片");
+        SplashProgress.setProgress(92, "\u5408\u5e76\u4e0e\u6821\u9a8c\u4e2d\u2026"); // 合并与校验中…
 
         // 按序合并到临时文件（顺序必须与分片序号一致）
         File tmp = new File(target.getAbsolutePath() + ".download");
@@ -120,6 +124,7 @@ public final class RuntimeFetcher {
         }
         cleanParts(partsDir);
         log("运行环境下载完成，MD5 校验通过");
+        SplashProgress.done();
     }
 
     private static File partFile(File dir, int idx) {

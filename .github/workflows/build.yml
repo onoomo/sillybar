@@ -1,4 +1,8 @@
-name: Build SillyBar Online APK
+name: Build SillyBar APK
+
+# 联网版自动构建：从仓库源码出发，产出约 50MB 的 SillyTavern 安卓 APK。
+# 触发：手动 Run workflow，或推送源码/构建脚本/前端补丁到 main。
+# 版本号由根目录 version.txt 控制，改它即可决定 Release 标签。
 
 on:
   workflow_dispatch:
@@ -9,6 +13,7 @@ on:
       - 'src/**'
       - 'patches/**'
       - 'icons/**'
+      - 'version.txt'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -17,10 +22,17 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Read version
+        id: ver
+        run: |
+          V=$(tr -d '[:space:]' < version.txt)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "构建版本: $V"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -28,43 +40,66 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install apktool
-        run: |
-          sudo curl -fsSL --retry 5 -o /usr/local/bin/apktool \
-            https://raw.githubusercontent.com/iBotPeaches/Apktool/master/scripts/linux/apktool
-          sudo curl -fsSL --retry 5 -o /usr/local/bin/apktool.jar \
-            https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
-          sudo chmod +x /usr/local/bin/apktool
+      - name: Cache tools
+        uses: actions/cache@v4
+        with:
+          path: .tools
+          key: sillybar-tools-v1
 
       - name: Build APK
         run: bash build.sh
 
       - name: Verify artifact
         run: |
+          set -e
           ls -lh out/
-          test -f out/SillyTavern-v1.6-online.apk
-          SIZE=$(stat -c%s out/SillyTavern-v1.6-online.apk)
-          echo "APK size: $((SIZE/1048576)) MB"
-          if [ $((SIZE/1048576)) -gt 70 ]; then echo "ERROR: APK too large"; exit 1; fi
+          APK=out/SillyTavern-v1.6-online.apk
+          test -f "$APK"
+          SIZE=$(stat -c%s "$APK")
+          echo "APK size: $((SIZE/1048576)) MB ($SIZE bytes)"
+          if [ $((SIZE/1048576)) -gt 70 ]; then
+            echo "ERROR: APK 过大，可能未移除内置 runtime"; exit 1
+          fi
+          # 前端补丁与签名完整性校验
+          grep -q '__stNight' <(unzip -p "$APK" assets/patch/lan_button.js) \
+            && echo "前端补丁: OK" || { echo "ERROR: 前端补丁缺失"; exit 1; }
+          java -jar .tools/apksigner.jar verify --verbose "$APK" 2>&1 \
+            | grep -q "Verified using v2 scheme" \
+            && echo "v2 签名: OK" || { echo "ERROR: v2 签名缺失"; exit 1; }
+          unzip -l "$APK" | grep -q 'assets/runtime.zip' \
+            && { echo "ERROR: 仍含内置 runtime"; exit 1; } || echo "无内置 runtime: OK"
+
+      - name: Rename artifact to version
+        run: cp out/SillyTavern-v1.6-online.apk "out/SillyTavern-${{ steps.ver.outputs.version }}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SillyTavern-v1.6-online
-          path: out/SillyTavern-v1.6-online.apk
+          name: SillyTavern-${{ steps.ver.outputs.version }}
+          path: out/SillyTavern-${{ steps.ver.outputs.version }}.apk
           retention-days: 90
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.1
-          name: SillyBar 联网版 v1.2.1（去白底图标 + 移除Seraphina）
+          tag_name: ${{ steps.ver.outputs.version }}
+          name: SillyBar ${{ steps.ver.outputs.version }}
           body: |
-            ## v1.2.1 更新
-            - 应用透明去白底圆形图标（5档密度）
-            - 移除内置默认角色 Seraphina
-            - 单线程稳健下载 + 断点续传 + 异常兜底
-            - 修复启动闪退（D8打包全部class）
-            - 注意：Gitee 仓库 ST-jianjing 需设为公开才有国内加速
-          files: out/SillyTavern-v1.6-online.apk
+            ## SillyBar ${{ steps.ver.outputs.version }}（联网版）
+
+            由本仓库源码经 GitHub Actions 自动构建，首次启动联网下载 49 分片 runtime（约 49MB）。
+
+            ### 内置功能
+            - 联网下载 runtime：Gitee → ghproxy → raw 多级镜像自动回退，断点续传
+            - 设置面板「最近聊天设置」分栏：存储瘦身、局域网访问、导入与导出、图片管理、性能优化
+            - 界面优化：夜间模式 / 图片懒加载 / 长对话防卡顿 / 回车发送 / 后台省电 / 字号 / 动画 / 全面屏
+            - 后端优化：V8 堆上限、日志瘦身、启动自动清理旧日志
+            - 透明去白底图标（5 档密度）
+
+            ### 安装注意
+            - 签名与旧版不同，请先卸载旧版再安装
+            - runtime 走远程下载，首次启动需联网；Gitee 仓库 ST-jianjing 需保持公开
+
+            完整构建方法与源码见仓库 README。
+          files: out/SillyTavern-${{ steps.ver.outputs.version }}.apk
           overwrite_files: true
