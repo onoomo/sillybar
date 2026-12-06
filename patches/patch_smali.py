@@ -107,12 +107,12 @@ def main():
     else:
         print("[warn] onCreate anchor not found for crash logger")
 
-    # 4) 缩短启动页停留：showBrowser() 中 loadUrl 后固定延时 6000ms(0x1770)
-    #    才把 WebView 切到前台（隐藏"正在初始化..."启动页）。
-    #    改为 1800ms(0x708)：明显加快，仍给 WebView 首帧渲染留时间。
-    #    幂等：检测 0x708 已存在则跳过。
-    SPLASH_OLD = '''    const-wide/16 v2, 0x1770
-
+    # 4) 缩短启动页停留：showBrowser() 中 loadUrl 后固定延时才把 WebView 切到
+    #    前台（隐藏"正在初始化..."启动页）。该延时是纯死等（到期仅 setContentView），
+    #    runtime 在此之前的 extractRuntime 阶段已就绪，因此可安全缩短。
+    #    6000ms(0x1770) -> 1800ms(0x708) -> 800ms(0x320)，仍给 WebView 首帧渲染留时间。
+    #    幂等：把任意旧值(0x1770/0x708)统一替换为 0x320。
+    SPLASH_TAIL = '''
     invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
     .line 1268
@@ -120,20 +120,19 @@ def main():
 .end method
 
 .method private showError'''
-    SPLASH_NEW = '''    const-wide/16 v2, 0x708
-
-    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
-
-    .line 1268
-    return-void
-.end method
-
-.method private showError'''
-    if SPLASH_OLD in s:
-        s = s.replace(SPLASH_OLD, SPLASH_NEW, 1)
-        print("[ok] splash delay 6000ms -> 1800ms")
-    elif 'const-wide/16 v2, 0x708' in s:
-        print("[skip] splash delay already shortened")
+    SPLASH_NEW_HEAD = '''    const-wide/16 v2, 0x320
+'''
+    changed = False
+    for old_head in ('    const-wide/16 v2, 0x1770\n', '    const-wide/16 v2, 0x708\n'):
+        old_block = old_head + SPLASH_TAIL
+        if old_block in s:
+            s = s.replace(old_block, SPLASH_NEW_HEAD + SPLASH_TAIL, 1)
+            changed = True
+            break
+    if changed:
+        print("[ok] splash delay -> 800ms (0x320)")
+    elif 'const-wide/16 v2, 0x320' in s:
+        print("[skip] splash delay already 800ms")
     else:
         print("[warn] splash delay anchor not found")
 
