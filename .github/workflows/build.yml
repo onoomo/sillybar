@@ -1,16 +1,12 @@
 name: Build SillyBar Online APK
 
-# 方案A：联网下载运行时版（约50MB）自动构建
-# 触发方式：
-#   - 手动：Actions 页面 Run workflow
-#   - 推送 build/** 或本文件变更时自动触发
-
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'build/**'
+      - 'src/**'
+      - 'build.sh'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -37,58 +33,46 @@ jobs:
           sudo curl -fsSL --retry 5 -o /usr/local/bin/apktool.jar \
             https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
           sudo chmod +x /usr/local/bin/apktool
-          apktool --version || java -jar /usr/local/bin/apktool.jar --version
 
       - name: Cache tools & downloads
         uses: actions/cache@v4
         with:
           path: |
-            build/.tools
-            build/.work
-          key: sillybar-build-${{ runner.os }}-v1
+            .tools
+            .work
+          key: sillybar-build-${{ runner.os }}-v2
 
       - name: Build APK
-        working-directory: ./build
         run: bash build.sh
 
       - name: Verify artifact
-        working-directory: ./build
         run: |
           ls -lh out/
           test -f out/SillyTavern-v1.6-online.apk
           SIZE=$(stat -c%s out/SillyTavern-v1.6-online.apk)
           echo "APK size: $((SIZE/1048576)) MB"
           if [ $((SIZE/1048576)) -gt 70 ]; then
-            echo "ERROR: APK too large, built-in runtime may not be removed"; exit 1
+            echo "ERROR: APK too large"; exit 1
           fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: SillyTavern-v1.6-online
-          path: build/out/SillyTavern-v1.6-online.apk
+          path: out/SillyTavern-v1.6-online.apk
           retention-days: 90
 
-      - name: Publish APK to Release
+      - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0-online
-          name: 联网版 v1.1.0（约50MB）· 自构建
+          tag_name: v1.2.0-fix
+          name: SillyBar 联网版 v1.2.0（闪退修复）
           body: |
-            联网版（方案A）· GitHub Actions 自构建产物。
-            - 产物：SillyTavern-v1.6-online.apk（约50MB）
-            - 运行时：首次启动从 packs/runtime-1.19.1-slim/ 下载49分片（ghproxy优先 → raw回退），MD5 2a2287db30b1ffb9bb96794865fc6346
-            - 签名：测试签名，可独立安装；如需覆盖原版安装需把原 keystore 配到 Actions Secrets
-            - 每次 push build/** 自动重建并覆盖本 Release 的 APK
-          files: build/out/SillyTavern-v1.6-online.apk
+            ## 修复：启动闪退
+            - 根因：build.sh 漏打包匿名内部类 RuntimeFetcher$1，导致 NoClassDefFoundError
+            - 修复1：下载改为单线程顺序（移除 Callable 匿名类），并加断点续传
+            - 修复2：D8 打包全部 class，杜绝漏类
+            - 修复3：catch Throwable 兜底，Error 不再逃逸
+            - 注意：Gitee 仓库 ST-jianjing 需设为公开才有国内加速
+          files: out/SillyTavern-v1.6-online.apk
           overwrite_files: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build summary
-        run: |
-          echo "## ✅ 方案A联网版构建成功" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- 产物：SillyTavern-v1.6-online.apk（约50MB）" >> $GITHUB_STEP_SUMMARY
-          echo "- 运行时：首次启动从仓库下载49分片（ghproxy优先→raw回退）" >> $GITHUB_STEP_SUMMARY
-          echo "- 签名：测试签名（需在 Actions Secrets 配置正式 keystore 后可覆盖安装）" >> $GITHUB_STEP_SUMMARY
