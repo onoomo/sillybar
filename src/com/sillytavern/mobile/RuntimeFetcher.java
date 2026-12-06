@@ -25,6 +25,8 @@ public final class RuntimeFetcher {
     private static final int PART_COUNT = 49;
     // v1.2.1: 移除内置默认角色 Seraphina 后重新打包的 runtime MD5
     private static final String EXPECT_MD5 = "355f709388acce1fbcadf5fe21af5c8e";
+    // v1.2.1 分片为 49 等分，首片约 877667 字节；旧版分片为 1MB，据此识别并作废旧分片
+    private static final long EXPECTED_FIRST_PART_SIZE = 877667L;
     private static final int CONNECT_TIMEOUT = 10000;
     private static final int READ_TIMEOUT = 30000;
 
@@ -55,7 +57,13 @@ public final class RuntimeFetcher {
             throw new IOException("无法创建分片目录: " + partsDir);
         }
 
-        // 【修复】单线程顺序下载；已存在的分片跳过，实现断点续传
+        // 【修复】单线程顺序下载；已存在的分片跳过，实现断点续传。
+        // 若首片大小是旧版 1MB(1048576)，说明是旧 runtime 的残留分片，全部作废重下。
+        File firstPart = partFile(partsDir, 0);
+        if (firstPart.isFile() && firstPart.length() != EXPECTED_FIRST_PART_SIZE) {
+            log("检测到旧版分片，清除后重新下载");
+            cleanParts(partsDir);
+        }
         for (int i = 0; i < PART_COUNT; i++) {
             File pf = partFile(partsDir, i);
             if (pf.isFile() && pf.length() > 0) continue;
