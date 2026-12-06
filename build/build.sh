@@ -153,7 +153,11 @@ if unzip -l "$OUT/SillyTavern-v1.6-online.apk" | grep -q 'assets/runtime.zip'; t
 else
   echo "  内置 runtime.zip: 已移除 OK"
 fi
-java -jar "$TOOLS/apksigner.jar" verify --print-certs "$OUT/SillyTavern-v1.6-online.apk" 2>&1 | grep -iE "Verified using v2|Verified using v3|v2 scheme" | head -3
+V2OK=$(java -jar "$TOOLS/apksigner.jar" verify --verbose "$OUT/SillyTavern-v1.6-online.apk" 2>&1 | grep -c "Verified using v2 scheme.*true" || true)
+if [ "$V2OK" -lt 1 ]; then
+  echo "  ERROR: v2 签名校验失败"; exit 1
+fi
+echo "  v2 签名: OK (v3 亦已启用)"
 # 校验 .so 页对齐（防止安装报 Failed to extract native libraries）
 python3 - "$OUT/SillyTavern-v1.6-online.apk" <<'PY'
 import sys, zipfile, struct
