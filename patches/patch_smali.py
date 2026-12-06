@@ -110,8 +110,8 @@ def main():
     # 4) 缩短启动页停留：showBrowser() 中 loadUrl 后固定延时才把 WebView 切到
     #    前台（隐藏"正在初始化..."启动页）。该延时是纯死等（到期仅 setContentView），
     #    runtime 在此之前的 extractRuntime 阶段已就绪，因此可安全缩短。
-    #    6000ms(0x1770) -> 1800ms(0x708) -> 800ms(0x320)，仍给 WebView 首帧渲染留时间。
-    #    幂等：把任意旧值(0x1770/0x708)统一替换为 0x320。
+    #    6000ms(0x1770) -> 1800ms(0x708) -> 800ms(0x320) -> 400ms(0x190)。
+    #    幂等：把任意旧值统一替换为 0x190。
     SPLASH_TAIL = '''
     invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
@@ -120,19 +120,19 @@ def main():
 .end method
 
 .method private showError'''
-    SPLASH_NEW_HEAD = '''    const-wide/16 v2, 0x320
+    SPLASH_NEW_HEAD = '''    const-wide/16 v2, 0x190
 '''
     changed = False
-    for old_head in ('    const-wide/16 v2, 0x1770\n', '    const-wide/16 v2, 0x708\n'):
+    for old_head in ('    const-wide/16 v2, 0x1770\n', '    const-wide/16 v2, 0x708\n', '    const-wide/16 v2, 0x320\n'):
         old_block = old_head + SPLASH_TAIL
         if old_block in s:
             s = s.replace(old_block, SPLASH_NEW_HEAD + SPLASH_TAIL, 1)
             changed = True
             break
     if changed:
-        print("[ok] splash delay -> 800ms (0x320)")
-    elif 'const-wide/16 v2, 0x320' in s:
-        print("[skip] splash delay already 800ms")
+        print("[ok] splash delay -> 400ms (0x190)")
+    elif 'const-wide/16 v2, 0x190' in s:
+        print("[skip] splash delay already 400ms")
     else:
         print("[warn] splash delay anchor not found")
 
