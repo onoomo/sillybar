@@ -8,11 +8,14 @@ import java.security.MessageDigest;
 /**
  * 方案A：运行时联网下载器。
  * 从仓库 packs/runtime-1.19.1-slim/ 下载 49 个分片，合并成 runtime.zip 并校验 MD5。
- * 下载策略：优先 ghproxy 加速镜像，失败自动回退 raw.githubusercontent.com 原速。
+ * 下载策略：优先 Gitee 国内加速源，失败依次回退 ghproxy 镜像 → GitHub raw 原速。
  */
 public final class RuntimeFetcher {
+    // Gitee 国内加速源（上传后由构建脚本注入真实用户名/仓库名）
+    private static final String GITEE_BASE = "https://gitee.com/hotulpa/ST-jianjing/raw/master/packs/runtime-1.19.1-slim/";
     private static final String BASE = "https://raw.githubusercontent.com/onoomo/sillybar/main/packs/runtime-1.19.1-slim/";
     private static final String[] MIRRORS = {
+        GITEE_BASE,
         "https://ghproxy.net/" + BASE,
         "https://gh-proxy.com/" + BASE,
         BASE
