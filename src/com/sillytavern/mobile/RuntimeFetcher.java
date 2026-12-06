@@ -23,7 +23,8 @@ public final class RuntimeFetcher {
         BASE
     };
     private static final int PART_COUNT = 49;
-    private static final String EXPECT_MD5 = "2a2287db30b1ffb9bb96794865fc6346";
+    // v1.2.1: 移除内置默认角色 Seraphina 后重新打包的 runtime MD5
+    private static final String EXPECT_MD5 = "355f709388acce1fbcadf5fe21af5c8e";
     private static final int CONNECT_TIMEOUT = 10000;
     private static final int READ_TIMEOUT = 30000;
 
