@@ -94,12 +94,13 @@ fi
 # ---- 3. 注入 smali 补丁 ----
 echo "=== [3/8] 注入下载逻辑到 smali ==="
 SMALI="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity.smali"
-python3 "$ROOT/patches/patch_smali.py" "$SMALI"
+SMALI_WC="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity\$2.smali"
+python3 "$ROOT/patches/patch_smali.py" "$SMALI" "$SMALI_WC"
 
 # ---- 4. 编译下载器 + 备份桥 Java → class → dex ----
 echo "=== [4/8] 编译 RuntimeFetcher + CrashLogger + BackupBridge → classes3.dex ==="
 rm -rf "$WORK/javac" "$WORK/d8out" "$WORK/javastub"
-mkdir -p "$WORK/javac" "$WORK/d8out" "$WORK/javastub/android/webkit" "$WORK/javastub/android/os" "$WORK/javastub/android/widget"
+mkdir -p "$WORK/javac" "$WORK/d8out" "$WORK/javastub/android/webkit" "$WORK/javastub/android/os" "$WORK/javastub/android/widget" "$WORK/javastub/android/view" "$WORK/javastub/android/util" "$WORK/javastub/android/content/res"
 # @JavascriptInterface 必须是 RUNTIME retention，否则 WebView 反射不到桥方法。
 # 用本地 stub 编译（含 @Retention(RUNTIME)），D8 时不打包 stub 本身，
 # 运行时由系统提供真正的 android.webkit.JavascriptInterface。
@@ -128,15 +129,46 @@ public class TextView {
     public boolean isShown() { return true; }
 }
 STUB
+# SplashAnim 启动图动画：最小 ImageView stub（D8 排除，运行时用系统真类）。
+cat > "$WORK/javastub/android/widget/ImageView.java" <<'STUB'
+package android.widget;
+public class ImageView {
+    public boolean isShown() { return true; }
+    public void setScaleX(float s) {}
+    public void setScaleY(float s) {}
+    public void setTranslationX(float x) {}
+    public void setTranslationY(float y) {}
+    public void setRotation(float r) {}
+    public void setAlpha(float a) {}
+    public int getWidth() { return 0; }
+    public android.content.res.Resources getResources() { return null; }
+}
+STUB
+cat > "$WORK/javastub/android/util/DisplayMetrics.java" <<'STUB'
+package android.util;
+public class DisplayMetrics {
+    public int widthPixels;
+}
+STUB
+cat > "$WORK/javastub/android/content/res/Resources.java" <<'STUB'
+package android.content.res;
+public class Resources {
+    public android.util.DisplayMetrics getDisplayMetrics() { return null; }
+}
+STUB
 javac -d "$WORK/javac" \
   "$WORK/javastub/android/webkit/JavascriptInterface.java" \
   "$WORK/javastub/android/os/Handler.java" \
   "$WORK/javastub/android/widget/TextView.java" \
+  "$WORK/javastub/android/widget/ImageView.java" \
+  "$WORK/javastub/android/util/DisplayMetrics.java" \
+  "$WORK/javastub/android/content/res/Resources.java" \
   "$ROOT/src/com/sillytavern/mobile/RuntimeFetcher.java" \
   "$ROOT/src/com/sillytavern/mobile/CrashLogger.java" \
   "$ROOT/src/com/sillytavern/mobile/BackupBridge.java" \
   "$ROOT/src/com/sillytavern/mobile/SplashProgress.java" \
-  "$ROOT/src/com/sillytavern/mobile/LogCleaner.java"
+  "$ROOT/src/com/sillytavern/mobile/LogCleaner.java" \
+  "$ROOT/src/com/sillytavern/mobile/SplashAnim.java"
 # 关键修复：必须把所有 class（含匿名内部类如 RuntimeFetcher$1）都喂给 D8。
 # 旧版只传两个 class，漏掉 Callable 匿名类 RuntimeFetcher$1，导致运行期
 # NoClassDefFoundError 闪退。用 find 收集全部 class，一劳永逸。
@@ -150,6 +182,14 @@ cp "$WORK/d8out/classes.dex" "$WORK/decompiled/classes3.dex"
 echo "  classes3.dex: $(stat -c%s "$WORK/decompiled/classes3.dex") bytes"
 
 # ---- 4.5 注入新版前端补丁（导入与导出分栏）----
+echo "=== [4.4/8] 替换启动页 logo（去白底圆形图 + 动画）==="
+if [ -f "$ROOT/patches/启动图/st_logo.png" ]; then
+  cp -f "$ROOT/patches/启动图/st_logo.png" "$WORK/decompiled/assets/st_logo.png"
+  echo "  启动图已替换 ($(stat -c%s "$WORK/decompiled/assets/st_logo.png") bytes)"
+else
+  echo "  (未找到 patches/启动图/st_logo.png，沿用原 logo)"
+fi
+
 echo "=== [4.5/8] 注入前端补丁 lan_button.js（导入与导出）==="
 if [ -f "$ROOT/patches/lan_button.js" ]; then
   cp -f "$ROOT/patches/lan_button.js" "$WORK/decompiled/assets/patch/lan_button.js"

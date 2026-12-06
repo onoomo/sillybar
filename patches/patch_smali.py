@@ -60,9 +60,55 @@ NEW2 = '''    .line 968
 
 '''
 
+def patch_webviewclient(path):
+    """[SPLASH-EARLY] WebView 加载完成时立即切到 WebView，提前结束 400ms 保底等待。
+    原生 onPageFinished 里先注入 CSS/按钮再 setContentView，注入耗时把提前切换
+    拖到 400ms 之后。这里在注入之前插入提前切换块，注入仍在切换后执行（不阻塞）。"""
+    try:
+        wc = open(path, encoding='utf-8').read()
+    except FileNotFoundError:
+        print("[warn] WebViewClient smali not found:", path)
+        return
+    anchor = '''.method public onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V
+    .locals 2
+'''
+    early = '''.method public onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V
+    .locals 2
+
+    # [SPLASH-EARLY] WebView 加载完毕 -> 立即切到 WebView，提前结束 400ms 保底等待。
+    # 注入 CSS/按钮仍在本方法后面执行，故不再阻塞启动页消失。
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    invoke-static {v1}, Lcom/sillytavern/mobile/MainActivity;->access$1900(Lcom/sillytavern/mobile/MainActivity;)Z
+    move-result v1
+    if-nez v1, :cond_early_done
+    if-eqz p2, :cond_early_done
+    const-string v1, "http://127.0.0.1:"
+    invoke-virtual {p2, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v1
+    if-nez v1, :cond_early_done
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    const/4 v0, 0x1
+    invoke-static {v1, v0}, Lcom/sillytavern/mobile/MainActivity;->access$1902(Lcom/sillytavern/mobile/MainActivity;Z)Z
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    invoke-static {v0}, Lcom/sillytavern/mobile/MainActivity;->access$2000(Lcom/sillytavern/mobile/MainActivity;)Landroid/webkit/WebView;
+    move-result-object v0
+    invoke-virtual {v1, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+    :cond_early_done
+'''
+    if '[SPLASH-EARLY]' in wc:
+        print("[skip] splash early-finish already patched")
+    elif anchor in wc:
+        wc = wc.replace(anchor, early, 1)
+        open(path, 'w', encoding='utf-8').write(wc)
+        print("[ok] splash early-finish patched in WebViewClient")
+    else:
+        print("[warn] onPageFinished anchor not found")
+
+
 def main():
     if len(sys.argv) < 2:
-        print("usage: patch_smali.py <MainActivity.smali>"); sys.exit(2)
+        print("usage: patch_smali.py <MainActivity.smali> [MainActivity$2.smali]"); sys.exit(2)
     path = sys.argv[1]
     s = open(path, encoding='utf-8').read()
 
@@ -110,7 +156,8 @@ def main():
     # 4) 缩短启动页停留：showBrowser() 中 loadUrl 后固定延时才把 WebView 切到
     #    前台（隐藏"正在初始化..."启动页）。该延时是纯死等（到期仅 setContentView），
     #    runtime 在此之前的 extractRuntime 阶段已就绪，因此可安全缩短。
-    #    6000ms(0x1770) -> 1800ms(0x708) -> 800ms(0x320) -> 400ms(0x190)。
+    #    6000ms(0x1770) -> 1800ms(0x708) -> 800ms(0x320) -> 400ms(0x190) -> 0ms(0x0)
+    #    -> 400ms(0x190)。0ms 太激进易白屏，回到 400ms 给 WebView 首帧渲染留时间。
     #    幂等：把任意旧值统一替换为 0x190。
     SPLASH_TAIL = '''
     invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
@@ -123,7 +170,7 @@ def main():
     SPLASH_NEW_HEAD = '''    const-wide/16 v2, 0x190
 '''
     changed = False
-    for old_head in ('    const-wide/16 v2, 0x1770\n', '    const-wide/16 v2, 0x708\n', '    const-wide/16 v2, 0x320\n'):
+    for old_head in ('    const-wide/16 v2, 0x1770\n', '    const-wide/16 v2, 0x708\n', '    const-wide/16 v2, 0x320\n', '    const-wide/16 v2, 0x0\n'):
         old_block = old_head + SPLASH_TAIL
         if old_block in s:
             s = s.replace(old_block, SPLASH_NEW_HEAD + SPLASH_TAIL, 1)
@@ -131,10 +178,67 @@ def main():
             break
     if changed:
         print("[ok] splash delay -> 400ms (0x190)")
-    elif 'const-wide/16 v2, 0x190' in s:
+    elif SPLASH_NEW_HEAD + SPLASH_TAIL in s:
         print("[skip] splash delay already 400ms")
     else:
         print("[warn] splash delay anchor not found")
+
+    # 4) [启动图动画] 恢复 showLoading 启动页（每次从原始 APK 反编译，调用天然存在），
+    #    并在 logo ImageView addView 之后挂 SplashAnim.animate(v2)，让新启动图
+    #    做呼吸+浮动+摆动动画。st_logo.png 由 build.sh 用 patches/启动图 覆盖。
+    SHOWLOADING_CALL = '    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/MainActivity;->showLoading(Ljava/lang/String;)V'
+    if s.count(SHOWLOADING_CALL) == 1:
+        print("[ok] splash screen kept (showLoading present)")
+    elif s.count(SHOWLOADING_CALL) == 0:
+        print("[warn] showLoading call missing - splash may not show")
+    else:
+        print("[warn] showLoading call count=%d" % s.count(SHOWLOADING_CALL))
+
+    # 注入点：showLoading 里 logo 的 addView（line 1007）之后、齿轮 new-instance 之前。
+    # 此处 v2 仍指向 logo ImageView（4473 addView 之后、4476 new-instance v2 之前）。
+    LOGO_ANIM_ANCHOR = '''    .line 1007
+    invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 1009
+    new-instance v2, Landroid/widget/ImageView;'''
+    LOGO_ANIM_NEW = '''    .line 1007
+    invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    # [SPLASH-ANIM] 给启动 logo 挂左右滚动动画
+    invoke-static {v2}, Lcom/sillytavern/mobile/SplashAnim;->animate(Landroid/widget/ImageView;)V
+
+    .line 1009
+    new-instance v2, Landroid/widget/ImageView;'''
+    if 'SplashAnim;->animate' in s:
+        print("[skip] splash anim already attached")
+    elif s.count(LOGO_ANIM_ANCHOR) == 1:
+        s = s.replace(LOGO_ANIM_ANCHOR, LOGO_ANIM_NEW, 1)
+        print("[ok] splash anim attached to logo")
+    else:
+        print("[warn] logo anim anchor not found (count=%d)" % s.count(LOGO_ANIM_ANCHOR))
+
+    # 4.1) [精简启动页] 去掉齿轮图片与"正在初始化"文字/方块进度条，只留圆形 logo。
+    #      nop 掉齿轮 ImageView 的 addView 与 status TextView 的 addView；
+    #      status 字段本身保留（setStatusStatic 已判空），但不再显示。
+    GEAR_ADD = '''    .line 1019
+    invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V'''
+    if s.count(GEAR_ADD) == 1:
+        s = s.replace(GEAR_ADD, '''    .line 1019
+    nop''', 1)
+        print("[ok] splash gear addView nop'd")
+    else:
+        print("[skip/warn] gear addView count=%d" % s.count(GEAR_ADD))
+
+    STATUS_ADD = '''    .line 1025
+    iget-object p1, p0, Lcom/sillytavern/mobile/MainActivity;->status:Landroid/widget/TextView;
+
+    invoke-virtual {v0, p1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V'''
+    if s.count(STATUS_ADD) == 1:
+        s = s.replace(STATUS_ADD, '''    .line 1025
+    nop''', 1)
+        print("[ok] splash status text addView nop'd")
+    else:
+        print("[skip/warn] status addView count=%d" % s.count(STATUS_ADD))
 
     # 3.5) 注册 STBackup 备份桥：在 STLan 桥注册之后追加。
     #      BackupBridge 为顶层类，构造接收 runtimeBase()（File），内部定位 SillyTavern 数据根。
@@ -169,38 +273,24 @@ def main():
     else:
         print("[warn] STBackup anchor not found (count=%d)" % s.count(BK_ANCHOR))
 
-    # 3.6) 启动页进度条：showLoading 末尾挂载 SplashProgress（status TextView + handler）
-    #      showLoading .locals 5，v1/v2 空闲可用；setContentView 之后 view 已 attach。
-    SP_ANCHOR = '''    .line 1026
-    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
-
-    .line 1027
-    return-void
-.end method
-
-.method private slimMapFiles'''
-    SP_NEW = '''    .line 1026
-    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
-
+    # 3.6) [精简启动页] 不挂载 SplashProgress 方块进度条。
+    #      从原始 APK 反编译时 showLoading 末尾原生没有 attach（那是本补丁旧版注入的），
+    #      这里不再注入。若已存在旧注入则移除，确保只留圆形 logo。
+    SP_OLD_BLOCK = '''
     # [SPLASH-PROGRESS] 挂载启动页文本进度条
     iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->handler:Landroid/os/Handler;
 
     iget-object v2, p0, Lcom/sillytavern/mobile/MainActivity;->status:Landroid/widget/TextView;
 
     invoke-static {v1, v2}, Lcom/sillytavern/mobile/SplashProgress;->attach(Landroid/os/Handler;Landroid/widget/TextView;)V
-
-    .line 1027
-    return-void
-.end method
-
-.method private slimMapFiles'''
-    if 'SplashProgress;->attach' in s:
-        print("[skip] splash progress already attached")
-    elif s.count(SP_ANCHOR) == 1:
-        s = s.replace(SP_ANCHOR, SP_NEW, 1)
-        print("[ok] splash progress attached in showLoading")
+'''
+    if SP_OLD_BLOCK in s:
+        s = s.replace(SP_OLD_BLOCK, '', 1)
+        print("[ok] splash progress attach removed")
+    elif 'SplashProgress;->attach' in s:
+        print("[warn] splash progress attach present but anchor differs")
     else:
-        print("[warn] splash progress anchor not found (count=%d)" % s.count(SP_ANCHOR))
+        print("[skip] no splash progress attach (already clean)")
 
     # 3.7) 启动 Node 前清空旧 node-startup.log（在 native 打开句柄之前截断，避免空洞）
     #      锚点：nodeLogPath 赋值之后、构造 Thread 之前。此时 v4 = 日志绝对路径，
@@ -237,6 +327,10 @@ def main():
 
     open(path, 'w', encoding='utf-8').write(s)
     print("[ok] smali patched:", path)
+
+    # 5) [SPLASH-EARLY] WebViewClient.onPageFinished 提前结束等待
+    if len(sys.argv) >= 3:
+        patch_webviewclient(sys.argv[2])
 
 if __name__ == '__main__':
     main()

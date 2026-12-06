@@ -56,8 +56,13 @@ function applyUiOptions() {
             else document.body.classList.remove('__st_chat_cv');
             if (__stBgSave && __stBgHidden) document.body.classList.add('__st_bg_pause');
             else document.body.classList.remove('__st_bg_pause');
-            if (__stNight) document.body.classList.add('__st_night');
-            else document.body.classList.remove('__st_night');
+            if (__stNight) {
+                document.body.classList.add('__st_night');
+                document.body.classList.remove('__st_day');
+            } else {
+                document.body.classList.add('__st_day');
+                document.body.classList.remove('__st_night');
+            }
         }
     } catch (e) {}
 }
@@ -149,10 +154,21 @@ try {
             // 后台省电：切后台暂停所有 CSS 动画/过渡，回到前台自动恢复
             + '.__st_bg_pause *,.__st_bg_pause *::before,.__st_bg_pause *::after{'
             +   'animation-play-state:paused!important;transition:none!important;}'
-            // 夜间模式：整体反色 + 色相回正，图片/视频二次反转还原本色
-            + '.__st_night{filter:invert(1) hue-rotate(180deg);}'
-            + '.__st_night img,.__st_night video,.__st_night canvas,'
-            +   '.__st_night [style*="background-image"]{filter:invert(1) hue-rotate(180deg);}'
+            // 主题模式：直接覆盖酒馆主题变量（body/popup/聊天区全部走这组变量），
+            // 不用 filter 反色——反色底色取决于原色，永远出不来纯黑，且图片会被染。
+            // 夜间=纯黑 #000 + 浅字；日间=纯白 #fff + 深字。关闭毛玻璃避免透出灰。
+            + '.__st_night{--SmartThemeBlurTintColor:#000000!important;'
+            +   '--SmartThemeChatTintColor:#000000!important;'
+            +   '--SmartThemeBlurStrength:0px!important;'
+            +   '--SmartThemeBodyColor:#e8e8e8!important;'
+            +   '--SmartThemeEmColor:#b0b0b0!important;}'
+            + '.__st_day{--SmartThemeBlurTintColor:#ffffff!important;'
+            +   '--SmartThemeChatTintColor:#ffffff!important;'
+            +   '--SmartThemeBlurStrength:0px!important;'
+            +   '--SmartThemeBodyColor:#1a1a1a!important;'
+            +   '--SmartThemeEmColor:#555555!important;}'
+            // 纯背景上关闭通用毛玻璃/半透明遮罩，确保纯黑纯白不被染灰
+            + '.__st_night [style*="backdrop-filter"],.__st_day [style*="backdrop-filter"]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}'
             // 懒加载：挂起状态的图片先显示占位图并降低不透明度，加载完成由 JS 清除类
             + 'img.__st_lazy_pending{opacity:.55;}';
         (document.head || document.documentElement).appendChild(ust);
@@ -891,7 +907,7 @@ function inject(popup) {
 
     // 夜间模式
     ui.body.appendChild(makeToggle('夜间模式',
-        '已开启（护眼深色）', '未开启（默认配色）',
+        '已开启（纯黑 #000）', '已关闭（纯白 #fff）',
         '__st_night',
         function () { return __stNight; },
         function (v) { __stNight = v; applyUiOptions(); }));
