@@ -89,13 +89,16 @@ SMALI="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity.smali
 python3 "$ROOT/patches/patch_smali.py" "$SMALI"
 
 # ---- 4. 编译下载器 Java → class → dex ----
-echo "=== [4/8] 编译 RuntimeFetcher → classes3.dex ==="
+echo "=== [4/8] 编译 RuntimeFetcher + CrashLogger → classes3.dex ==="
 rm -rf "$WORK/javac" "$WORK/d8out"
 mkdir -p "$WORK/javac" "$WORK/d8out"
-javac --release 8 -d "$WORK/javac" "$ROOT/src/com/sillytavern/mobile/RuntimeFetcher.java"
+javac --release 8 -d "$WORK/javac" \
+  "$ROOT/src/com/sillytavern/mobile/RuntimeFetcher.java" \
+  "$ROOT/src/com/sillytavern/mobile/CrashLogger.java"
 java -cp "$TOOLS/r8.jar" com.android.tools.r8.D8 \
   --min-api 24 --output "$WORK/d8out" \
-  "$WORK/javac/com/sillytavern/mobile/RuntimeFetcher.class"
+  "$WORK/javac/com/sillytavern/mobile/RuntimeFetcher.class" \
+  "$WORK/javac/com/sillytavern/mobile/CrashLogger.class"
 cp "$WORK/d8out/classes.dex" "$WORK/decompiled/classes3.dex"
 echo "  classes3.dex: $(stat -c%s "$WORK/decompiled/classes3.dex") bytes"
 
