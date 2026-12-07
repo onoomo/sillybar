@@ -233,10 +233,24 @@ def main():
     iget-object p1, p0, Lcom/sillytavern/mobile/MainActivity;->status:Landroid/widget/TextView;
 
     invoke-virtual {v0, p1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V'''
-    if s.count(STATUS_ADD) == 1:
-        s = s.replace(STATUS_ADD, '''    .line 1025
-    nop''', 1)
-        print("[ok] splash status text addView nop'd")
+    # [DL-PROGRESS] 保留 status 视图并在其后挂载下载进度条。
+    # 进度条只在下载阶段显示（SplashProgress 内部控制），初始化/加载阶段为空白。
+    STATUS_ATTACH = '''    .line 1025
+    iget-object p1, p0, Lcom/sillytavern/mobile/MainActivity;->status:Landroid/widget/TextView;
+
+    invoke-virtual {v0, p1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    # [DL-PROGRESS] 挂载下载进度条（仅下载阶段显示）
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->handler:Landroid/os/Handler;
+
+    iget-object v2, p0, Lcom/sillytavern/mobile/MainActivity;->status:Landroid/widget/TextView;
+
+    invoke-static {v1, v2}, Lcom/sillytavern/mobile/SplashProgress;->attach(Landroid/os/Handler;Landroid/widget/TextView;)V'''
+    if 'SplashProgress;->attach' in s:
+        print("[skip] download progress attach present")
+    elif s.count(STATUS_ADD) == 1:
+        s = s.replace(STATUS_ADD, STATUS_ATTACH, 1)
+        print("[ok] status view kept + download progress attached")
     else:
         print("[skip/warn] status addView count=%d" % s.count(STATUS_ADD))
 
@@ -273,24 +287,12 @@ def main():
     else:
         print("[warn] STBackup anchor not found (count=%d)" % s.count(BK_ANCHOR))
 
-    # 3.6) [精简启动页] 不挂载 SplashProgress 方块进度条。
-    #      从原始 APK 反编译时 showLoading 末尾原生没有 attach（那是本补丁旧版注入的），
-    #      这里不再注入。若已存在旧注入则移除，确保只留圆形 logo。
-    SP_OLD_BLOCK = '''
-    # [SPLASH-PROGRESS] 挂载启动页文本进度条
-    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->handler:Landroid/os/Handler;
-
-    iget-object v2, p0, Lcom/sillytavern/mobile/MainActivity;->status:Landroid/widget/TextView;
-
-    invoke-static {v1, v2}, Lcom/sillytavern/mobile/SplashProgress;->attach(Landroid/os/Handler;Landroid/widget/TextView;)V
-'''
-    if SP_OLD_BLOCK in s:
-        s = s.replace(SP_OLD_BLOCK, '', 1)
-        print("[ok] splash progress attach removed")
-    elif 'SplashProgress;->attach' in s:
-        print("[warn] splash progress attach present but anchor differs")
+    # 3.6) [下载进度条] attach 已在 status addView 之后注入（见 4.1），
+    #      这里仅做幂等确认，不再移除。进度条只在下载阶段显示。
+    if 'SplashProgress;->attach' in s:
+        print("[ok] download progress attach confirmed")
     else:
-        print("[skip] no splash progress attach (already clean)")
+        print("[warn] download progress attach missing")
 
     # 3.7) 启动 Node 前清空旧 node-startup.log（在 native 打开句柄之前截断，避免空洞）
     #      锚点：nodeLogPath 赋值之后、构造 Thread 之前。此时 v4 = 日志绝对路径，
