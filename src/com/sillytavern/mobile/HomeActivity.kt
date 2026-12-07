@@ -1,0 +1,592 @@
+package com.sillytavern.mobile
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.DialogInterface
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+import java.io.File
+import java.net.URLDecoder
+
+/**
+ * 原生首页 / 控制台（Kotlin）：启动后首先显示，集中管理导入导出、图片、扩展、Foxium、
+ * 角色并发、外置浏览器、界面开关等功能，点「进入酒馆」再启动原 MainActivity。
+ * 视觉风格：米白卡片 + 圆角 + 橙色强调（自绘，未复制任何第三方代码）。
+ * 功能直接复用 BackupBridge（纯文件操作），不依赖 WebView 桥。
+ */
+class HomeActivity : Activity() {
+    companion object {
+        private val BG = 0xfffaf9f5.toInt()
+        private val CARD = 0xffffffff.toInt()
+        private val HAIRLINE = 0xffe9e1d8.toInt()
+        private val INK = 0xff29201a.toInt()
+        private val MUTED = 0xff8a8178.toInt()
+        private val ACCENT = 0xffc27d5d.toInt()
+        private val DANGER = 0xffc64545.toInt()
+        private val OK = 0xff3f9a6b.toInt()
+        private val WARN = 0xffd39b3a.toInt()
+    }
+
+    private val ui = Handler(Looper.getMainLooper())
+    private var bridge: BackupBridge? = null
+    private var runtimeBase: File? = null
+    private var prefs: SharedPreferences? = null
+
+    private var statusTitle: TextView? = null
+    private var statusDetail: TextView? = null
+    private var statusDot: View? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val base: File = try {
+            getExternalFilesDir(null) ?: File("/sdcard/Android/data/com.sillytavern.mobile/files")
+        } catch (t: Throwable) {
+            File("/sdcard/Android/data/com.sillytavern.mobile/files")
+        }
+        runtimeBase = base
+        bridge = BackupBridge(base)
+        prefs = getSharedPreferences("home", MODE_PRIVATE)
+
+        val sc = ScrollView(this)
+        sc.setBackgroundColor(BG)
+        val root = LinearLayout(this)
+        root.setOrientation(LinearLayout.VERTICAL)
+        root.setPadding(dp(20f), dp(28f), dp(20f), dp(40f))
+        sc.addView(root, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
+        setContentView(sc)
+
+        buildBrand(root)
+        buildStatus(root)
+        buildEnter(root)
+        buildDataSection(root)
+        buildUiSection(root)
+        buildOptimizeSection(root)
+        buildFoxSection(root)
+        buildFooter(root)
+        refreshStatus()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStatus()
+    }
+
+    // ---------------- 品牌 ----------------
+    private fun buildBrand(root: LinearLayout) {
+        val brand = row(root, 0)
+        val icon = label(brand, 30f, ACCENT, true)
+        icon.setText("\uD83C\uDF76")
+        icon.setPadding(0, 0, dp(10f), 0)
+        val names = LinearLayout(this)
+        names.setOrientation(LinearLayout.VERTICAL)
+        label(names, 26f, INK, true).setText("心梦酒馆")
+        label(names, 13f, ACCENT, true).setText("酒馆 · 控制台")
+        brand.addView(names, LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+    }
+
+    // ---------------- 状态 ----------------
+    private fun buildStatus(root: LinearLayout) {
+        val c = card(root, 20)
+        val r = row(c, 0)
+        val dot = View(this)
+        dot.setBackground(shape(OK, 0, 5f))
+        statusDot = dot
+        r.addView(dot, LinearLayout.LayoutParams(dp(10f), dp(10f)))
+        val title = label(r, 16f, INK, true)
+        title.setText("状态检查中…")
+        title.setPadding(dp(10f), 0, 0, 0)
+        title.setLayoutParams(LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        statusTitle = title
+        val detail = label(c, 13f, MUTED, false)
+        detail.setText("正在读取运行环境…")
+        statusDetail = detail
+    }
+
+    private fun refreshStatus() {
+        ui.post {
+            try {
+                val st = parse(bridge!!.status())
+                val installed = st.optBoolean("installed", false)
+                val data = st.optBoolean("data", false)
+                if (installed && data) {
+                    statusDot?.setBackground(shape(OK, 0, 5f))
+                    statusTitle?.setText("已就绪 · 可进入酒馆")
+                    statusDetail?.setText("运行环境已装 · 备份 " + st.optInt("count", 0) + " 个（" + st.optString("size", "0 B") + "）")
+                } else if (installed) {
+                    statusDot?.setBackground(shape(WARN, 0, 5f))
+                    statusTitle?.setText("已安装 · 待首次初始化")
+                    statusDetail?.setText("进入酒馆一次后将完成数据初始化")
+                } else {
+                    statusDot?.setBackground(shape(DANGER, 0, 5f))
+                    statusTitle?.setText("尚未下载运行环境")
+                    statusDetail?.setText("进入酒馆后自动联网下载（约 49MB，仅一次）")
+                }
+            } catch (t: Throwable) {
+                statusTitle?.setText("状态未知")
+                statusDetail?.setText(t.message ?: "")
+            }
+        }
+    }
+
+    // ---------------- 进入酒馆 ----------------
+    private fun buildEnter(root: LinearLayout) {
+        primary(root, "进入酒馆", View.OnClickListener {
+            try {
+                val intent = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
+                startActivity(intent)
+            } catch (t: Throwable) {
+                toast("启动失败：${t.message}")
+            }
+        })
+        val hint = label(root, 12f, MUTED, false)
+        hint.setText("首次进入需联网下载运行环境，请耐心等待")
+        hint.setGravity(Gravity.CENTER_HORIZONTAL)
+        root.addView(hint, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 8))
+    }
+
+    // ---------------- 数据管理 ----------------
+    private fun buildDataSection(root: LinearLayout) {
+        heading(root, "数据管理")
+        val c = card(root, 0)
+        listRow(c, "导入与导出（备份 / 恢复）", INK) { openBackupMenu() }
+        divider(c)
+        listRow(c, "扩展管理（强制删除插件）", INK) { openExtensionMenu() }
+        divider(c)
+        listRow(c, "图片管理（按角色分类）", INK) { openImageMenu() }
+    }
+
+    // ---------------- 界面开关 ----------------
+    private fun buildUiSection(root: LinearLayout) {
+        heading(root, "界面开关")
+        val c = card(root, 0)
+        val hint = label(c, 12f, MUTED, false)
+        hint.setText("开关写入标记文件，进入酒馆后由前端同步生效")
+        hint.setPadding(dp(4f), 0, dp(4f), dp(6f))
+        togglePref(c, "夜间模式（纯黑）", "night", false)
+        togglePref(c, "图片懒加载", "img_lazy", true)
+        togglePref(c, "后台省电", "bg_save", true)
+        togglePref(c, "长对话防卡顿", "chat_cv", true)
+        togglePref(c, "回车发送", "enter_send", true)
+    }
+
+    // ---------------- 性能优化 ----------------
+    private fun buildOptimizeSection(root: LinearLayout) {
+        heading(root, "性能优化")
+        val c = card(root, 0)
+        listRow(c, "角色并发数", INK) { openConcurrencyMenu() }
+        divider(c)
+        listRow(c, "外置浏览器启动", INK) { openExternalMenu() }
+    }
+
+    // ---------------- Foxium ----------------
+    private fun buildFoxSection(root: LinearLayout) {
+        heading(root, "Foxium 维护")
+        val c = card(root, 0)
+        listRow(c, "优化与修复工具", INK) { openFoxMenu() }
+    }
+
+    private fun buildFooter(root: LinearLayout) {
+        val f = label(root, 12f, MUTED, false)
+        f.setText("心梦酒馆 · 由源码自构建")
+        f.setGravity(Gravity.CENTER_HORIZONTAL)
+        root.addView(f, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 24))
+    }
+
+    // ================= 备份 =================
+    private fun openBackupMenu() {
+        val opts = arrayOf("备份 · 仅数据", "备份 · 数据+配置", "备份 · 完整(含扩展)", "恢复备份", "查看备份列表", "从共享存储导入")
+        val b = AlertDialog.Builder(this)
+        b.setTitle("导入与导出")
+        b.setItems(opts, DialogInterface.OnClickListener { _, which ->
+            when (which) {
+                0 -> doBackup("data")
+                1 -> doBackup("data_config")
+                2 -> doBackup("full")
+                3 -> openRestoreMenu()
+                4 -> openBackupList()
+                5 -> doImportShared()
+            }
+        })
+        b.setNegativeButton("取消", null)
+        b.show()
+    }
+
+    private fun doBackup(mode: String) {
+        ui.post {
+            try {
+                val r = parse(bridge!!.backup(mode))
+                val msg = if (r.has("msg")) r.optString("msg") else if (r.optBoolean("ok")) "备份完成" else "备份失败"
+                toast(msg)
+                refreshStatus()
+            } catch (t: Throwable) { toast("备份失败：${t.message}") }
+        }
+    }
+
+    private fun openBackupList() {
+        ui.post {
+            try {
+                val r = parse(bridge!!.listBackups())
+                val items = r.optJSONArray("items")
+                val paths = ArrayList<String>()
+                val labels = ArrayList<String>()
+                if (items != null) {
+                    for (i in 0 until items.length()) {
+                        val o = items.getJSONObject(i)
+                        paths.add(o.optString("path"))
+                        labels.add(o.optString("name") + "  (" + o.optString("sizeText") + ", " + o.optString("date") + ")")
+                    }
+                }
+                if (paths.isEmpty()) { toast("暂无备份"); return@post }
+                showList("备份列表", labels) { confirmRestore(paths[it]) }
+            } catch (t: Throwable) { toast("读取失败：${t.message}") }
+        }
+    }
+
+    private fun openRestoreMenu() {
+        val et = EditText(this)
+        et.setHint("备份包完整路径")
+        et.setInputType(InputType.TYPE_CLASS_TEXT)
+        val b = AlertDialog.Builder(this)
+        b.setTitle("恢复备份")
+        b.setMessage("恢复会覆盖现有数据，请确认路径正确。建议先备份。")
+        b.setView(et)
+        b.setPositiveButton("恢复", DialogInterface.OnClickListener { _, _ ->
+            confirmRestore(et.getText().toString().trim())
+        })
+        b.setNegativeButton("取消", null)
+        b.show()
+    }
+
+    private fun confirmRestore(path: String) {
+        if (path.isEmpty()) { toast("路径为空"); return }
+        val b = AlertDialog.Builder(this)
+        b.setTitle("确认恢复")
+        b.setMessage("将用「$path」覆盖当前数据，此操作不可恢复。确定继续？")
+        b.setPositiveButton("确定恢复", DialogInterface.OnClickListener { _, _ ->
+            ui.post {
+                try {
+                    val r = parse(bridge!!.restore(path, true))
+                    toast(if (r.has("msg")) r.optString("msg") else "恢复完成")
+                    refreshStatus()
+                } catch (t: Throwable) { toast("恢复失败：${t.message}") }
+            }
+        })
+        b.setNegativeButton("取消", null)
+        b.show()
+    }
+
+    private fun doImportShared() {
+        ui.post {
+            val et = EditText(this)
+            et.setHint("共享存储备份文件名")
+            val b = AlertDialog.Builder(this)
+            b.setTitle("从共享存储导入")
+            b.setMessage("备份需放在 /storage/emulated/0/ST备份/ 目录")
+            b.setView(et)
+            b.setPositiveButton("导入", DialogInterface.OnClickListener { _, _ ->
+                try {
+                    val r = parse(bridge!!.importFromShared(et.getText().toString().trim()))
+                    toast(r.optString("msg", ""))
+                } catch (t: Throwable) { toast("导入失败：${t.message}") }
+            })
+            b.setNegativeButton("取消", null)
+            b.show()
+        }
+    }
+
+    // ================= 扩展 =================
+    private fun openExtensionMenu() {
+        ui.post {
+            try {
+                val r = parse(bridge!!.listExtensions())
+                val items = r.optJSONArray("items")
+                val names = ArrayList<String>()
+                val labels = ArrayList<String>()
+                if (items != null) {
+                    for (i in 0 until items.length()) {
+                        val o = items.getJSONObject(i)
+                        names.add(o.optString("name"))
+                        val tag = if (o.optBoolean("thirdParty", false)) "[第三方]" else "[内置]"
+                        labels.add(tag + " " + o.optString("label"))
+                    }
+                }
+                if (names.isEmpty()) { toast("未发现已安装的扩展"); return@post }
+                showList("点选扩展强制删除（需重启生效）", labels) { idx ->
+                    val b = AlertDialog.Builder(this)
+                    b.setTitle("强制删除")
+                    b.setMessage("确定强制删除扩展「" + names[idx] + "」？不可恢复，需重启生效。")
+                    b.setPositiveButton("删除", DialogInterface.OnClickListener { _, _ ->
+                        ui.post {
+                            try {
+                                val rr = parse(bridge!!.forceDeleteExtension(names[idx]))
+                                toast(rr.optString("msg", ""))
+                            } catch (t: Throwable) { toast("删除失败：${t.message}") }
+                        }
+                    })
+                    b.setNegativeButton("取消", null)
+                    b.show()
+                }
+            } catch (t: Throwable) { toast("读取失败：${t.message}") }
+        }
+    }
+
+    // ================= 图片 =================
+    private fun openImageMenu() {
+        val b = AlertDialog.Builder(this)
+        b.setTitle("图片管理")
+        b.setMessage("聊天图片按角色分文件夹保存于 user/images/角色名/，系统不会自动清理。\n\n详细浏览与清空请进入酒馆后，在「最近聊天设置 → 图片管理」中使用。")
+        b.setPositiveButton("知道了", null)
+        b.show()
+    }
+
+    // ================= 并发 =================
+    private fun openConcurrencyMenu() {
+        ui.post {
+            try {
+                val cur = parse(bridge!!.getCharConcurrency()).optInt("value", 0)
+                val opts = arrayOf("自动（推荐）", "2", "4", "8", "12")
+                val vals = intArrayOf(0, 2, 4, 8, 12)
+                var sel = 0
+                for (i in vals.indices) if (vals[i] == cur) sel = i
+                val b = AlertDialog.Builder(this)
+                b.setTitle("角色并发数（重启生效）")
+                b.setSingleChoiceItems(opts, sel, DialogInterface.OnClickListener { d, which ->
+                    try {
+                        val r = parse(bridge!!.setCharConcurrency(vals[which]))
+                        toast(r.optString("msg", ""))
+                    } catch (t: Throwable) { toast("设置失败：${t.message}") }
+                    d.dismiss()
+                })
+                b.setNegativeButton("取消", null)
+                b.show()
+            } catch (t: Throwable) { toast("读取失败：${t.message}") }
+        }
+    }
+
+    // ================= 外置浏览器 =================
+    private fun openExternalMenu() {
+        ui.post {
+            try {
+                val on = parse(bridge!!.getExternalBrowser()).optBoolean("on", false)
+                val opts = arrayOf(
+                    if (on) "关闭（恢复内置浏览器）" else "开启（启动用系统浏览器）",
+                    "立即用系统浏览器打开酒馆")
+                val b = AlertDialog.Builder(this)
+                b.setTitle("外置浏览器")
+                b.setMessage(if (on) "当前：已开启" else "当前：未开启")
+                b.setItems(opts, DialogInterface.OnClickListener { _, which ->
+                    try {
+                        val r = if (which == 0) parse(bridge!!.setExternalBrowser(!on))
+                                else parse(bridge!!.openExternalBrowserNow("http://127.0.0.1:8190/"))
+                        toast(r.optString("msg", ""))
+                    } catch (t: Throwable) { toast("操作失败：${t.message}") }
+                })
+                b.setNegativeButton("取消", null)
+                b.show()
+            } catch (t: Throwable) { toast("读取失败：${t.message}") }
+        }
+    }
+
+    // ================= Foxium =================
+    private fun openFoxMenu() {
+        ui.post {
+            val opts = arrayOf(
+                "解除聊天文件大小限制 (1024MB)", "爆内存修复（缓存过期扫描）",
+                "Node 内存上限 512MB", "Node 内存上限 768MB", "Node 内存上限 1024MB",
+                "重置主题 Dark Lite", "清空自定义 CSS", "关闭自动加载聊天", "Gemini3 兼容补丁")
+            val b = AlertDialog.Builder(this)
+            b.setTitle("Foxium 维护工具")
+            b.setMessage("修改前自动备份原文件，改完需重启应用生效")
+            b.setItems(opts, DialogInterface.OnClickListener { _, which ->
+                try {
+                    val r = when (which) {
+                        0 -> parse(bridge!!.foxChatLimit(1024))
+                        1 -> parse(bridge!!.foxExpireInterval())
+                        2 -> parse(bridge!!.foxHeap(512))
+                        3 -> parse(bridge!!.foxHeap(768))
+                        4 -> parse(bridge!!.foxHeap(1024))
+                        5 -> parse(bridge!!.foxSettings("theme"))
+                        6 -> parse(bridge!!.foxSettings("css"))
+                        7 -> parse(bridge!!.foxSettings("autoload"))
+                        8 -> parse(bridge!!.foxGemini())
+                        else -> return@OnClickListener
+                    }
+                    toast(r.optString("msg", ""))
+                } catch (t: Throwable) { toast("操作失败：${t.message}") }
+            })
+            b.setNegativeButton("取消", null)
+            b.show()
+        }
+    }
+
+    // ================= 界面开关 =================
+    private fun togglePref(parent: LinearLayout, title: String, key: String, def: Boolean) {
+        val s = Switch(this)
+        s.setText(title)
+        s.setTextSize(15f)
+        s.setTextColor(INK)
+        s.setPadding(0, dp(10f), 0, dp(10f))
+        s.setChecked(prefs?.getBoolean(key, def) ?: def)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
+        s.setOnCheckedChangeListener { _, on ->
+            prefs?.edit()?.putBoolean(key, on)?.apply()
+            syncFlagToWeb(key, on)
+        }
+        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+    }
+
+    /** 把开关写到标记文件，前端 bootstrap 读取后同步 localStorage。 */
+    private fun syncFlagToWeb(key: String, on: Boolean) {
+        try {
+            val flags = File(runtimeBase, "SillyTavern/home_flags")
+            if (!flags.isDirectory()) flags.mkdirs()
+            File(flags, "$key.flag").writeText(if (on) "1" else "0")
+        } catch (t: Throwable) {}
+    }
+
+    // ================= UI 辅助 =================
+    private fun dp(v: Float): Int = Math.round(v * getResources().getDisplayMetrics().density)
+
+    private fun shape(fill: Int, stroke: Int, radiusDp: Float): GradientDrawable {
+        val g = GradientDrawable()
+        g.setColor(fill)
+        g.setCornerRadius(dp(radiusDp).toFloat())
+        if (stroke != 0) g.setStroke(dp(1f), stroke)
+        return g
+    }
+
+    private fun pressable(fill: Int, stroke: Int, radiusDp: Float): Drawable {
+        val s = StateListDrawable()
+        s.addState(intArrayOf(android.R.attr.state_pressed), shape(blend(fill, INK, 0.06f), stroke, radiusDp))
+        s.addState(intArrayOf(), shape(fill, stroke, radiusDp))
+        return s
+    }
+
+    private fun blend(a: Int, b: Int, t: Float): Int {
+        val r = Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * t)
+        val g = Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * t)
+        val bl = Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t)
+        return Color.rgb(r, g, bl)
+    }
+
+    private fun label(parent: ViewGroup, size: Float, color: Int, bold: Boolean): TextView {
+        val t = TextView(this)
+        t.setTextSize(size)
+        t.setTextColor(color)
+        t.setLineSpacing(dp(2f).toFloat(), 1f)
+        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        parent.addView(t)
+        return t
+    }
+
+    private fun lp(w: Int, h: Int, top: Int): LinearLayout.LayoutParams {
+        val p = LinearLayout.LayoutParams(w, h)
+        p.topMargin = dp(top.toFloat())
+        return p
+    }
+
+    private fun card(parent: LinearLayout, top: Int): LinearLayout {
+        val c = LinearLayout(this)
+        c.setOrientation(LinearLayout.VERTICAL)
+        c.setBackground(shape(CARD, HAIRLINE, 16f))
+        c.setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
+        parent.addView(c, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, top))
+        return c
+    }
+
+    private fun heading(parent: LinearLayout, title: String) {
+        val t = label(parent, 14f, MUTED, false)
+        t.setText(title)
+        t.setPadding(dp(4f), dp(22f), 0, dp(8f))
+    }
+
+    private fun primary(parent: LinearLayout, text: String, click: View.OnClickListener): Button {
+        val b = Button(this)
+        b.setText(text)
+        b.setAllCaps(false)
+        b.setStateListAnimator(null)
+        b.setElevation(0f)
+        b.setTextSize(17f)
+        b.setTextColor(INK)
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        b.setBackground(pressable(CARD, HAIRLINE, 14f))
+        b.setOnClickListener(click)
+        parent.addView(b, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(54f), 14))
+        return b
+    }
+
+    private fun row(parent: LinearLayout, top: Int): LinearLayout {
+        val r = LinearLayout(this)
+        r.setOrientation(LinearLayout.HORIZONTAL)
+        r.setGravity(Gravity.CENTER_VERTICAL)
+        parent.addView(r, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, top))
+        return r
+    }
+
+    private fun divider(parent: LinearLayout) {
+        val v = View(this)
+        v.setBackgroundColor(HAIRLINE)
+        parent.addView(v, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(1f), 0))
+    }
+
+    private fun listRow(parent: LinearLayout, text: String, color: Int, click: () -> Unit) {
+        val r = LinearLayout(this)
+        r.setOrientation(LinearLayout.HORIZONTAL)
+        r.setGravity(Gravity.CENTER_VERTICAL)
+        r.setPadding(dp(4f), 0, dp(4f), 0)
+        r.setBackground(pressable(CARD, 0, 10f))
+        r.setClickable(true)
+        r.setOnClickListener(View.OnClickListener { click() })
+        parent.addView(r, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(50f), 0))
+        val t = label(r, 15f, color, false)
+        t.setText(text)
+        t.setLayoutParams(LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        label(r, 18f, MUTED, false).setText("\u203A")
+    }
+
+    private fun showList(title: String, labels: List<String>, click: (Int) -> Unit) {
+        val b = AlertDialog.Builder(this)
+        b.setTitle(title)
+        b.setItems(labels.toTypedArray(), DialogInterface.OnClickListener { _, which -> click(which) })
+        b.setNegativeButton("取消", null)
+        b.show()
+    }
+
+    private fun parse(encoded: String?): JSONObject = try {
+        JSONObject(URLDecoder.decode(encoded ?: "", "UTF-8"))
+    } catch (t: Throwable) { JSONObject() }
+
+    private fun toast(msg: String) {
+        try { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() } catch (t: Throwable) {}
+    }
+}

@@ -226,6 +226,19 @@ java -cp "$TOOLS/r8.jar" com.android.tools.r8.D8 \
 cp "$WORK/d8out/classes.dex" "$WORK/decompiled/classes3.dex"
 echo "  classes3.dex: $(stat -c%s "$WORK/decompiled/classes3.dex") bytes"
 
+# ---- 4.3 原生首页 HomeActivity（Kotlin 预编译 dex）----
+# Kotlin 源码见 src/com/sillytavern/mobile/HomeActivity.kt，
+# 预编译产物 packs/kotlin/classes-home.dex（含 kotlin-stdlib），CI 直接用，无需装 Kotlin 编译器。
+echo "=== [4.3/8] 注入原生首页 (Kotlin) ==="
+if [ -f "$ROOT/packs/kotlin/classes-home.dex" ]; then
+  cp -f "$ROOT/packs/kotlin/classes-home.dex" "$WORK/decompiled/classes4.dex"
+  echo "  classes4.dex: $(stat -c%s "$WORK/decompiled/classes4.dex") bytes"
+else
+  echo "  ERROR: 缺少 packs/kotlin/classes-home.dex"; exit 1
+fi
+# Manifest: HomeActivity 设为 LAUNCHER
+python3 "$ROOT/patches/patch_manifest.py" "$WORK/decompiled/AndroidManifest.xml"
+
 # ---- 4.5 注入新版前端补丁（导入与导出分栏）----
 echo "=== [4.4/8] 替换启动页 logo（去白底圆形图 + 动画）==="
 if [ -f "$ROOT/patches/启动图/st_logo.png" ]; then
@@ -322,6 +335,7 @@ echo "=== [8/8] 产物校验 ==="
 SIZE=$(stat -c%s "$OUT/SillyTavern-v1.6-online.apk")
 echo "  产物大小: $((SIZE/1048576)) MB ($SIZE bytes)"
 unzip -l "$OUT/SillyTavern-v1.6-online.apk" | grep -q 'classes3.dex' && echo "  classes3.dex: OK"
+unzip -l "$OUT/SillyTavern-v1.6-online.apk" | grep -q 'classes4.dex' && echo "  classes4.dex (原生首页): OK" || { echo "  ERROR: 缺少 classes4.dex"; exit 1; }
 if unzip -l "$OUT/SillyTavern-v1.6-online.apk" | grep -q 'assets/runtime.zip'; then
   echo "  ERROR: 仍含内置 runtime.zip"; exit 1
 else

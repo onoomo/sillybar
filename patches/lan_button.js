@@ -45,6 +45,30 @@ try {
     __stImgLazy = __stFlagOn('__st_img_lazy');
 } catch (e) {}
 
+// [首页开关同步] 从原生首页生成的 home_flags.json 读取开关，覆盖 localStorage 后重新应用。
+// 只在有 flag 时覆盖（首页没动过的开关沿用前端旧值），避免清掉用户在酒馆内的设置。
+try {
+    if (window.jQuery && jQuery.ajax) {
+        jQuery.ajax({ url: '/home_flags.json', dataType: 'json', cache: false, timeout: 4000 })
+            .done(function (flags) {
+                if (!flags || typeof flags !== 'object') return;
+                var changed = false;
+                var keys = ['__st_night', '__st_img_lazy', '__st_bg_save', '__st_chat_cv', '__st_enter_send'];
+                keys.forEach(function (k) {
+                    if (typeof flags[k] === 'string') {
+                        try { localStorage.setItem(k, flags[k]); } catch (e) {}
+                    }
+                });
+                __stNight = localStorage.getItem('__st_night') === '1';
+                __stImgLazy = __stFlagOn('__st_img_lazy');
+                __stBgSave = __stFlagOn('__st_bg_save');
+                __stChatCv = __stFlagOn('__st_chat_cv');
+                __stEnterSend = __stFlagOn('__st_enter_send');
+                applyUiOptions();
+            }).fail(function () {});
+    }
+} catch (e) {}
+
 function applyUiOptions() {
     // SillyTavern 自带 --fontScale 变量，改它即可全局缩放字号，零副作用
     try { document.documentElement.style.setProperty('--fontScale', String(__stFontScale)); } catch (e) {}
@@ -505,7 +529,7 @@ function inject(popup) {
         }, 50);
     });
     extMgr.body.appendChild(extRefresh);
-    root.appendChild(extMgr.wrap);
+    // [已移到原生首页] root.appendChild(extMgr.wrap);
 
     // ===== 分栏 2.5：图片管理（聊天图片已由酒馆原生按角色分文件夹存 user/images/{角色名}/）=====
     var imgMgr = makeFold('__st_imgmgr', '图片管理', false);
@@ -613,7 +637,7 @@ function inject(popup) {
             else alert('请从酒馆侧栏打开「图库」查看图片');
         } catch (e) { alert('请从酒馆侧栏打开「图库」查看图片'); }
     });
-    root.appendChild(imgMgr.wrap);
+    // [已移到原生首页] root.appendChild(imgMgr.wrap);
 
     // ===== 分栏 3：局域网访问 =====
     var lan = makeFold('__st_lan', '局域网访问 (LAN)', true);
@@ -836,7 +860,7 @@ function inject(popup) {
         refreshBkStatus();
         refreshBackupList();
     }
-    root.appendChild(bk.wrap);
+    // [已移到原生首页] root.appendChild(bk.wrap);
 
     // ===== 分栏 5：性能优化（角色索引并发，对齐 SillyDroid 四选一）=====
     var perf = makeFold('__st_perf', '性能优化', true);
@@ -883,7 +907,7 @@ function inject(popup) {
         perf.body.appendChild(b);
     });
 
-    root.appendChild(perf.wrap);
+    // [已移到原生首页] root.appendChild(perf.wrap);
 
     // ===== 分栏 6：界面优化（字号 / 动画），实时生效并记忆 =====
     var ui = makeFold('__st_ui', '界面优化', false);
@@ -955,50 +979,24 @@ function inject(popup) {
     }
 
     // 长对话防卡顿
-    ui.body.appendChild(makeToggle('长对话防卡顿',
-        '已开启（几百条消息也不卡）', '未开启',
-        '__st_chat_cv',
-        function () { return __stChatCv; },
-        function (v) { __stChatCv = v; applyUiOptions(); }));
+        // [已移到原生首页] 长对话防卡顿 开关
+;
 
     // 回车发送
-    ui.body.appendChild(makeToggle('回车发送',
-        '已开启（Enter 直接发消息）', '未开启（用发送按钮）',
-        '__st_enter_send',
-        function () { return __stEnterSend; },
-        function (v) { __stEnterSend = v; }));
+        // [已移到原生首页] 回车发送 开关
+;
 
     // 后台省电
-    ui.body.appendChild(makeToggle('后台省电',
-        '已开启（切后台暂停动画）', '未开启',
-        '__st_bg_save',
-        function () { return __stBgSave; },
-        function (v) { __stBgSave = v; applyUiOptions(); }));
+        // [已移到原生首页] 后台省电 开关
+;
 
     // 图片懒加载
-    ui.body.appendChild(makeToggle('图片懒加载',
-        '已开启（离屏图片延迟加载）', '未开启（全部立即加载）',
-        '__st_img_lazy',
-        function () { return __stImgLazy; },
-        function (v) {
-            __stImgLazy = v;
-            if (!v) {
-                // 关闭时把所有挂起的图片立即恢复
-                var pend = document.querySelectorAll('img[data-st-lazy-src]');
-                for (var k = 0; k < pend.length; k++) {
-                    pend[k].src = pend[k].getAttribute('data-st-lazy-src');
-                    pend[k].removeAttribute('data-st-lazy-src');
-                    pend[k].classList.remove('__st_lazy_pending');
-                }
-            }
-        }));
+        // [已移到原生首页] 图片懒加载 开关
+;
 
     // 夜间模式
-    ui.body.appendChild(makeToggle('夜间模式',
-        '已开启（纯黑 #000）', '已关闭（纯白 #fff）',
-        '__st_night',
-        function () { return __stNight; },
-        function (v) { __stNight = v; applyUiOptions(); }));
+        // [已移到原生首页] 夜间模式 开关
+;
 
     root.appendChild(ui.wrap);
 
@@ -1252,7 +1250,8 @@ function scan() {
     // body 动态就绪后重新应用字号/动画设置（注入时 body 可能还不存在）
     applyUiOptions();
     lazyScanImgs();
-    injectFoxButton();
+    // [已移到原生首页] Foxium 维护面板入口不再显示在齿轮左侧
+    // injectFoxButton();
     var popups = document.querySelectorAll('.popup');
     for (var i = 0; i < popups.length; i++) inject(popups[i]);
 }

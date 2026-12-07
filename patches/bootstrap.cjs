@@ -86,6 +86,38 @@ log('boot', 'rewritten argv=' + JSON.stringify(process.argv));
   }
 })();
 
+// ── [首页开关同步] 读取原生首页写入的 home_flags/*.flag，生成前端可访问的 JSON ──
+// 首页 HomeActivity 把夜间/懒加载等开关写到 SillyTavern/home_flags/*.flag，
+// 这里转成 public/home_flags.json，前端 lan_button.js 启动时 fetch 后同步 localStorage。
+(function syncHomeFlags() {
+  try {
+    var flagsDir = path.join(__dirname, 'home_flags');
+    var out = {};
+    var map = {
+      night: '__st_night', img_lazy: '__st_img_lazy', bg_save: '__st_bg_save',
+      chat_cv: '__st_chat_cv', enter_send: '__st_enter_send'
+    };
+    if (fs.existsSync(flagsDir)) {
+      fs.readdirSync(flagsDir).forEach(function (name) {
+        if (!name.endsWith('.flag')) return;
+        var key = name.slice(0, -5);
+        if (!map[key]) return;
+        try {
+          var v = fs.readFileSync(path.join(flagsDir, name), 'utf8').trim();
+          out[map[key]] = v === '1' ? '1' : '0';
+        } catch (e) {}
+      });
+    }
+    var pub = path.join(__dirname, 'public');
+    if (fs.existsSync(pub)) {
+      fs.writeFileSync(path.join(pub, 'home_flags.json'), JSON.stringify(out), 'utf8');
+      log('boot', 'home_flags.json written: ' + Object.keys(out).length + ' flags');
+    }
+  } catch (e) {
+    log('WARN', 'syncHomeFlags skipped: ' + (e && e.message ? e.message : String(e)));
+  }
+})();
+
 const serverPath = path.join(__dirname, 'server.js');
 log('boot', 'server.js exists=' + fs.existsSync(serverPath));
 
