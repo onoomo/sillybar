@@ -419,6 +419,94 @@ function inject(popup) {
     slim.body.appendChild(slimHint);
     root.appendChild(slim.wrap);
 
+    // ===== 分栏 2.2：扩展管理（强制删除指定扩展）=====
+    var extMgr = makeFold('__st_extmgr', '扩展管理', false);
+    var extHint = document.createElement('div');
+    extHint.style.cssText = 'font-size:11px;opacity:.72;line-height:1.5;margin-bottom:8px;';
+    extHint.textContent = '某个扩展导致闪退/卡死、在扩展页删不掉时，可在此强制删除。删除后需重启应用生效。';
+    extMgr.body.appendChild(extHint);
+
+    var extList = document.createElement('div');
+    extList.style.cssText = 'font-size:12px;line-height:1.6;max-height:300px;overflow:auto;margin-bottom:8px;';
+    extList.textContent = '点击「刷新扩展列表」查看已安装的扩展。';
+    extMgr.body.appendChild(extList);
+
+    function renderExtList() {
+        var r;
+        try { r = parseBridge(window.STBackup.listExtensions()); }
+        catch (e) { extList.textContent = '读取扩展失败：' + e; return; }
+        if (!r || !Array.isArray(r.items) || r.items.length === 0) {
+            extList.textContent = '未发现已安装扩展。';
+            return;
+        }
+        extList.textContent = '';
+        r.items.forEach(function (it) {
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 2px;border-bottom:1px solid rgba(128,128,128,.25);';
+            var info = document.createElement('div');
+            info.style.cssText = 'flex:1;min-width:0;';
+            var nm = document.createElement('div');
+            nm.textContent = it.label || it.name;
+            nm.style.cssText = 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+            var sub = document.createElement('div');
+            sub.textContent = (it.thirdParty ? '第三方插件' : '内置扩展') + '  ·  ' + it.name;
+            sub.style.cssText = 'font-size:10px;opacity:.6;';
+            info.appendChild(nm);
+            info.appendChild(sub);
+            var del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'menu_button';
+            del.textContent = '强制删除';
+            del.style.cssText = 'min-width:72px;padding:4px 8px;color:#ff6b6b;';
+            del.addEventListener('click', function () {
+                var tip = '确定强制删除扩展「' + (it.label || it.name) + '」吗？\n\n'
+                        + '将删除扩展文件，并从配置里清除其启用状态。\n'
+                        + '此操作不可恢复，删除后需重启应用。';
+                if (!confirm(tip)) return;
+                if (!confirm('再次确认：真的要强制删除「' + it.name + '」？')) return;
+                del.textContent = '删除中…';
+                del.disabled = true;
+                setTimeout(function () {
+                    try {
+                        var rr = callBackup('forceDeleteExtension', it.name);
+                        if (rr && rr.ok) {
+                            alert('✓ ' + (rr.msg || '已删除') + '\n重启应用后生效。');
+                            renderExtList();
+                        } else {
+                            alert('删除失败：' + ((rr && rr.msg) || '未知错误'));
+                            del.textContent = '强制删除';
+                            del.disabled = false;
+                        }
+                    } catch (e) {
+                        alert('删除失败：' + e);
+                        del.textContent = '强制删除';
+                        del.disabled = false;
+                    }
+                }, 50);
+            });
+            row.appendChild(info);
+            row.appendChild(del);
+            extList.appendChild(row);
+        });
+    }
+
+    var extRefresh = document.createElement('button');
+    extRefresh.type = 'button';
+    extRefresh.className = 'menu_button';
+    extRefresh.textContent = '刷新扩展列表';
+    extRefresh.style.cssText = 'width:100%;';
+    extRefresh.addEventListener('click', function () {
+        extRefresh.textContent = '读取中…';
+        extRefresh.disabled = true;
+        setTimeout(function () {
+            renderExtList();
+            extRefresh.textContent = '刷新扩展列表';
+            extRefresh.disabled = false;
+        }, 50);
+    });
+    extMgr.body.appendChild(extRefresh);
+    root.appendChild(extMgr.wrap);
+
     // ===== 分栏 2.5：图片管理（聊天图片已由酒馆原生按角色分文件夹存 user/images/{角色名}/）=====
     var imgMgr = makeFold('__st_imgmgr', '图片管理', false);
     var imgHint = document.createElement('div');
@@ -952,10 +1040,219 @@ function inject(popup) {
     }
 }
 
+// =====================================================================
+// Foxium V2 维护面板 —— 顶栏欢迎卡片齿轮左边的「fs」按钮
+// 原脚本 ffss.sh 是桌面 bash 脚本，App 内已用 STBackup 桥把各功能重写为
+// foxXxx() 方法，直接对 runtime 文件做幂等修改。这里只负责 UI 与调用。
+// =====================================================================
+function foxToast(msg) {
+    try {
+        if (window.toastr && typeof toastr.info === 'function') { toastr.info(msg); return; }
+    } catch (e) {}
+    try { alert(msg); } catch (e) {}
+}
+
+function foxResult(r, okMsg) {
+    if (!r) { foxToast('操作失败：无返回'); return; }
+    if (r.ok) foxToast(r.msg || okMsg || '已应用，重启应用后生效');
+    else foxToast('失败：' + (r.msg || '未知错误'));
+}
+
+function foxRow(parent, label, btnText, onClick) {
+    var row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;';
+    var l = document.createElement('span');
+    l.textContent = label;
+    l.style.cssText = 'font-size:13px;line-height:1.35;flex:1;';
+    var b = document.createElement('button');
+    b.className = 'menu_button';
+    b.textContent = btnText;
+    b.style.cssText = 'min-width:88px;white-space:nowrap;';
+    b.addEventListener('click', onClick);
+    row.appendChild(l);
+    row.appendChild(b);
+    parent.appendChild(row);
+    return b;
+}
+
+function foxSection(parent, title) {
+    var h = document.createElement('div');
+    h.textContent = title;
+    h.style.cssText = 'font-weight:600;font-size:14px;margin:12px 0 8px;padding-top:10px;border-top:1px solid rgba(128,128,128,.35);text-align:center;';
+    parent.appendChild(h);
+}
+
+function openFoxPanel() {
+    if (document.getElementById('__fox_overlay')) return;
+    var overlay = document.createElement('div');
+    overlay.id = '__fox_overlay';
+    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:99999;background:rgba(0,0,0,.6);';
+    // 锁定定位，防止主题 CSS 覆盖（该 WebView 里 top:50% 百分比不可靠）
+    overlay.style.setProperty('position', 'fixed', 'important');
+    overlay.style.setProperty('top', '0', 'important');
+    overlay.style.setProperty('left', '0', 'important');
+    overlay.style.setProperty('height', '100%', 'important');
+
+    var card = document.createElement('div');
+    // 注意：不要用 --SmartThemeBodyColor 当背景（夜间主题下它是浅色 #e8e8e8），
+    // 否则浅底 + 浅字没有对比。这里写死浅底深字，按钮黑底白字，对比清晰。
+    // 垂直位置不用 top:50%（此 WebView 解析异常），插入 DOM 后用像素计算。
+    card.style.cssText = 'position:absolute;left:50%;top:8px;transform:translateX(-50%);width:calc(100% - 32px);max-width:480px;max-height:80vh;overflow-y:auto;background:#f7f7f7;color:#1a1a1a;border-radius:12px;padding:16px;box-shadow:0 8px 32px rgba(0,0,0,.5);';
+
+    var head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;';
+    var title = document.createElement('div');
+    title.textContent = 'Foxium V2 维护工具';
+    title.style.cssText = 'font-weight:700;font-size:16px;';
+    var close = document.createElement('div');
+    close.className = 'fa-solid fa-circle-xmark interactable';
+    close.style.cssText = 'font-size:22px;cursor:pointer;opacity:.8;';
+    close.addEventListener('click', function () { overlay.remove(); });
+    head.appendChild(title);
+    head.appendChild(close);
+    card.appendChild(head);
+
+    var hint = document.createElement('div');
+    hint.textContent = '移植自 ffss.sh，改完后需重启应用生效。修改前会自动备份原文件。';
+    hint.style.cssText = 'font-size:11px;opacity:.72;line-height:1.4;margin-bottom:8px;';
+    card.appendChild(hint);
+
+    var body = document.createElement('div');
+    card.appendChild(body);
+
+    // 状态显示
+    var status = document.createElement('div');
+    status.style.cssText = 'font-size:12px;opacity:.85;line-height:1.6;background:rgba(128,128,128,.12);border-radius:8px;padding:8px 10px;margin-bottom:4px;';
+    status.textContent = '读取当前状态…';
+    body.appendChild(status);
+    try {
+        var st = callBackup('foxStatus');
+        var limit = (st.chatLimit || '?') + 'mb';
+        status.textContent = '聊天上限 ' + limit + ' ｜ 内存 ' + (st.heap || '?') + 'MB ｜ 缓存修复 ' + (st.expirePatched ? '已装' : '未装') + ' ｜ Gemini3 ' + (st.geminiPatched ? '已装' : '未装');
+    } catch (e) { status.textContent = '状态读取失败'; }
+
+    // 优化功能
+    foxSection(body, '优化功能');
+    foxRow(body, '解除聊天文件大小限制（改为 1024mb，导入大聊天/角色卡用）', '应用', function () {
+        foxResult(callBackup('foxChatLimit', 1024));
+    });
+    foxRow(body, '二合一爆内存修复（缓存过期扫描；1.13.5+ 已内置会自动跳过）', '应用', function () {
+        foxResult(callBackup('foxExpireInterval'));
+    });
+
+    // 内存档位
+    foxSection(body, 'Node 内存上限（移动端建议 512–1024MB，过高会被系统杀进程）');
+    var heapRow = document.createElement('div');
+    heapRow.style.cssText = 'display:flex;gap:6px;justify-content:center;margin-bottom:8px;';
+    [512, 768, 1024, 1536].forEach(function (mb) {
+        var b = document.createElement('button');
+        b.className = 'menu_button';
+        b.textContent = mb + 'MB';
+        b.style.cssText = 'flex:1;';
+        b.addEventListener('click', function () { foxResult(callBackup('foxHeap', mb)); });
+        heapRow.appendChild(b);
+    });
+    body.appendChild(heapRow);
+
+    // 故障修复
+    foxSection(body, '故障修复（settings.json）');
+    foxRow(body, '重置主题为 Dark Lite（修复美化卡死）', '应用', function () {
+        foxResult(callBackup('foxSettings', 'theme'));
+    });
+    foxRow(body, '清空自定义 CSS（修复 CSS 导致设置按钮消失）', '应用', function () {
+        foxResult(callBackup('foxSettings', 'css'));
+    });
+    foxRow(body, '关闭自动加载聊天（修复聊天加载卡死）', '应用', function () {
+        foxResult(callBackup('foxSettings', 'autoload'));
+    });
+
+    // 配置开关
+    foxSection(body, '配置开关（config.yaml）');
+    foxRow(body, '禁用 CSRF 保护（降低安全性，仅在必要时开启）', '切换', function () {
+        foxResult(callBackup('foxConfig', 'csrf', true));
+    });
+    foxRow(body, '懒加载角色（角色卡多时提速）', '开启', function () {
+        foxResult(callBackup('foxConfig', 'lazy', true));
+    });
+    foxRow(body, '启用服务器插件（插件来源需可信）', '开启', function () {
+        foxResult(callBackup('foxConfig', 'plugins', true));
+    });
+    // 「启动时打开外置浏览器」：开启后 App 启动会用系统浏览器打开酒馆地址。
+    // 与 config.yaml 的 browserLaunch 无关（那是桌面版服务端行为，App 无效）。
+    var ebOn = false;
+    try { ebOn = !!callBackup('getExternalBrowser').on; } catch (e) {}
+    var ebBtn = foxRow(body, '打开外置浏览器（点击立即用系统浏览器访问酒馆）', ebOn ? '已开启' : '已关闭', function () {
+        var next = !ebOn;
+        var r = callBackup('setExternalBrowser', next);
+        if (r && r.ok) {
+            ebOn = next;
+            ebBtn.textContent = ebOn ? '已开启' : '已关闭';
+            // 开启时立即用系统浏览器打开当前酒馆地址，不再等下次启动
+            if (ebOn) {
+                var url = (window.location && window.location.href) || '';
+                var rr = callBackup('openExternalBrowserNow', url);
+                foxResult(rr);
+                return;
+            }
+        }
+        foxResult(r);
+    });
+
+    // 修复功能
+    foxSection(body, '修复功能');
+    foxRow(body, '允许给 Gemini 3 系列模型发图（改 openai.js）', '应用', function () {
+        foxResult(callBackup('foxGemini'));
+    });
+    foxRow(body, '强制删除扩展（打开「最近聊天设置」里的扩展管理）', '去删除', function () {
+        overlay.remove();
+        foxToast('请在「最近聊天设置」→ 扩展管理 中使用');
+    });
+
+    var foot = document.createElement('div');
+    foot.textContent = 'npm 重装依赖 / 自动备份注入 start.sh 为桌面专属功能，App 无对应环境，未移植。';
+    foot.style.cssText = 'font-size:11px;opacity:.6;line-height:1.4;margin-top:12px;text-align:center;';
+    card.appendChild(foot);
+
+    overlay.appendChild(card);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
+    (document.body || document.documentElement).appendChild(overlay);
+
+    // 插入 DOM 后按实际渲染高度做像素级垂直居中。
+    // 该 WebView 对 top:50% / flex 居中解析异常，故用像素计算绕开。
+    function foxCenter() {
+        try {
+            var vh = window.innerHeight || document.documentElement.clientHeight || 640;
+            var ch = card.offsetHeight;
+            var top = Math.max(8, Math.floor((vh - ch) / 2));
+            card.style.setProperty('top', top + 'px', 'important');
+        } catch (e) {}
+    }
+    foxCenter();
+    setTimeout(foxCenter, 60);   // 兜底：内容异步渲染后重算一次
+}
+
+function injectFoxButton() {
+    var headers = document.querySelectorAll('.welcomeHeaderTitle');
+    for (var i = 0; i < headers.length; i++) {
+        var h = headers[i];
+        if (h.querySelector('.__fox_fs_btn')) continue;      // 幂等
+        var gear = h.querySelector('.recentChatsSettings');
+        if (!gear) continue;
+        var btn = document.createElement('div');
+        btn.className = 'mes_button __fox_fs_btn';
+        btn.title = 'Foxium V2 维护工具';
+        btn.style.cssText = 'cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;';
+        btn.textContent = 'fs';
+        btn.addEventListener('click', function (e) { e.stopPropagation(); openFoxPanel(); });
+        h.insertBefore(btn, gear);   // 插到齿轮左边
+    }
+}
+
 function scan() {
     // body 动态就绪后重新应用字号/动画设置（注入时 body 可能还不存在）
     applyUiOptions();
     lazyScanImgs();
+    injectFoxButton();
     var popups = document.querySelectorAll('.popup');
     for (var i = 0; i < popups.length; i++) inject(popups[i]);
 }

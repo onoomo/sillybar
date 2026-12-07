@@ -325,6 +325,34 @@ def main():
     else:
         print("[warn] status text anchor not found (optional)")
 
+    # 4.2) [EXT-BROWSER] 「启动时打开外置浏览器」开关：在 showBrowser 的
+    #      loadUrl(appUrl) 之后读标记，开启则用 ACTION_VIEW 拉起系统浏览器。
+    #      注入点：loadUrl 之后、handler 延时之前。此段 v4/v5/v6 空闲。
+    EXT_ANCHOR = '''    invoke-virtual {v0, v1}, Landroid/webkit/WebView;->loadUrl(Ljava/lang/String;)V
+
+    .line 1262
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->handler:Landroid/os/Handler;
+'''
+    EXT_NEW = '''    invoke-virtual {v0, v1}, Landroid/webkit/WebView;->loadUrl(Ljava/lang/String;)V
+
+    # [EXT-BROWSER] 若「启动时打开外置浏览器」开关开启，用系统浏览器打开酒馆
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
+    move-result-object v4
+    iget-object v5, p0, Lcom/sillytavern/mobile/MainActivity;->appUrl:Ljava/lang/String;
+    invoke-static {p0, v4, v5}, Lcom/sillytavern/mobile/ExternalBrowser;->maybeLaunch(Landroid/content/Context;Ljava/io/File;Ljava/lang/String;)V
+
+    .line 1262
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->handler:Landroid/os/Handler;
+'''
+    if 'ExternalBrowser;->maybeLaunch' in s:
+        print("[skip] external browser launch already injected")
+    elif s.count(EXT_ANCHOR) == 1:
+        s = s.replace(EXT_ANCHOR, EXT_NEW, 1)
+        print("[ok] external browser launch injected after loadUrl")
+    else:
+        print("[warn] external browser anchor not found (count=%d)" % s.count(EXT_ANCHOR))
+
+    # 注意：所有注入完成后再统一写回磁盘（EXT-BROWSER 注入必须在写盘之前）
     open(path, 'w', encoding='utf-8').write(s)
     print("[ok] smali patched:", path)
 

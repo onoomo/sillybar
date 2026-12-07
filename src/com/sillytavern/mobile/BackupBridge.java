@@ -365,6 +365,214 @@ public final class BackupBridge {
         }
     }
 
+    // ---------- 扩展管理（强制删除指定扩展）----------
+    // 扩展文件位置：
+    //   内置扩展  public/scripts/extensions/<name>/
+    //   第三方插件 public/scripts/extensions/third-party/<name>/
+    // 启用状态：data/<用户>/settings.json 里 extension_settings.disabledExtensions 数组；
+    // 扩展配置：extension_settings 下与扩展同名的对象键。
+    // 强制删除 = 递归删目录（含只读文件）+ 从所有用户的 settings.json 清掉启用/配置残留，
+    // 不依赖前端扩展管理 UI，适合某个扩展导致界面卡死时从「最近聊天设置」里直接删。
+
+    private File extensionsRoot() {
+        return new File(runtimeDir, "public/scripts/extensions");
+    }
+
+    /** 列出所有扩展（内置 + 第三方）。name 为目录名，thirdParty 标记来源，label 取 manifest 显示名。 */
+    @android.webkit.JavascriptInterface
+    public String listExtensions() {
+        StringBuilder items = new StringBuilder();
+        int count = 0;
+        File root = extensionsRoot();
+        File[] groups = root.listFiles();
+        if (groups != null) {
+            // 第一段：内置扩展（root 直属目录，排除 third-party 和 shared.js）
+            for (File g : groups) {
+                if (!g.isDirectory() || g.getName().equals("third-party")) continue;
+                String name = g.getName();
+                if (count > 0) items.append(',');
+                count++;
+                items.append("{\"name\":\"").append(jq(name)).append('"')
+                     .append(",\"label\":\"").append(jq(name)).append('"')
+                     .append(",\"thirdParty\":false")
+                     .append(",\"dir\":\"").append(jq(g.getAbsolutePath())).append('"')
+                     .append('}');
+            }
+            // 第二段：第三方扩展（third-party 下的每个目录）
+            File tp = new File(root, "third-party");
+            File[] tps = tp.listFiles();
+            if (tps != null) {
+                for (File d : tps) {
+                    if (!d.isDirectory() || d.getName().startsWith(".")) continue;
+                    String name = d.getName();
+                    String label = manifestName(d, name);
+                    if (count > 0) items.append(',');
+                    count++;
+                    items.append("{\"name\":\"").append(jq(name)).append('"')
+                         .append(",\"label\":\"").append(jq(label)).append('"')
+                         .append(",\"thirdParty\":true")
+                         .append(",\"dir\":\"").append(jq(d.getAbsolutePath())).append('"')
+                         .append('}');
+                }
+            }
+        }
+        return enc("{\"items\":[" + items + "],\"count\":" + count + "}");
+    }
+
+    /** 读取扩展 manifest.json 的显示名（name / display_name / 回退目录名） */
+    private static String manifestName(File dir, String fallback) {
+        try {
+            File m = new File(dir, "manifest.json");
+            if (m.isFile()) {
+                String text = readAllText(m);
+                java.util.regex.Matcher mm = java.util.regex.Pattern
+                        .compile("\"(?:display_name|name|title)\"\\s*:\\s*\"([^\"]+)\"")
+                        .matcher(text);
+                if (mm.find()) return mm.group(1);
+            }
+        } catch (Throwable ignored) {}
+        return fallback;
+    }
+
+    /** 强制删除指定扩展：删目录 + 清所有用户 settings.json 的启用状态与配置。name 为目录名。 */
+    @android.webkit.JavascriptInterface
+    public String forceDeleteExtension(String name) {
+        if (name == null || name.trim().isEmpty())
+            return enc("{\"ok\":false,\"msg\":\"扩展名不能为空\"}");
+        String nm = name.trim();
+        // 防目录穿越：只接受简单目录名
+        if (nm.contains("/") || nm.contains("\\") || nm.equals("..") || nm.equals("."))
+            return enc("{\"ok\":false,\"msg\":\"非法扩展名\"}");
+
+        int deleted = 0;
+        File root = extensionsRoot();
+        File[] candidates = new File[]{
+                new File(root, "third-party/" + nm),
+                new File(root, nm)
+        };
+        for (File d : candidates) {
+            if (d.isDirectory()) {
+                forceDeleteDir(d);
+                if (!d.exists()) deleted++;
+            }
+        }
+        if (deleted == 0)
+            return enc("{\"ok\":false,\"msg\":\"未找到扩展目录：" + jq(nm) + "\"}");
+
+        int cleaned = cleanSettingsForExtension(nm);
+        return enc("{\"ok\":true,\"deleted\":" + deleted
+                + ",\"cleanedSettings\":" + cleaned
+                + ",\"msg\":\"已强制删除「" + jq(nm) + "」，请重启应用生效\"}");
+    }
+
+    /** 强制递归删除：先清只读位再删，最后兜底 chmod。 */
+    private static void forceDeleteDir(File f) {
+        if (f == null || !f.exists()) return;
+        try { f.setWritable(true, false); } catch (Throwable ignored) {}
+        if (f.isFile()) { f.delete(); return; }
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) forceDeleteDir(k);
+        try { f.delete(); } catch (Throwable ignored) {}
+    }
+
+    /** 从 data/<用户>/settings.json 清掉扩展的启用状态与配置键。返回处理的文件数。 */
+    private int cleanSettingsForExtension(String nm) {
+        int done = 0;
+        File dataDir = new File(runtimeDir, "data");
+        File[] users = dataDir.listFiles();
+        if (users == null) return 0;
+        for (File u : users) {
+            if (!u.isDirectory()) continue;
+            File s = new File(u, "settings.json");
+            if (!s.isFile()) continue;
+            try {
+                String src = readAllText(s);
+                String out = src;
+                // 1) 从 disabledExtensions 数组移除该名称（含 "third-party/" 前缀形式）
+                out = stripFromArray(out, "disabledExtensions", nm);
+                // 2) 移除 extension_settings 下与扩展同名的配置键（对象或任意值）
+                out = removeJsonKey(out, "extension_settings", nm);
+                if (!out.equals(src)) { writeAllText(s, out); done++; }
+            } catch (Throwable ignored) {}
+        }
+        return done;
+    }
+
+    /** 在指定数组里移除等于 nm / third-party/nm 的字符串元素，返回整段 JSON。 */
+    private static String stripFromArray(String json, String arrayKey, String nm) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?s)(\"" + java.util.regex.Pattern.quote(arrayKey) + "\"\\s*:\\s*\\[)([^\\]]*)(\\])")
+                .matcher(json);
+        if (!m.find()) return json;
+        String body = m.group(2);
+        java.util.List<String> keep = new ArrayList<>();
+        java.util.regex.Matcher im = java.util.regex.Pattern.compile("\"([^\"]*)\"").matcher(body);
+        while (im.find()) {
+            String v = im.group(1);
+            if (v.equals(nm) || v.equals("third-party/" + nm)) continue;
+            keep.add("\"" + v + "\"");
+        }
+        StringBuilder nb = new StringBuilder();
+        for (int i = 0; i < keep.size(); i++) { if (i > 0) nb.append(','); nb.append(keep.get(i)); }
+        return json.substring(0, (int) m.start(2)) + nb + json.substring((int) m.end(2));
+    }
+
+    /** 移除对象里指定键（含其值，支持对象/数组/标量），只在简单场景使用。 */
+    private static String removeJsonKey(String json, String parentKey, String childKey) {
+        // 定位父对象起始
+        int p = json.indexOf("\"" + parentKey + "\"");
+        if (p < 0) return json;
+        int brace = json.indexOf('{', p);
+        if (brace < 0) return json;
+        int depth = 0, end = -1;
+        for (int i = brace; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (c == '{') depth++;
+            else if (c == '}') { depth--; if (depth == 0) { end = i; break; } }
+        }
+        if (end < 0) return json;
+        String obj = json.substring(brace, end + 1);
+        String newObj = removeTopLevelKey(obj, childKey);
+        return json.substring(0, brace) + newObj + json.substring(end + 1);
+    }
+
+    /** 在 {..} 文本里移除顶层 key（及其值），返回新文本。 */
+    private static String removeTopLevelKey(String obj, String key) {
+        String needle = "\"" + java.util.regex.Pattern.quote(key) + "\"\\s*:";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(needle).matcher(obj);
+        if (!m.find()) return obj;
+        int vs = m.end();
+        while (vs < obj.length() && Character.isWhitespace(obj.charAt(vs))) vs++;
+        if (vs >= obj.length()) return obj;
+        char c = obj.charAt(vs);
+        int ve;
+        if (c == '{' || c == '[') {
+            char open = c, close = (c == '{') ? '}' : ']';
+            int d = 0; ve = -1;
+            for (int i = vs; i < obj.length(); i++) {
+                char x = obj.charAt(i);
+                if (x == open) d++;
+                else if (x == close) { d--; if (d == 0) { ve = i + 1; break; } }
+            }
+            if (ve < 0) return obj;
+        } else if (c == '"') {
+            ve = vs + 1;
+            while (ve < obj.length()) {
+                if (obj.charAt(ve) == '\\') { ve += 2; continue; }
+                if (obj.charAt(ve) == '"') { ve++; break; }
+                ve++;
+            }
+        } else {
+            ve = vs;
+            while (ve < obj.length() && obj.charAt(ve) != ',' && obj.charAt(ve) != '}') ve++;
+        }
+        // 吞掉紧随其后的逗号（若存在）
+        int cut = ve;
+        while (cut < obj.length() && Character.isWhitespace(obj.charAt(cut))) cut++;
+        if (cut < obj.length() && obj.charAt(cut) == ',') cut++;
+        return obj.substring(0, m.start()) + obj.substring(cut);
+    }
+
     private static String readAllText(File file) throws IOException {
         BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(file), "UTF-8"));
         StringBuilder sb = new StringBuilder();
@@ -397,5 +605,307 @@ public final class BackupBridge {
         File[] kids = f.listFiles();
         if (kids != null) for (File k : kids) deleteQuiet(k);
         f.delete();
+    }
+
+    // =====================================================================
+    // Foxium V2 维护工具（整包移植自 ffss.sh）
+    // 原脚本是桌面/Termux 的 bash 脚本，App 无 bash/jq/yq/终端，
+    // 这里把这些「改源码文件」的动作全部用 Java 重写，直接对 runtimeDir 下的
+    // 真实文件做幂等修改，效果与脚本一致，且不依赖任何外部命令。
+    // =====================================================================
+
+    /** 修改前先备份单文件到 backups/foxium_<原名>_<时间戳>（保留原件，可回滚）。 */
+    private File foxBackup(File target) {
+        try {
+            if (!target.isFile()) return null;
+            File dir = new File(privateBackupDir, "foxium");
+            if (!dir.isDirectory()) dir.mkdirs();
+            String ts = String.valueOf(System.currentTimeMillis());
+            File dst = new File(dir, ts + "_" + target.getName());
+            copyFile(target, dst);
+            return dst;
+        } catch (Throwable ignored) { return null; }
+    }
+
+    private static String readOrEmpty(File f) {
+        try { return f.isFile() ? readAllText(f) : ""; }
+        catch (Throwable e) { return ""; }
+    }
+
+    /** 设置「启动时打开外置浏览器」开关（写标记文件，立即对下次启动生效）。 */
+    @android.webkit.JavascriptInterface
+    public String setExternalBrowser(boolean on) {
+        try {
+            ExternalBrowser.setEnabled(runtimeDir.getParentFile(), on);
+            return enc("{\"ok\":true,\"on\":" + ok(on) + ",\"msg\":\""
+                    + (on ? "已开启：下次启动 App 将用系统浏览器打开酒馆" : "已关闭：恢复 App 内置浏览器") + "\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+    }
+
+    /** 读取「启动时打开外置浏览器」开关当前状态。 */
+    @android.webkit.JavascriptInterface
+    public String getExternalBrowser() {
+        return enc("{\"on\":" + ok(ExternalBrowser.isEnabled(runtimeDir.getParentFile())) + "}");
+    }
+
+    /** 点击开关时立即用系统浏览器打开指定地址（无需等下次启动）。 */
+    @android.webkit.JavascriptInterface
+    public String openExternalBrowserNow(String url) {
+        boolean launched = false;
+        try { launched = ExternalBrowser.launchNow(url); } catch (Throwable ignored) {}
+        return enc("{\"ok\":" + ok(launched) + ",\"msg\":\""
+                + (launched ? "已用系统浏览器打开" : "打开失败，请确认已安装浏览器") + "\"}");
+    }
+
+    /** 汇总 Foxium 各项当前状态，供面板显示开关状态。 */
+    @android.webkit.JavascriptInterface
+    public String foxStatus() {
+        int chatLimit = 0;      // 0=未知
+        try {
+            String s = readOrEmpty(new File(runtimeDir, "src/server-main.js"));
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("bodyParser\\.json\\(\\{\\s*limit:\\s*'([^']+)'").matcher(s);
+            if (m.find()) {
+                String v = m.group(1);
+                if (v.toLowerCase().endsWith("mb")) chatLimit = parseIntSafe(v.substring(0, v.length() - 2));
+            }
+        } catch (Throwable ignored) {}
+
+        int heap = 0;
+        try {
+            String s = readOrEmpty(new File(runtimeDir, "bootstrap.cjs"));
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("--max-old-space-size=(\\d+)").matcher(s);
+            if (m.find()) heap = parseIntSafe(m.group(1));
+        } catch (Throwable ignored) {}
+
+        boolean expirePatched;
+        try {
+            String u = readOrEmpty(new File(runtimeDir, "src/users.js"));
+            expirePatched = u.contains("expiredInterval: 0");
+        } catch (Throwable e) { expirePatched = false; }
+
+        boolean geminiPatched;
+        try {
+            String o = readOrEmpty(new File(runtimeDir, "public/scripts/openai.js"));
+            geminiPatched = o.contains("'gemini-3'");
+        } catch (Throwable e) { geminiPatched = false; }
+
+        String cfg = readOrEmpty(configFile());
+        String st = readOrEmpty(new File(runtimeDir, "data/default-user/settings.json"));
+
+        String json = "{\"ready\":" + ok(new File(runtimeDir, "src/server-main.js").isFile())
+                + ",\"chatLimit\":" + chatLimit
+                + ",\"heap\":" + heap
+                + ",\"expirePatched\":" + ok(expirePatched)
+                + ",\"geminiPatched\":" + ok(geminiPatched)
+                + ",\"csrf\":" + ok(yamlBool(cfg, "disableCsrfProtection"))
+                + ",\"lazyLoad\":" + ok(yamlBool(cfg, "lazyLoadCharacters"))
+                + ",\"serverPlugins\":" + ok(yamlBool(cfg, "enableServerPlugins"))
+                + ",\"themeDarkLite\":" + ok(st.contains("\"theme\":\"Dark Lite\"") || st.contains("\"theme\": \"Dark Lite\""))
+                + ",\"cssEmpty\":" + ok(st.contains("\"custom_css\":\"\"") || st.contains("\"custom_css\": \"\""))
+                + "}";
+        return enc(json);
+    }
+
+    private static int parseIntSafe(String s) {
+        try { return Integer.parseInt(s.trim()); } catch (Throwable e) { return 0; }
+    }
+
+    /** 读 yaml 里某个布尔键当前值（含缩进，取第一个匹配）。 */
+    private static boolean yamlBool(String cfg, String key) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?m)^\\s*" + java.util.regex.Pattern.quote(key) + "\\s*:\\s*true\\s*$")
+                .matcher(cfg);
+        return m.find();
+    }
+
+    /** 解除聊天大小限制：server-main.js 两处 bodyParser limit 改为指定 MB。 */
+    @android.webkit.JavascriptInterface
+    public String foxChatLimit(int mb) {
+        if (mb < 1 || mb > 4096) mb = 1024;
+        try {
+            File f = new File(runtimeDir, "src/server-main.js");
+            if (!f.isFile()) return enc("{\"ok\":false,\"msg\":\"运行环境未就绪\"}");
+            String s = readAllText(f);
+            String before = s;
+            s = s.replaceAll("(bodyParser\\.json\\(\\{\\s*limit:\\s*')[^']+(')", "$1" + mb + "mb$2");
+            s = s.replaceAll("(bodyParser\\.urlencoded\\(\\{[^}]*?limit:\\s*')[^']+(')", "$1" + mb + "mb$2");
+            if (s.equals(before)) {
+                // 值没变：要么本来就是目标值（幂等成功），要么找不到配置
+                if (s.contains("limit: '" + mb + "mb'"))
+                    return enc("{\"ok\":true,\"value\":" + mb + ",\"msg\":\"当前已是 " + mb + "mb，无需修改\"}");
+                return enc("{\"ok\":false,\"msg\":\"未找到限制配置\"}");
+            }
+            foxBackup(f);
+            writeAllText(f, s);
+            return enc("{\"ok\":true,\"value\":" + mb + ",\"msg\":\"聊天大小限制已设为 " + mb + "mb，重启生效\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+    }
+
+    /** 爆内存修复第一步：给 users.js / characters.js 加 expiredInterval: 0。1.13.5+ 已自带会跳过。 */
+    @android.webkit.JavascriptInterface
+    public String foxExpireInterval() {
+        try {
+            String vtx = readOrEmpty(new File(runtimeDir, "package.json"));
+            // 1.13.5+ 官方已含该修复，跳过以免破坏新代码
+            java.util.regex.Matcher vm = java.util.regex.Pattern.compile("\"version\"\\s*:\\s*\"([0-9.]+)\"").matcher(vtx);
+            if (vm.find()) {
+                String[] p = vm.group(1).split("\\.");
+                int maj = p.length > 0 ? parseIntSafe(p[0]) : 0;
+                int min = p.length > 1 ? parseIntSafe(p[1]) : 0;
+                if (maj > 1 || (maj == 1 && min >= 13)) {
+                    return enc("{\"ok\":true,\"skipped\":true,\"msg\":\"当前版本已内置该修复，无需修改\"}");
+                }
+            }
+            int n = 0;
+            n += patchInterval(new File(runtimeDir, "src/users.js"), "ttl: false, // Never expire", "        expiredInterval: 0,") ? 1 : 0;
+            n += patchInterval(new File(runtimeDir, "src/endpoints/characters.js"), "forgiveParseErrors: true,", "            expiredInterval: 0,") ? 1 : 0;
+            return enc("{\"ok\":true,\"count\":" + n + ",\"msg\":\"已处理 " + n + " 个文件，重启生效\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+    }
+
+    private boolean patchInterval(File f, String anchor, String line) {
+        try {
+            if (!f.isFile()) return false;
+            String s = readAllText(f);
+            if (s.contains("expiredInterval: 0")) return false;
+            int p = s.indexOf(anchor);
+            if (p < 0) return false;
+            int eol = s.indexOf('\n', p);
+            if (eol < 0) eol = s.length();
+            s = s.substring(0, eol + 1) + line + "\n" + s.substring(eol + 1);
+            foxBackup(f);
+            writeAllText(f, s);
+            return true;
+        } catch (Throwable e) { return false; }
+    }
+
+    /** 内存上限：改 bootstrap.cjs 的 --max-old-space-size。移动端建议 512/768/1024，过高会被系统杀。 */
+    @android.webkit.JavascriptInterface
+    public String foxHeap(int mb) {
+        if (mb < 256 || mb > 2048) mb = 512;
+        try {
+            File f = new File(runtimeDir, "bootstrap.cjs");
+            if (!f.isFile()) return enc("{\"ok\":false,\"msg\":\"运行环境未就绪\"}");
+            String s = readAllText(f);
+            String before = s;
+            if (s.contains("--max-old-space-size=")) {
+                s = s.replaceAll("--max-old-space-size=\\d+", "--max-old-space-size=" + mb);
+            } else {
+                // 没有则注入到 'use strict'; 之后
+                String marker = "'use strict';";
+                int p = s.indexOf(marker);
+                String inject = "try { require('node:v8').setFlagsFromString('--max-old-space-size=" + mb + "'); } catch(e) {}";
+                if (p >= 0) {
+                    int after = p + marker.length();
+                    s = s.substring(0, after) + "\n" + inject + s.substring(after);
+                } else s = inject + "\n" + s;
+            }
+            if (!s.equals(before)) { foxBackup(f); writeAllText(f, s); }
+            return enc("{\"ok\":true,\"value\":" + mb + ",\"msg\":\"内存上限已设为 " + mb + "MB，重启生效\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+    }
+
+    /** settings.json 修复：theme=Dark Lite / custom_css 清空 / auto_load_chat 关闭。 */
+    @android.webkit.JavascriptInterface
+    public String foxSettings(String action) {
+        try {
+            File f = new File(runtimeDir, "data/default-user/settings.json");
+            if (!f.isFile()) return enc("{\"ok\":false,\"msg\":\"未找到 settings.json\"}");
+            String s = readAllText(f);
+            String before = s;
+            if ("theme".equals(action)) {
+                s = s.replaceAll("(\"theme\"\\s*:\\s*\")[^\"]*(\")", "$1Dark Lite$2");
+            } else if ("css".equals(action)) {
+                s = s.replaceAll("(\"custom_css\"\\s*:\\s*\")[^\"]*(\")", "$1$2");
+            } else if ("autoload".equals(action)) {
+                s = s.replaceAll("(\"auto_load_chat\"\\s*:\\s*)true", "$1false");
+            } else return enc("{\"ok\":false,\"msg\":\"未知操作\"}");
+            if (s.equals(before)) return enc("{\"ok\":true,\"msg\":\"已是目标状态\"}");
+            foxBackup(f);
+            writeAllText(f, s);
+            return enc("{\"ok\":true,\"msg\":\"已应用，重启生效\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+    }
+
+    /** config.yaml 布尔开关：csrf / lazy / plugins / browser（对应脚本 config 编辑器的安全项）。 */
+    @android.webkit.JavascriptInterface
+    public String foxConfig(String key, boolean on) {
+        String yamlKey;
+        if ("csrf".equals(key)) yamlKey = "disableCsrfProtection";
+        else if ("lazy".equals(key)) yamlKey = "lazyLoadCharacters";
+        else if ("plugins".equals(key)) yamlKey = "enableServerPlugins";
+        else if ("browser".equals(key)) yamlKey = "enabled";
+        else return enc("{\"ok\":false,\"msg\":\"未知配置项\"}");
+        try {
+            File f = configFile();
+            if (!f.isFile()) return enc("{\"ok\":false,\"msg\":\"未找到 config.yaml\"}");
+            String s = readAllText(f);
+            String val = on ? "true" : "false";
+            String[] lines = s.split("\\n", -1);
+            String section = "";
+            boolean changed = false;
+            for (int i = 0; i < lines.length; i++) {
+                String line = lines[i];
+                // 顶级键（无缩进）开启一个新段，用于定位 browserLaunch.enabled
+                if (line.matches("^[^\\s#][^:]*:\\s*$")) {
+                    section = line.substring(0, line.indexOf(':')).trim();
+                }
+                java.util.regex.Matcher km = java.util.regex.Pattern
+                        .compile("^(\\s*" + java.util.regex.Pattern.quote(yamlKey) + "\\s*:\\s*)(true|false)(\\s*)$")
+                        .matcher(line);
+                if (km.matches()) {
+                    if ("browser".equals(key) && !"browserLaunch".equals(section)) continue;
+                    lines[i] = km.group(1) + val + km.group(3);
+                    changed = true;
+                    break;
+                }
+            }
+            if (!changed) return enc("{\"ok\":false,\"msg\":\"未找到配置项\"}");
+            foxBackup(f);
+            writeAllText(f, String.join("\n", lines));
+            return enc("{\"ok\":true,\"key\":\"" + key + "\",\"value\":" + ok(on) + ",\"msg\":\"已保存，重启生效\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+    }
+
+    /** Gemini 3 发图：openai.js 的 vision/video 支持数组加 'gemini-3'。 */
+    @android.webkit.JavascriptInterface
+    public String foxGemini() {
+        try {
+            File f = new File(runtimeDir, "public/scripts/openai.js");
+            if (!f.isFile()) return enc("{\"ok\":false,\"msg\":\"未找到 openai.js\"}");
+            String s = readAllText(f);
+            if (s.contains("'gemini-3'")) return enc("{\"ok\":true,\"msg\":\"已包含 gemini-3，无需修改\"}");
+            String before = s;
+            s = insertAfterAnchor(s, "const visionSupportedModels = [", "        'gemini-3',");
+            s = insertAfterAnchor(s, "const videoSupportedModels = [", "        'gemini-3',");
+            if (s.equals(before)) return enc("{\"ok\":false,\"msg\":\"未找到支持模型数组\"}");
+            foxBackup(f);
+            writeAllText(f, s);
+            return enc("{\"ok\":true,\"msg\":\"Gemini 3 媒体支持已启用，重启生效\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+    }
+
+    private static String insertAfterAnchor(String src, String anchor, String line) {
+        int p = src.indexOf(anchor);
+        if (p < 0) return src;
+        int eol = src.indexOf('\n', p);
+        if (eol < 0) eol = src.length();
+        return src.substring(0, eol + 1) + line + "\n" + src.substring(eol + 1);
     }
 }

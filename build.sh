@@ -100,7 +100,7 @@ python3 "$ROOT/patches/patch_smali.py" "$SMALI" "$SMALI_WC"
 # ---- 4. 编译下载器 + 备份桥 Java → class → dex ----
 echo "=== [4/8] 编译 RuntimeFetcher + CrashLogger + BackupBridge → classes3.dex ==="
 rm -rf "$WORK/javac" "$WORK/d8out" "$WORK/javastub"
-mkdir -p "$WORK/javac" "$WORK/d8out" "$WORK/javastub/android/webkit" "$WORK/javastub/android/os" "$WORK/javastub/android/widget" "$WORK/javastub/android/view" "$WORK/javastub/android/util" "$WORK/javastub/android/content/res"
+mkdir -p "$WORK/javac" "$WORK/d8out" "$WORK/javastub/android/webkit" "$WORK/javastub/android/os" "$WORK/javastub/android/widget" "$WORK/javastub/android/view" "$WORK/javastub/android/util" "$WORK/javastub/android/content" "$WORK/javastub/android/content/res" "$WORK/javastub/android/net"
 # @JavascriptInterface 必须是 RUNTIME retention，否则 WebView 反射不到桥方法。
 # 用本地 stub 编译（含 @Retention(RUNTIME)），D8 时不打包 stub 本身，
 # 运行时由系统提供真正的 android.webkit.JavascriptInterface。
@@ -156,6 +156,29 @@ public class Resources {
     public android.util.DisplayMetrics getDisplayMetrics() { return null; }
 }
 STUB
+# ExternalBrowser 外置浏览器：最小 Context/Intent/Uri stub（D8 排除，运行时用系统真类）。
+cat > "$WORK/javastub/android/content/Context.java" <<'STUB'
+package android.content;
+public class Context {
+    public void startActivity(Intent intent) {}
+}
+STUB
+cat > "$WORK/javastub/android/content/Intent.java" <<'STUB'
+package android.content;
+public class Intent {
+    public static final String ACTION_VIEW = "android.intent.action.VIEW";
+    public static final int FLAG_ACTIVITY_NEW_TASK = 0x10000000;
+    public Intent(String action) {}
+    public Intent setData(android.net.Uri data) { return this; }
+    public Intent addFlags(int flags) { return this; }
+}
+STUB
+cat > "$WORK/javastub/android/net/Uri.java" <<'STUB'
+package android.net;
+public class Uri {
+    public static Uri parse(String s) { return null; }
+}
+STUB
 javac -d "$WORK/javac" \
   "$WORK/javastub/android/webkit/JavascriptInterface.java" \
   "$WORK/javastub/android/os/Handler.java" \
@@ -163,12 +186,16 @@ javac -d "$WORK/javac" \
   "$WORK/javastub/android/widget/ImageView.java" \
   "$WORK/javastub/android/util/DisplayMetrics.java" \
   "$WORK/javastub/android/content/res/Resources.java" \
+  "$WORK/javastub/android/content/Context.java" \
+  "$WORK/javastub/android/content/Intent.java" \
+  "$WORK/javastub/android/net/Uri.java" \
   "$ROOT/src/com/sillytavern/mobile/RuntimeFetcher.java" \
   "$ROOT/src/com/sillytavern/mobile/CrashLogger.java" \
   "$ROOT/src/com/sillytavern/mobile/BackupBridge.java" \
   "$ROOT/src/com/sillytavern/mobile/SplashProgress.java" \
   "$ROOT/src/com/sillytavern/mobile/LogCleaner.java" \
-  "$ROOT/src/com/sillytavern/mobile/SplashAnim.java"
+  "$ROOT/src/com/sillytavern/mobile/SplashAnim.java" \
+  "$ROOT/src/com/sillytavern/mobile/ExternalBrowser.java"
 # 关键修复：必须把所有 class（含匿名内部类如 RuntimeFetcher$1）都喂给 D8。
 # 旧版只传两个 class，漏掉 Callable 匿名类 RuntimeFetcher$1，导致运行期
 # NoClassDefFoundError 闪退。用 find 收集全部 class，一劳永逸。
