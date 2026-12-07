@@ -91,6 +91,24 @@ else
   echo "  (未找到 icons/res，跳过图标替换，沿用原图标)"
 fi
 
+# ---- 2.6 应用显示名称 ----
+echo "=== [2.6/8] 应用显示名称：心梦酒馆 ==="
+python3 - "$WORK/decompiled/res/values/strings.xml" <<'PY'
+import sys
+p = sys.argv[1]
+with open(p, encoding='utf-8') as f:
+    s = f.read()
+old = '<string name="app_name">SillyTavern</string>'
+new = '<string name="app_name">心梦酒馆</string>'
+if old in s:
+    s = s.replace(old, new)
+elif new not in s:
+    s = s.replace('</resources>', '    ' + new + '\n</resources>')
+with open(p, 'w', encoding='utf-8') as f:
+    f.write(s)
+print('  app_name = 心梦酒馆')
+PY
+
 # ---- 3. 注入 smali 补丁 ----
 echo "=== [3/8] 注入下载逻辑到 smali ==="
 SMALI="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity.smali"
