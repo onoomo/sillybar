@@ -13,6 +13,7 @@ public class View {
   public void setBackgroundColor(int c) {}
   public void setPadding(int l, int t, int r, int b) {}
   public void setClickable(boolean c) {}
+  public void setFocusable(boolean f) {}
   public void setLayoutParams(ViewGroup.LayoutParams p) {}
   public void setGravity(int g) {}
   public void setStateListAnimator(android.animation.StateListAnimator a) {}

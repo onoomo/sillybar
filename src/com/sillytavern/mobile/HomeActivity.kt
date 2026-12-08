@@ -940,65 +940,43 @@ class HomeActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, 0))
     }
 
-    /** 纯启动行为开关：只写 SharedPreferences。整行可点，热区更大。 */
+    /**
+     * 用原生 Switch 的标准用法（用户已确认原生开关能点），仅加大上下 padding 扩大热区。
+     * 刻意不使用 setClickable(false)+父行代理那套方案：真机上 focusable 的 Switch 会抢走
+     * 触摸却不切换，导致「点开关没反应」。原生 + 大 padding 是最稳的。
+     */
     private fun toggleLaunchPref(parent: LinearLayout, title: String, key: String, def: Boolean) {
         val s = Switch(this)
         s.setText(title)
         s.setTextSize(15f)
         s.setTextColor(INK)
-        s.setPadding(0, dp(2f), 0, dp(2f))
+        s.setPadding(0, dp(16f), 0, dp(16f))
         s.setChecked(prefs?.getBoolean(key, def) ?: def)
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
-        s.setClickable(false)
         s.setOnCheckedChangeListener { _, on ->
             prefs?.edit()?.putBoolean(key, on)?.apply()
         }
-        val r = row(parent, 0)
-        r.setPadding(dp(4f), dp(14f), dp(4f), dp(14f))
-        r.setBackground(pressable(CARD, 0, 10f))
-        r.setClickable(true)
-        r.setOnClickListener(View.OnClickListener { s.setChecked(!s.isChecked()) })
-        val tv = TextView(this)
-        tv.setText(title)
-        tv.setTextSize(15f)
-        tv.setTextColor(INK)
-        tv.setLayoutParams(LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        r.addView(tv)
-        r.addView(s, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT))
+        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
     }
 
-    /** 熄屏保活开关：写 prefs + 立即申请/释放 WakeLock。整行可点。 */
+    /** 熄屏保活开关：写 prefs + 立即申请/释放 WakeLock。原生 + 大热区。 */
     private fun toggleWakePref(parent: LinearLayout, title: String, key: String, def: Boolean) {
         val s = Switch(this)
-        s.setText("")
+        s.setText(title)
         s.setTextSize(15f)
         s.setTextColor(INK)
-        s.setPadding(0, dp(2f), 0, dp(2f))
+        s.setPadding(0, dp(16f), 0, dp(16f))
         s.setChecked(prefs?.getBoolean(key, def) ?: def)
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
-        s.setClickable(false)
         s.setOnCheckedChangeListener { _, on ->
             prefs?.edit()?.putBoolean(key, on)?.apply()
             try { SystemBridge.setWakeLock(this, on) } catch (t: Throwable) {}
         }
-        val r = row(parent, 0)
-        r.setPadding(dp(4f), dp(14f), dp(4f), dp(14f))
-        r.setBackground(pressable(CARD, 0, 10f))
-        r.setClickable(true)
-        r.setOnClickListener(View.OnClickListener { s.setChecked(!s.isChecked()) })
-        val tv = TextView(this)
-        tv.setText(title)
-        tv.setTextSize(15f)
-        tv.setTextColor(INK)
-        tv.setLayoutParams(LinearLayout.LayoutParams(0,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        r.addView(tv)
-        r.addView(s, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT))
+        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
     }
 
     /** 把开关写到标记文件，前端 bootstrap 读取后同步 localStorage。 */
