@@ -128,6 +128,7 @@ class HomeActivity : Activity() {
 
         buildBrand(root)
         buildStatus(root)
+        buildRuntimeVariantCard(root)
         buildEnter(root)
         buildDataSection(root)
         buildLanSection(root)
@@ -193,6 +194,90 @@ class HomeActivity : Activity() {
         prog.setPadding(0, dp(8f), 0, 0)
         prog.setVisibility(View.GONE)
         statusProgress = prog
+    }
+
+    // ---------------- 运行环境版本（精简 / 完整） ----------------
+    private var runtimeVariantText: TextView? = null
+
+    /** 读取已安装/目标版本：优先 runtime_variant_done.txt，其次 runtime_variant.txt。 */
+    private fun currentVariant(): String {
+        try {
+            for (name in arrayOf("runtime_variant_done.txt", "runtime_variant.txt")) {
+                val f = File(filesDir, name)
+                if (f.isFile()) {
+                    val v = f.readText().trim()
+                    if (v == "full" || v == "slim") return v
+                }
+            }
+        } catch (t: Throwable) {}
+        return "slim"
+    }
+
+    private fun buildRuntimeVariantCard(root: LinearLayout) {
+        val c = card(root, 12)
+        val r = row(c, 0)
+        val t = label(r, 15f, INK, true)
+        t.setText("运行环境：精简版")
+        t.setLayoutParams(lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+        runtimeVariantText = t
+        val btn = Button(this)
+        btn.setText("切换版本")
+        btn.setAllCaps(false)
+        btn.setStateListAnimator(null)
+        btn.setElevation(0f)
+        btn.setTextSize(13f)
+        btn.setTextColor(ACCENT)
+        btn.setBackground(pressable(CARD, HAIRLINE, 10f))
+        btn.setOnClickListener { showVariantPicker() }
+        r.addView(btn, lp(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40f), 0))
+        val d = label(c, 12f, MUTED, false)
+        d.setText("精简版约 41MB；完整版约 81MB，含全部 15 个扩展、本地模型与语音依赖")
+        runtimeVariantText?.setText(if (currentVariant() == "full") "运行环境：完整版" else "运行环境：精简版")
+    }
+
+    /** 目标版本的缓存包是否已存在（存在则切换免下载）。 */
+    private fun hasCachedVariant(v: String): Boolean {
+        return try { File(filesDir, if (v == "full") "runtime_full.zip" else "runtime_slim.zip").isFile }
+        catch (t: Throwable) { false }
+    }
+
+    private fun showVariantPicker() {
+        val now = currentVariant()
+        val slimTip = if (hasCachedVariant("slim")) "（已缓存·秒切）" else "（需下载）"
+        val fullTip = if (hasCachedVariant("full")) "（已缓存·秒切）" else "（需下载）"
+        val opts = arrayOf(
+            (if (now == "slim") "✓ " else "") + "精简版 · 核心+9扩展 " + slimTip,
+            (if (now == "full") "✓ " else "") + "完整版 · 15扩展+本地模型+语音 " + fullTip
+        )
+        val msg = "切换后需完全退出应用再打开。已缓存的版本可直接使用；未缓存的版本会自动下载。\n角色卡、聊天记录等数据不会丢失。"
+        sheet("切换运行环境", msg, opts, -1) { which ->
+            val target = if (which == 1) "full" else "slim"
+            if (target == now) {
+                toast("已经是" + (if (target == "full") "完整版" else "精简版"))
+                return@sheet
+            }
+            switchRuntimeVariant(target)
+        }
+    }
+
+    /** 写入版本偏好并清理就绪标记/旧包，下次启动 MainActivity 会重新下载解压。 */
+    private fun switchRuntimeVariant(target: String) {
+        try {
+            File(filesDir, "runtime_variant.txt").writeText(target)
+        } catch (t: Throwable) { toast("写入版本失败：${t.message}"); return }
+        // 删除就绪标记（触发重新解压），保留 SillyTavern/data 用户数据与各版本缓存包
+        try {
+            val ready = File(runtimeBase, "SillyTavern/.ready")
+            if (ready.isFile()) ready.delete()
+        } catch (t: Throwable) {}
+        // 删除当前解压用的目标包与旧进度（缓存包 runtime_full.zip/runtime_slim.zip 保留）
+        try { File(filesDir, "runtime_downloaded.zip").delete() } catch (t: Throwable) {}
+        try { File(filesDir, "download_status.json").delete() } catch (t: Throwable) {}
+        try { File(filesDir, "runtime_variant_done.txt").delete() } catch (t: Throwable) {}
+        val cached = hasCachedVariant(target)
+        runtimeVariantText?.setText((if (target == "full") "运行环境：完整版" else "运行环境：精简版") + if (cached) "（待切换）" else "（待下载）")
+        toast((if (target == "full") "完整版" else "精简版") +
+            if (cached) "已缓存，请完全退出应用后重新打开即可切换" else "，请完全退出应用后重新打开以下载")
     }
 
     private fun refreshStatus() {
