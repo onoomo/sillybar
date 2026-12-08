@@ -73,7 +73,9 @@ class HomeActivity : Activity() {
         val root = LinearLayout(this)
         root.setOrientation(LinearLayout.VERTICAL)
         root.setPadding(dp(20f), dp(28f), dp(20f), dp(40f))
-        sc.addView(root, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+        // 注意：真机 ScrollView 继承 FrameLayout，没有 ScrollView$LayoutParams 这个内部类，
+        // 用编译 stub 里的它会生成运行时不存在的类引用导致启动即崩。统一用 ViewGroup.LayoutParams。
+        sc.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(sc)
 
@@ -553,7 +555,7 @@ class HomeActivity : Activity() {
         }
     }
 
-    /** 首页阶段的自带崩溃捕获：把堆栈写到 Download，方便定位闪退。 */
+    /** 首页阶段的自带崩溃捕获：把堆栈写到 app 私有目录，方便定位闪退（无需存储权限）。 */
     private fun installCrashLogger() {
         try {
             val prev = Thread.getDefaultUncaughtExceptionHandler()
@@ -563,15 +565,22 @@ class HomeActivity : Activity() {
                     val pw = java.io.PrintWriter(sw)
                     e.printStackTrace(pw)
                     pw.flush()
-                    val body = "Thread=" + t.name + "\n" + sw.toString()
-                    for (p in arrayOf(
-                        "/sdcard/Download/home_crash.txt",
-                        "/storage/emulated/0/Download/home_crash.txt")) {
+                    val body = "Thread=" + t.name + "\n" + sw.toString() + "\n"
+                    // 首选用户指定目录，其次 app 私有 external files，最后共享 Download。
+                    // 每个路径都尝试写入（不 break），保证至少有一处落盘。
+                    val candidates = ArrayList<String>()
+                    candidates.add("/storage/emulated/0/Android/data/com.sillytavern.mobile/home_crash.txt")
+                    try {
+                        val ef = getExternalFilesDir(null)
+                        if (ef != null) candidates.add(File(ef, "home_crash.txt").getAbsolutePath())
+                    } catch (ignored: Throwable) {}
+                    candidates.add("/storage/emulated/0/Android/data/com.sillytavern.mobile/files/home_crash.txt")
+                    candidates.add("/sdcard/Download/home_crash.txt")
+                    for (p in candidates) {
                         try {
                             val f = File(p)
                             f.parentFile?.mkdirs()
                             f.writeText(body)
-                            break
                         } catch (ignored: Throwable) {}
                     }
                 } catch (ignored: Throwable) {}
