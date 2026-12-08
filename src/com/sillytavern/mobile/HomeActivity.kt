@@ -71,6 +71,7 @@ class HomeActivity : Activity() {
     private var bootPolling = false
     private var bootAttempts = 0
     private var bootTickerRunning = false
+    private var serverReady = false   // 服务已确认就绪（状态文件或HTTP探测），供 refreshStatus 守卫
     private val bootHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -170,7 +171,7 @@ class HomeActivity : Activity() {
     private fun refreshStatus() {
         ui.post {
             // 后台启动轮询期间 / 已就绪运行中，状态卡片由后台启动逻辑接管，避免被覆盖
-            if (bootPolling || bootTickerRunning || readBootStatus().optInt("ready", 0) == 1) return@post
+            if (bootPolling || bootTickerRunning || serverReady || readBootStatus().optInt("ready", 0) == 1) return@post
             try {
                 val st = parse(bridge!!.status())
                 val installed = st.optBoolean("installed", false)
@@ -241,8 +242,10 @@ class HomeActivity : Activity() {
             openTavern()
             return
         }
-        // 后台启动：先删除上次残留的就绪状态，避免误判；再显示「正在启动」
-        try { File(runtimeBase, "boot_status.json").delete() } catch (t: Throwable) {}
+        // 后台启动：不删除 boot_status.json。
+        // 原因：MainActivity 若在后台复用（进程未被杀），其 onCreate 不会重跑，
+        //       删掉状态文件后没有任何一方会重新 markReady，首页会永远卡在「正在启动」——
+        //       这正是"有时秒开、有时要等很久"的根源。保留旧状态 + 轮询时 HTTP 探测兜底。
         try { File(filesDir, "download_status.json").delete() } catch (t: Throwable) {}
         statusProgress?.setVisibility(View.GONE)
         statusDot?.setBackground(shape(WARN, 0, 5f))
@@ -280,7 +283,11 @@ class HomeActivity : Activity() {
                 if (!bootPolling) return
                 bootAttempts++
                 val st = readBootStatus()
-                val backendReady = st.optInt("ready", 0) == 1
+                // 主动 HTTP 探测兜底：MainActivity 若在后台复用（onCreate 不重跑、状态文件未重写），
+                // 仅靠 boot_status.json 会漏判。每轮触发异步探测，读到 200 即视为服务在跑。
+                val probePort = st.optInt("port", 8190)
+                bridge?.probeAsync(probePort)
+                val backendReady = st.optInt("ready", 0) == 1 || (bridge?.probeReady() == true)
                 // [NO-UI-GATE] 后端 HTTP 200 就绪即可进入，不再等待 WebView 的 uiReady：
                 //   后台 Activity 不可见时 WebView 的 onPageFinished 会延迟/不触发，
                 //   导致 uiReady 长时间写不进去，首页卡在「酒馆界面加载中…」让人误以为
@@ -288,10 +295,12 @@ class HomeActivity : Activity() {
                 //   点「进入酒馆」切到前台后会由 SPLASH-EARLY 立即显示主界面。
                 if (backendReady) {
                     bootPolling = false
+                    serverReady = true
                     statusProgress?.setVisibility(View.GONE)
                     statusDot?.setBackground(shape(OK, 0, 5f))
                     val bootMs = st.optLong("bootMs", 0)
-                    statusTitle?.setText("运行中（启动用时 " + bootMs + " ms）")
+                    // probe 兜底命中但无状态文件时 bootMs=0，此时不显示误导性的"0 ms"
+                    statusTitle?.setText(if (bootMs > 0) "运行中（启动用时 " + bootMs + " ms）" else "运行中")
                     statusDetail?.setText(runtimeDetail(st))
                     enterBtn?.setText("进入酒馆")
                     startRuntimeTicker(st)

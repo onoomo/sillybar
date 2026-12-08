@@ -56,6 +56,51 @@ public final class BackupBridge {
         return new File(runtimeDir, "config/config.yaml");
     }
 
+    /**
+     * 实时探测酒馆 Node 服务是否真正就绪（HTTP 200）。
+     * 纯 java.net 实现，无 Android API 依赖，签名零风险。
+     * 供首页判断"服务是否已在后台运行"，不依赖可能被删除/未重写的 boot_status.json。
+     * @param port 监听端口，<=0 时用 8190
+     * @return true = 服务返回 2xx/3xx（已就绪）
+     */
+    private volatile boolean probeBusy = false;
+    private volatile boolean probeReady = false;
+
+    /** 后台异步探测酒馆端口，结果由 probeReady() 读取（避免主线程网络异常）。 */
+    public void probeAsync(final int port) {
+        if (probeBusy) return;
+        probeBusy = true;
+        new Thread(new Runnable() {
+            public void run() {
+                try { probeReady = probe(port); }
+                catch (Throwable t) { probeReady = false; }
+                finally { probeBusy = false; }
+            }
+        }, "ST-Probe").start();
+    }
+
+    /** 读取最近一次异步探测结果。 */
+    public boolean probeReady() { return probeReady; }
+
+    public boolean probe(int port) {
+        if (port <= 0) port = 8190;
+        java.net.HttpURLConnection c = null;
+        try {
+            java.net.URL u = new java.net.URL("http://127.0.0.1:" + port + "/");
+            c = (java.net.HttpURLConnection) u.openConnection();
+            c.setConnectTimeout(700);
+            c.setReadTimeout(1200);
+            c.setRequestMethod("GET");
+            c.setInstanceFollowRedirects(true);
+            int code = c.getResponseCode();
+            return code >= 200 && code < 400;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (c != null) try { c.disconnect(); } catch (Throwable ignored) {}
+        }
+    }
+
     /** 是否已安装（runtimeDir 存在且有 data 目录） */
     @android.webkit.JavascriptInterface
     public String status() {
