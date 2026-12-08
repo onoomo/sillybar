@@ -2,6 +2,7 @@ package com.sillytavern.mobile
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
@@ -477,7 +478,7 @@ class HomeActivity : Activity() {
         bb.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
         bb.setBackground(pressable(CARD, HAIRLINE, 12f))
         bb.setOnClickListener(View.OnClickListener { SystemBridge.openBatterySettings(this) })
-        br.addView(bb, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(44f), 0))
+        br.addView(bb, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f), 0))
         batteryBtn = bb
         // 熄屏保活开关默认开：进入首页即按开关状态申请/释放 WakeLock
         applyWakeLockFromPref()
@@ -518,8 +519,8 @@ class HomeActivity : Activity() {
         // 可折叠标题行
         val toggle = row(root, 0)
         toggle.setBackground(pressable(CARD, 0, 10f))
-        toggle.setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
-        val t = label(toggle, 16f, INK, true)
+        toggle.setPadding(dp(12f), dp(16f), dp(12f), dp(16f))
+        val t = label(toggle, 17f, INK, true)
         t.setText("高级")
         t.setLayoutParams(LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -536,89 +537,88 @@ class HomeActivity : Activity() {
         body.setOrientation(LinearLayout.VERTICAL)
         body.setVisibility(if (advancedVisible) View.VISIBLE else View.GONE)
         val c = card(body, 6)
-        c.setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
-        listRow(c, "救援存档", INK) { openRescueMenu() }
-        val rescueHint = label(c, 12f, MUTED, false)
-        rescueHint.setText("不用启动酒馆也能按板块或具体条目导出存档、人物卡、世界书和设置（.zip，不含 API key），流式写盘防内存溢出；程序损坏时支持原始数据兜底。")
-        rescueHint.setPadding(dp(4f), 0, dp(4f), dp(10f))
+        c.setPadding(dp(8f), dp(6f), dp(8f), dp(6f))
+        advancedItem(c, "救援存档", "不用启动酒馆也能按板块或具体条目导出存档、人物卡、世界书和设置（.zip，不含 API key），流式写盘防内存溢出；程序损坏时支持原始数据兜底。", INK) { openRescueMenu() }
         divider(c)
-        listRow(c, "修复酒馆", INK) { confirmRepair() }
-        val repairHint = label(c, 12f, MUTED, false)
-        repairHint.setText("进不去酒馆、反复退出或更新出错时先试这个：清理更新残留，检查并修好写坏的存档和设置，重新解出程序文件。存档、人物卡和设置都保留。")
-        repairHint.setPadding(dp(4f), 0, dp(4f), dp(10f))
+        advancedItem(c, "修复酒馆", "进不去酒馆、反复退出或更新出错时先试这个：清理更新残留，检查并修好写坏的存档和设置，重新解出程序文件。存档、人物卡和设置都保留。", INK) { confirmRepair() }
         divider(c)
-        listRow(c, "完全重置", DANGER) { confirmFactoryReset() }
-        val resetHint = label(c, 12f, MUTED, false)
-        resetHint.setText("酒馆文件损坏、无法进入也无法修复时使用：清除全部数据，恢复到刚安装的状态。")
-        resetHint.setPadding(dp(4f), 0, dp(4f), dp(10f))
+        advancedItem(c, "完全重置", "酒馆文件损坏、无法进入也无法修复时使用：清除全部数据，恢复到刚安装的状态。", DANGER) { confirmFactoryReset() }
         root.addView(body, lp(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 0))
         advancedBody = body
+    }
+
+    /** 高级卡片单项：标题 + 说明整块都是一个大热区，点任意位置都能触发。 */
+    private fun advancedItem(parent: LinearLayout, title: String, hint: String, color: Int, click: () -> Unit) {
+        val r = LinearLayout(this)
+        r.setOrientation(LinearLayout.VERTICAL)
+        r.setPadding(dp(12f), dp(14f), dp(12f), dp(14f))
+        r.setBackground(pressable(CARD, 0, 12f))
+        r.setClickable(true)
+        r.setOnClickListener(View.OnClickListener { click() })
+        val head = LinearLayout(this)
+        head.setOrientation(LinearLayout.HORIZONTAL)
+        head.setGravity(Gravity.CENTER_VERTICAL)
+        val t = label(head, 17f, color, false)
+        t.setText(title)
+        t.setLayoutParams(LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        label(head, 18f, MUTED, false).setText("\u203A")
+        r.addView(head, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+        val h = label(r, 12f, MUTED, false)
+        h.setText(hint)
+        h.setPadding(0, dp(8f), 0, 0)
+        parent.addView(r, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
     }
 
     /** 救援存档：选范围 → 流式导出 zip（不含 config.yaml，故不含 API key）。 */
     private fun openRescueMenu() {
         val opts = arrayOf("全部数据（推荐）", "仅角色卡", "仅世界书", "仅聊天", "仅设置/提示词")
         val scopes = arrayOf("all", "cards", "worlds", "chats", "settings")
-        val b = AlertDialog.Builder(this)
-        b.setTitle("救援存档")
-        b.setMessage("无需启动酒馆，直接把数据导出为 zip（不含 API key）。\n优先保存到 /storage/emulated/0/ST备份/")
-        b.setItems(opts, DialogInterface.OnClickListener { _, which ->
+        sheet("救援存档", "无需启动酒馆，直接把数据导出为 zip（不含 API key）。\n优先保存到 /storage/emulated/0/ST备份/", opts, -1) { which ->
             ui.post {
                 try {
                     val r = parse(bridge2()!!.rescue(scopes[which]))
                     val msg = if (r.optBoolean("ok"))
                         "已导出：" + r.optString("where") + "（" + r.optString("sizeText") + "）"
                     else r.optString("msg", "导出失败")
-                    toast(msg)
-                } catch (t: Throwable) { toast("导出失败：${t.message}") }
+                    showResult("救援存档", msg)
+                } catch (t: Throwable) { showResult("救援存档", "导出失败：${t.message}") }
             }
-        })
-        b.setNegativeButton("取消", null)
-        b.show()
+        }
     }
 
     private fun confirmRepair() {
-        val b = AlertDialog.Builder(this)
-        b.setTitle("修复酒馆")
-        b.setMessage("会先停止酒馆，然后：\n· 清理下载残留\n· 检查存档、人物卡和设置，损坏文件移到隔离目录（不删除）\n· 检查程序文件完整性\n\n通常一分钟内完成。")
-        b.setPositiveButton("开始修复", DialogInterface.OnClickListener { _, _ ->
+        sheet("修复酒馆", "会先停止酒馆，然后：\n· 清理下载残留\n· 检查存档、人物卡和设置，损坏文件移到隔离目录（不删除）\n· 检查程序文件完整性\n\n通常一分钟内完成。",
+            arrayOf("开始修复"), -1) { _ ->
             ui.post {
                 try {
                     val r = parse(bridge2()!!.repair())
-                    toast(r.optString("msg", "修复完成"))
-                } catch (t: Throwable) { toast("修复失败：${t.message}") }
+                    showResult("修复酒馆", r.optString("msg", "修复完成"))
+                } catch (t: Throwable) { showResult("修复酒馆", "修复失败：${t.message}") }
             }
-        })
-        b.setNegativeButton("取消", null)
-        b.show()
+        }
     }
 
     private fun confirmFactoryReset() {
-        val b = AlertDialog.Builder(this)
-        b.setTitle("⚠ 完全重置")
-        b.setMessage("将清除全部用户数据（存档、人物卡、世界书、设置、扩展、备份），恢复到刚安装的状态。此操作不可恢复，程序文件会保留。\n\n确定继续？建议先「救援存档」。")
-        b.setPositiveButton("确定重置", DialogInterface.OnClickListener { _, _ ->
+        sheet("⚠ 完全重置", "将清除全部用户数据（存档、人物卡、世界书、设置、扩展、备份），恢复到刚安装的状态。此操作不可恢复，程序文件会保留。\n\n确定继续？建议先「救援存档」。",
+            arrayOf("确定重置"), 0) { _ ->
             // 二次确认
-            val b2 = AlertDialog.Builder(this)
-            b2.setTitle("再次确认")
-            b2.setMessage("真的要清除全部数据吗？这是最后一次确认。")
-            b2.setPositiveButton("清除并重置", DialogInterface.OnClickListener { _, _ ->
+            sheet("再次确认", "真的要清除全部数据吗？这是最后一次确认。",
+                arrayOf("清除并重置"), 0) { _ ->
                 ui.post {
                     try {
                         val r = parse(bridge2()!!.factoryReset())
-                        toast(r.optString("msg", "已重置"))
+                        showResult("完全重置", r.optString("msg", "已重置"))
                         // 清除启动状态标记，下次进入重新初始化
                         try { File(runtimeBase, "boot_status.json").delete() } catch (t: Throwable) {}
                         refreshStatus()
-                    } catch (t: Throwable) { toast("重置失败：${t.message}") }
+                    } catch (t: Throwable) { showResult("完全重置", "重置失败：${t.message}") }
                 }
-            })
-            b2.setNegativeButton("取消", null)
-            b2.show()
-        })
-        b.setNegativeButton("取消", null)
-        b.show()
+            }
+        }
     }
 
     private fun bridge2(): HomeBridge? {
@@ -940,39 +940,65 @@ class HomeActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, 0))
     }
 
-    /** 纯启动行为开关：只写 SharedPreferences，不同步前端标记文件。 */
+    /** 纯启动行为开关：只写 SharedPreferences。整行可点，热区更大。 */
     private fun toggleLaunchPref(parent: LinearLayout, title: String, key: String, def: Boolean) {
         val s = Switch(this)
         s.setText(title)
         s.setTextSize(15f)
         s.setTextColor(INK)
-        s.setPadding(0, dp(10f), 0, dp(10f))
+        s.setPadding(0, dp(2f), 0, dp(2f))
         s.setChecked(prefs?.getBoolean(key, def) ?: def)
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
+        s.setClickable(false)
         s.setOnCheckedChangeListener { _, on ->
             prefs?.edit()?.putBoolean(key, on)?.apply()
         }
-        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+        val r = row(parent, 0)
+        r.setPadding(dp(4f), dp(14f), dp(4f), dp(14f))
+        r.setBackground(pressable(CARD, 0, 10f))
+        r.setClickable(true)
+        r.setOnClickListener(View.OnClickListener { s.setChecked(!s.isChecked()) })
+        val tv = TextView(this)
+        tv.setText(title)
+        tv.setTextSize(15f)
+        tv.setTextColor(INK)
+        tv.setLayoutParams(LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        r.addView(tv)
+        r.addView(s, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    /** 熄屏保活开关：写 prefs + 立即申请/释放 WakeLock。 */
+    /** 熄屏保活开关：写 prefs + 立即申请/释放 WakeLock。整行可点。 */
     private fun toggleWakePref(parent: LinearLayout, title: String, key: String, def: Boolean) {
         val s = Switch(this)
-        s.setText(title)
+        s.setText("")
         s.setTextSize(15f)
         s.setTextColor(INK)
-        s.setPadding(0, dp(10f), 0, dp(10f))
+        s.setPadding(0, dp(2f), 0, dp(2f))
         s.setChecked(prefs?.getBoolean(key, def) ?: def)
         val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
         s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
+        s.setClickable(false)
         s.setOnCheckedChangeListener { _, on ->
             prefs?.edit()?.putBoolean(key, on)?.apply()
             try { SystemBridge.setWakeLock(this, on) } catch (t: Throwable) {}
         }
-        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+        val r = row(parent, 0)
+        r.setPadding(dp(4f), dp(14f), dp(4f), dp(14f))
+        r.setBackground(pressable(CARD, 0, 10f))
+        r.setClickable(true)
+        r.setOnClickListener(View.OnClickListener { s.setChecked(!s.isChecked()) })
+        val tv = TextView(this)
+        tv.setText(title)
+        tv.setTextSize(15f)
+        tv.setTextColor(INK)
+        tv.setLayoutParams(LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        r.addView(tv)
+        r.addView(s, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     /** 把开关写到标记文件，前端 bootstrap 读取后同步 localStorage。 */
@@ -1085,6 +1111,100 @@ class HomeActivity : Activity() {
         t.setLayoutParams(LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         label(r, 18f, MUTED, false).setText("\u203A")
+    }
+
+    // ================= 自绘弹窗（米色圆角卡片，替代系统白色 AlertDialog） =================
+    /**
+     * 统一风格弹窗：标题 + 说明 + 若干大按钮选项。整行按钮热区 ≥52dp。
+     * onPick 回调传选项下标；dangerIndex>=0 时该项文字标红。
+     */
+    private fun sheet(title: String, message: String, labels: Array<String>,
+                      dangerIndex: Int, onPick: (Int) -> Unit) {
+        val d = Dialog(this)
+        d.setCancelable(true)
+        val box = LinearLayout(this)
+        box.setOrientation(LinearLayout.VERTICAL)
+        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setPadding(dp(20f), dp(20f), dp(20f), dp(14f))
+
+        val t = label(box, 19f, INK, true)
+        t.setText(title)
+        if (message.isNotEmpty()) {
+            val m = label(box, 13f, MUTED, false)
+            m.setText(message)
+            m.setPadding(0, dp(10f), 0, dp(4f))
+        }
+        for (i in labels.indices) {
+            val isDanger = i == dangerIndex
+            val b = Button(this)
+            b.setText(labels[i])
+            b.setAllCaps(false)
+            b.setStateListAnimator(null)
+            b.setElevation(0f)
+            b.setTextSize(16f)
+            b.setTextColor(if (isDanger) DANGER else INK)
+            b.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+            b.setBackground(pressable(CARD, HAIRLINE, 12f))
+            val idx = i
+            b.setOnClickListener(View.OnClickListener {
+                try { d.dismiss() } catch (t: Throwable) {}
+                onPick(idx)
+            })
+            box.addView(b, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f), 12))
+        }
+        val cancel = Button(this)
+        cancel.setText("取消")
+        cancel.setAllCaps(false)
+        cancel.setStateListAnimator(null)
+        cancel.setElevation(0f)
+        cancel.setTextSize(15f)
+        cancel.setTextColor(MUTED)
+        cancel.setBackground(pressable(CARD, 0, 12f))
+        cancel.setOnClickListener(View.OnClickListener { try { d.dismiss() } catch (t: Throwable) {} })
+        box.addView(cancel, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(46f), 10))
+
+        d.setContentView(box)
+        try {
+            val gd = GradientDrawable()
+            gd.setColor(0)
+            d.getWindow()?.setBackgroundDrawable(gd)
+            d.getWindow()?.setDimAmount(0.45f)
+        } catch (t: Throwable) {}
+        d.show()
+    }
+
+    /** 单按钮的结果提示弹窗（代替一闪而过的 Toast，用户看得清）。 */
+    private fun showResult(title: String, message: String) {
+        val d = Dialog(this)
+        d.setCancelable(true)
+        val box = LinearLayout(this)
+        box.setOrientation(LinearLayout.VERTICAL)
+        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setPadding(dp(20f), dp(20f), dp(20f), dp(16f))
+        val t = label(box, 19f, INK, true)
+        t.setText(title)
+        val m = label(box, 14f, MUTED, false)
+        m.setText(message)
+        m.setPadding(0, dp(12f), 0, dp(4f))
+        val ok = Button(this)
+        ok.setText("知道了")
+        ok.setAllCaps(false)
+        ok.setStateListAnimator(null)
+        ok.setElevation(0f)
+        ok.setTextSize(16f)
+        ok.setTextColor(ACCENT)
+        ok.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        ok.setBackground(pressable(CARD, HAIRLINE, 12f))
+        ok.setOnClickListener(View.OnClickListener { try { d.dismiss() } catch (t: Throwable) {} })
+        box.addView(ok, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f), 16))
+        d.setContentView(box)
+        try {
+            val gd = GradientDrawable()
+            gd.setColor(0)
+            d.getWindow()?.setBackgroundDrawable(gd)
+            d.getWindow()?.setDimAmount(0.45f)
+        } catch (t: Throwable) {}
+        d.show()
     }
 
     private fun showList(title: String, labels: List<String>, click: (Int) -> Unit) {
