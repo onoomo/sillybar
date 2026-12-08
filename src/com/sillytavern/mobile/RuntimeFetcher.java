@@ -10,6 +10,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -21,8 +22,10 @@ import java.util.concurrent.atomic.AtomicLong;
  * 版本由 getFilesDir()/runtime_variant.txt 决定（首页写 "full" 或 "slim"）。
  * 两版都落到固定的 runtime_downloaded.zip，MainActivity 解压逻辑无需改动。
  *
- * 【并发】同时下载 6 个分片；每片 12 个 Range 子线程分块，峰值 72 连接。
- * 两镜像源均验证支持 206 Partial Content。所有线程内 Throwable 转 IOException 收敛，防闪退。
+ * 【并发】同时下载 6 个分片；每片 12 个 Range 子线程分块，峰值 72 任务。
+ * 【抗断流】全局闸门限制同时在飞连接数（MAX_ACTIVE_CONN），避免高并发触发源站限流/连接重置；
+ *          每块 sidecar 记录已写字节实现断点续传；镜像轮换 + 指数退避应对瞬时故障。
+ * 所有线程内 Throwable 转 IOException 收敛，防闪退。
  */
 public final class RuntimeFetcher {
     private static final String GITEE_ROOT = "https://gitee.com/hotulpa/ST-jianjing/raw/master/packs/";
@@ -30,8 +33,13 @@ public final class RuntimeFetcher {
     private static final int PART_COUNT = 49;
     private static final int CONCURRENT_PARTS = 6;
     private static final int CHUNKS_PER_PART = 12;
-    private static final int CONNECT_TIMEOUT = 12000;
+    private static final int CONNECT_TIMEOUT = 15000;
     private static final int READ_TIMEOUT = 30000;
+    /** 同时在飞的 HTTP 连接上限：72 任务经闸门排队，实际并发受控，防源站限流断流。 */
+    private static final int MAX_ACTIVE_CONN = 16;
+    private static final Semaphore NET_GATE = new Semaphore(MAX_ACTIVE_CONN);
+    /** 单块最大尝试轮数（每轮轮换一个镜像）。 */
+    private static final int MAX_ATTEMPTS = 6;
 
     // 版本参数（每次 ensureRuntime 开头按偏好重置）
     private static boolean full = false;
@@ -263,58 +271,122 @@ public final class RuntimeFetcher {
         else end = expect * (chunk + 1) / CHUNKS_PER_PART - 1;
         final long need = end - start + 1;
 
+        // 块级断点续传：sidecar 记录本块已成功写入的字节数，断流后从断点续传，不从头重下
+        File posFile = new File(partsDir, name + ".c" + chunk + ".pos");
+        long already = readPos(posFile);
+        if (already < 0 || already > need) already = 0;   // 越界保护
+        final long baseDone = already;
+
         IOException last = null;
-        for (String mirror : mirrors) {
+        // 每轮轮换起始镜像：不同块(idx,chunk)起点不同，把连接打散到多源，避免全打 Gitee
+        int mirrorCount = mirrors.length;
+        int startMirror = (idx * CHUNKS_PER_PART + chunk) % mirrorCount;
+        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            String mirror = mirrors[(startMirror + attempt) % mirrorCount];
             String url = mirror + name;
-            for (int attempt = 0; attempt < 2; attempt++) {
-                HttpURLConnection c = null;
-                RandomAccessFile raf = null;
-                try {
-                    c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(CONNECT_TIMEOUT);
-                    c.setReadTimeout(READ_TIMEOUT);
-                    c.setInstanceFollowRedirects(true);
-                    c.setRequestProperty("Range", "bytes=" + start + "-" + end);
-                    int code = c.getResponseCode();
-                    if (code != 206) throw new IOException("HTTP " + code + " (Range不支持)");
+            long written = readPos(posFile);   // 每轮重读断点（可能上一轮已写入部分）
+            if (written < 0 || written > need) written = 0;
+            long curStart = start + written;
+            long remain = need - written;
+            HttpURLConnection c = null;
+            RandomAccessFile raf = null;
+            boolean acquired = false;
+            try {
+                NET_GATE.acquire();              // 闸门：限制在飞连接数，防源站限流断流
+                acquired = true;
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(CONNECT_TIMEOUT);
+                c.setReadTimeout(READ_TIMEOUT);
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("Range", "bytes=" + curStart + "-" + end);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) SillyTavernMobile");
+                int code = c.getResponseCode();
+                if (code != 206 && code != 200) throw new IOException("HTTP " + code);
+                InputStream in = new BufferedInputStream(c.getInputStream(), 1 << 16);
+                raf = new RandomAccessFile(dst, "rw");
+                raf.seek(curStart);
+                byte[] buf = new byte[1 << 16];
+                int n;
+                long got = 0;
+                if (code == 206) {
+                    // 严格按 Content-Range 校验起点，防服务端忽略 Range 返回整包造成错位
                     String cr = c.getHeaderField("Content-Range");
                     if (cr != null && cr.startsWith("bytes ")) {
-                        long s = 0, e = 0;
-                        try {
-                            int dash = cr.indexOf('-');
-                            int slash = cr.indexOf('/');
-                            s = Long.parseLong(cr.substring(6, dash).trim());
-                            e = Long.parseLong(cr.substring(dash + 1, slash).trim());
-                        } catch (Throwable ignored) {}
-                        if (s != start || e != end) throw new IOException("Content-Range不符: " + cr);
+                        int dash = cr.indexOf('-');
+                        long s = -1;
+                        try { s = Long.parseLong(cr.substring(6, dash).trim()); } catch (Throwable ignored) {}
+                        if (s >= 0 && s != curStart) throw new IOException("断点校验失败: " + cr);
                     }
-                    InputStream in = new BufferedInputStream(c.getInputStream(), 1 << 16);
-                    raf = new RandomAccessFile(dst, "rw");
-                    raf.seek(start);
-                    byte[] buf = new byte[1 << 16];
-                    long written = 0;
-                    int n;
-                    while (written < need && (n = in.read(buf)) > 0) {
-                        int take = (int) Math.min(n, need - written);
+                    while (got < remain && (n = in.read(buf)) > 0) {
+                        int take = (int) Math.min(n, remain - got);
                         raf.write(buf, 0, take);
-                        written += take;
+                        got += take;
                     }
-                    if (written != need) throw new IOException("分块字节不足 " + written + "/" + need);
-                    doneBytes.addAndGet(need);
-                    publishProgress("下载运行环境" + variantLabel);
-                    return;
-                } catch (IOException e) {
-                    last = e;
-                } catch (Throwable t) {
-                    last = new IOException("分块异常: " + safeMsg(t), t);
-                } finally {
-                    if (raf != null) try { raf.close(); } catch (Throwable ignored) {}
-                    if (c != null) c.disconnect();
+                } else {
+                    // 源站忽略 Range 返回 200 整包：丢弃前缀到本块起点
+                    long skip = curStart;
+                    while (skip > 0) {
+                        long s = in.skip(skip);
+                        if (s <= 0) { if (in.read() < 0) break; s = 1; }
+                        skip -= s;
+                    }
+                    while (got < remain && (n = in.read(buf)) > 0) {
+                        int take = (int) Math.min(n, remain - got);
+                        raf.write(buf, 0, take);
+                        got += take;
+                    }
                 }
+                if (got != remain) {
+                    writePos(posFile, written + got);   // 记录已写入字节，下次从断点续
+                    throw new IOException("分块连接中断 " + got + "/" + remain + "，已记录断点");
+                }
+                // 本块完成
+                if (posFile.isFile()) posFile.delete();
+                doneBytes.addAndGet(need - baseDone);
+                publishProgress("下载运行环境" + variantLabel);
+                return;
+            } catch (IOException e) {
+                last = e;
+            } catch (Throwable t) {
+                last = new IOException("分块异常: " + safeMsg(t), t);
+            } finally {
+                if (raf != null) try { raf.close(); } catch (Throwable ignored) {}
+                if (c != null) c.disconnect();
+                if (acquired) NET_GATE.release();
+            }
+            // 指数退避 + 抖动，失败后不立即重试，避免连续冲击源站
+            if (attempt < MAX_ATTEMPTS - 1) {
+                long backoffMs = Math.min(150L * (1L << attempt), 2400L) + (long) (Math.random() * 120L);
+                try { Thread.sleep(backoffMs); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
             }
         }
-        throw new IOException("分片 " + idx + " 块 " + chunk + " 下载失败: " +
-            (last == null ? "unknown" : last.getMessage()));
+        throw new IOException("分片 " + idx + " 块 " + chunk + " 下载失败(断点 " +
+            readPos(posFile) + "/" + need + "): " + (last == null ? "unknown" : last.getMessage()));
+    }
+
+    /** 读取块断点 sidecar；不存在或非法返回 0。 */
+    private static long readPos(File f) {
+        if (!f.isFile()) return 0;
+        DataInputStream in = null;
+        try {
+            in = new DataInputStream(new BufferedInputStream(new FileInputStream(f)));
+            return in.readLong();
+        } catch (Throwable ignored) { return 0; }
+        finally { if (in != null) try { in.close(); } catch (Throwable ignored) {} }
+    }
+
+    /** 写入块断点 sidecar（原子替换，防写一半损坏）。 */
+    private static void writePos(File f, long pos) {
+        File tmp = new File(f.getAbsolutePath() + ".tmp");
+        DataOutputStream out = null;
+        try {
+            out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(tmp)));
+            out.writeLong(pos);
+            out.close(); out = null;
+            if (f.exists()) f.delete();
+            tmp.renameTo(f);
+        } catch (Throwable ignored) {}
+        finally { if (out != null) try { out.close(); } catch (Throwable ignored) {} }
     }
 
     private static void downloadPartWhole(int idx, File partsDir) throws IOException {
@@ -323,37 +395,52 @@ public final class RuntimeFetcher {
         long expect = expectedPartSize(idx);
         long before = dst.isFile() ? dst.length() : 0;
         IOException last = null;
-        for (String mirror : mirrors) {
-            String url = mirror + name;
-            for (int attempt = 0; attempt < 2; attempt++) {
-                HttpURLConnection c = null;
+        int mirrorCount = mirrors.length;
+        int startMirror = idx % mirrorCount;
+        for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            String url = mirrors[(startMirror + attempt) % mirrorCount] + name;
+            HttpURLConnection c = null;
+            boolean acquired = false;
+            try {
+                NET_GATE.acquire();
+                acquired = true;
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(CONNECT_TIMEOUT);
+                c.setReadTimeout(READ_TIMEOUT);
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) SillyTavernMobile");
+                int code = c.getResponseCode();
+                if (code != 200) throw new IOException("HTTP " + code);
+                InputStream in = new BufferedInputStream(c.getInputStream(), 1 << 16);
+                OutputStream fo = new BufferedOutputStream(new FileOutputStream(dst), 1 << 16);
                 try {
-                    c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(CONNECT_TIMEOUT);
-                    c.setReadTimeout(READ_TIMEOUT);
-                    c.setInstanceFollowRedirects(true);
-                    int code = c.getResponseCode();
-                    if (code != 200) throw new IOException("HTTP " + code);
-                    int len = c.getContentLength();
-                    if (len > 0 && len < 1024) throw new IOException("分片内容异常(len=" + len + ")");
-                    InputStream in = new BufferedInputStream(c.getInputStream(), 1 << 16);
-                    OutputStream fo = new BufferedOutputStream(new FileOutputStream(dst), 1 << 16);
-                    try {
-                        byte[] buf = new byte[1 << 16];
-                        int n;
-                        while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
-                    } finally { in.close(); fo.close(); }
-                    if (dst.length() != expect) throw new IOException("分片大小异常(" + dst.length() + "!=" + expect + ")");
-                    doneBytes.addAndGet(expect - before);
-                    publishProgress("下载运行环境" + variantLabel);
-                    log("分片 " + (idx + 1) + "/" + PART_COUNT + " 完成(单流)");
-                    return;
-                } catch (IOException e) {
-                    last = e;
-                    if (dst.exists()) dst.delete();
-                } finally {
-                    if (c != null) c.disconnect();
+                    byte[] buf = new byte[1 << 16];
+                    int n;
+                    while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+                } finally { in.close(); fo.close(); }
+                if (dst.length() != expect) throw new IOException("分片大小异常(" + dst.length() + "!=" + expect + ")");
+                // 单流整片重下成功：清除该片所有块断点 sidecar，避免残留
+                for (int c2 = 0; c2 < CHUNKS_PER_PART; c2++) {
+                    File pf = new File(partsDir, name + ".c" + c2 + ".pos");
+                    if (pf.isFile()) pf.delete();
                 }
+                doneBytes.addAndGet(expect - before);
+                publishProgress("下载运行环境" + variantLabel);
+                log("分片 " + (idx + 1) + "/" + PART_COUNT + " 完成(单流)");
+                return;
+            } catch (IOException e) {
+                last = e;
+                if (dst.exists()) dst.delete();
+            } catch (Throwable t) {
+                last = new IOException("单流异常: " + safeMsg(t), t);
+                if (dst.exists()) dst.delete();
+            } finally {
+                if (c != null) c.disconnect();
+                if (acquired) NET_GATE.release();
+            }
+            if (attempt < MAX_ATTEMPTS - 1) {
+                long backoffMs = Math.min(150L * (1L << attempt), 2400L) + (long) (Math.random() * 120L);
+                try { Thread.sleep(backoffMs); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
             }
         }
         throw new IOException("分片 " + idx + " 下载失败: " + (last == null ? "unknown" : last.getMessage()));
