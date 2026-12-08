@@ -20,7 +20,7 @@ public final class HomeBridge {
     public HomeBridge(File runtimeBase) {
         File base = runtimeBase != null ? runtimeBase
                 : new File("/sdcard/Android/data/com.sillytavern.mobile/files");
-        this.runtimeDir = new File(base, "SillyTavern");
+        this.runtimeDir = RuntimePaths.runtimeDir(base);
     }
 
     private static String enc(String json) {

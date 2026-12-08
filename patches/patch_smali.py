@@ -160,6 +160,37 @@ def main():
         assert s.count(OLD1) == 1, "anchor1 count=%d" % s.count(OLD1)
         s = s.replace(OLD1, NEW1)
 
+    # 1.5) [RUNTIME-SPLIT] 运行目录按版本解析：slim=SillyTavern / full=SillyTavernFull。
+    #      原本写死 new File(runtimeBase(), "SillyTavern")。改为调用 RuntimePaths.runtimeDir，
+    #      它读 runtimeBase/runtime_variant.txt 决定目录名。由于解压目标、bootstrap.cjs、
+    #      Node 工作目录、tidy、备份桥全部从 v0(=runtimeDir) 派生，改这一处即可整体切分。
+    RSPLIT_OLD = '''    new-instance v0, Ljava/io/File;
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
+
+    move-result-object v1
+
+    const-string v2, "SillyTavern"
+
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+'''
+    RSPLIT_NEW = '''    # [RUNTIME-SPLIT] 按版本选择独立运行时目录（slim=SillyTavern / full=SillyTavernFull）
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
+
+    move-result-object v1
+
+    invoke-static {v1}, Lcom/sillytavern/mobile/RuntimePaths;->runtimeDir(Ljava/io/File;)Ljava/io/File;
+
+    move-result-object v0
+'''
+    if 'RuntimePaths;->runtimeDir' in s:
+        print("[skip] runtime-dir split already injected")
+    elif s.count(RSPLIT_OLD) == 1:
+        s = s.replace(RSPLIT_OLD, RSPLIT_NEW, 1)
+        print("[ok] runtime-dir split injected (slim/full independent dirs)")
+    else:
+        print("[warn] runtime-dir split anchor not found (count=%d)" % s.count(RSPLIT_OLD))
+
     # 2) 输入源替换（assets -> 下载文件）
     start = s.find(START2)
     if start < 0:

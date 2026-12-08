@@ -273,7 +273,8 @@ javac -d "$WORK/javac" \
   "$ROOT/src/com/sillytavern/mobile/ExternalBrowser.java" \
   "$ROOT/src/com/sillytavern/mobile/BootStatus.java" \
   "$ROOT/src/com/sillytavern/mobile/HomeBridge.java" \
-  "$ROOT/src/com/sillytavern/mobile/SystemBridge.java"
+  "$ROOT/src/com/sillytavern/mobile/SystemBridge.java" \
+  "$ROOT/src/com/sillytavern/mobile/RuntimePaths.java"
 # 关键修复：必须把所有 class（含匿名内部类如 RuntimeFetcher$1）都喂给 D8。
 # 旧版只传两个 class，漏掉 Callable 匿名类 RuntimeFetcher$1，导致运行期
 # NoClassDefFoundError 闪退。用 find 收集全部 class，一劳永逸。

@@ -126,6 +126,10 @@ class HomeActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(sc)
 
+        // 首页是启动入口：把下载器用的 filesDir 版本标记同步到 runtimeBase，
+        // 确保所有从 runtimeBase 派生路径的组件（MainActivity/备份桥/开关）选对独立目录。
+        syncVariantMark()
+
         buildBrand(root)
         buildStatus(root)
         buildRuntimeVariantCard(root)
@@ -201,11 +205,15 @@ class HomeActivity : Activity() {
     private var slimStateText: TextView? = null        // 精简版条目状态
     private var fullStateText: TextView? = null        // 完整版条目状态
 
-    /** 读取已安装/目标版本：优先 runtime_variant_done.txt，其次 runtime_variant.txt。 */
+    /** 读取已安装/目标版本：优先 runtime_variant_done.txt，其次两个位置的 runtime_variant.txt。 */
     private fun currentVariant(): String {
         try {
-            for (name in arrayOf("runtime_variant_done.txt", "runtime_variant.txt")) {
-                val f = File(filesDir, name)
+            val candidates = arrayOf(
+                File(filesDir, "runtime_variant_done.txt"),
+                File(filesDir, "runtime_variant.txt"),
+                File(runtimeBase, "runtime_variant.txt")
+            )
+            for (f in candidates) {
                 if (f.isFile()) {
                     val v = f.readText().trim()
                     if (v == "full" || v == "slim") return v
@@ -214,6 +222,17 @@ class HomeActivity : Activity() {
         } catch (t: Throwable) {}
         return "slim"
     }
+
+    /** 两处版本标记同步：filesDir 为准（下载器读取），写入 runtimeBase 供各运行时组件选目录。 */
+    private fun syncVariantMark() {
+        try {
+            val v = currentVariant()
+            File(runtimeBase, "runtime_variant.txt").writeText(v)
+        } catch (t: Throwable) {}
+    }
+
+    /** 当前生效的独立运行时目录（slim=SillyTavern / full=SillyTavernFull）。 */
+    private fun activeRuntimeDir(): File = RuntimePaths.runtimeDir(runtimeBase)
 
     /**
      * 版本卡片：标题 + 两个可直接点选的版本条目 + 一行说明。
@@ -236,7 +255,7 @@ class HomeActivity : Activity() {
         fullStateText = addVariantOption(c, "完整版", "约 81MB · 15 个扩展 + 本地模型 + 语音依赖", "full")
 
         val d = label(c, 11f, MUTED, false)
-        d.setText("点击条目切换；切换后请完全退出应用再打开，角色卡与聊天记录不会丢失。")
+        d.setText("两版数据完全独立、互不干扰；点击条目切换后请完全退出应用再打开。")
         d.setPadding(0, dp(10f), 0, 0)
 
         refreshVariantCard()
@@ -287,13 +306,24 @@ class HomeActivity : Activity() {
         if (now == key) {
             view.setText("使用中")
             view.setTextColor(OK)
+        } else if (isVariantInstalled(key)) {
+            view.setText("已装·秒切")
+            view.setTextColor(OK)
         } else if (hasCachedVariant(key)) {
-            view.setText("已缓存·秒切")
+            view.setText("已缓存")
             view.setTextColor(ACCENT)
         } else {
             view.setText("需下载")
             view.setTextColor(MUTED)
         }
+    }
+
+    /** 目标版本是否已解压安装（各自独立目录里有 .ready），已安装则切换秒进且数据独立。 */
+    private fun isVariantInstalled(v: String): Boolean {
+        return try {
+            val dir = File(runtimeBase, RuntimePaths.dirNameFor(v))
+            File(dir, ".ready").isFile
+        } catch (t: Throwable) { false }
     }
 
     /** 目标版本的缓存包是否已存在（存在则切换免下载）。 */
@@ -321,24 +351,29 @@ class HomeActivity : Activity() {
         }
     }
 
-    /** 写入版本偏好并清理就绪标记/旧包，下次启动 MainActivity 会重新下载解压。 */
+    /**
+     * 切换版本偏好。两版用独立目录，各自 .ready 与数据都保留：
+     * 已安装过的版本切回时直接复用（秒切且数据原样在），未安装的版本下次启动才下载解压。
+     * 这里只切版本标记 + 重置共享的下载中转状态，绝不删除任一版本目录的 .ready。
+     */
     private fun switchRuntimeVariant(target: String) {
         try {
-            File(filesDir, "runtime_variant.txt").writeText(target)
+            File(filesDir, "runtime_variant.txt").writeText(target)   // 下载器读取
+            File(runtimeBase, "runtime_variant.txt").writeText(target) // 各运行时组件选目录
         } catch (t: Throwable) { toast("写入版本失败：${t.message}"); return }
-        // 删除就绪标记（触发重新解压），保留 SillyTavern/data 用户数据与各版本缓存包
-        try {
-            val ready = File(runtimeBase, "SillyTavern/.ready")
-            if (ready.isFile()) ready.delete()
-        } catch (t: Throwable) {}
-        // 删除当前解压用的目标包与旧进度（缓存包 runtime_full.zip/runtime_slim.zip 保留）
+        // 重置全局启动/下载状态（切版本必然重启进程，安全）
+        try { File(runtimeBase, "boot_status.json").delete() } catch (t: Throwable) {}
         try { File(filesDir, "runtime_downloaded.zip").delete() } catch (t: Throwable) {}
         try { File(filesDir, "download_status.json").delete() } catch (t: Throwable) {}
         try { File(filesDir, "runtime_variant_done.txt").delete() } catch (t: Throwable) {}
+        // 注意：不删除 SillyTavern/.ready 或 SillyTavernFull/.ready —— 各自独立保留
+        val installed = isVariantInstalled(target)
         val cached = hasCachedVariant(target)
         refreshVariantCard()
         toast((if (target == "full") "完整版" else "精简版") +
-            if (cached) "已缓存，请完全退出应用后重新打开即可切换" else "，请完全退出应用后重新打开以下载")
+            if (installed) "已安装，退出重开即可秒切（数据原样保留）"
+            else if (cached) "已缓存，退出重开即可切换"
+            else "，退出重开后将联网下载")
     }
 
     private fun refreshStatus() {
@@ -1558,7 +1593,7 @@ class HomeActivity : Activity() {
      */
     private fun syncFlagToWeb(key: String, on: Boolean) {
         try {
-            val flags = File(runtimeBase, "SillyTavern/home_flags")
+            val flags = File(activeRuntimeDir(), "home_flags")
             if (!flags.isDirectory()) flags.mkdirs()
             File(flags, "$key.flag").writeText(if (on) "1" else "0")
             // 即时重建前端读取的 json（键名与 bootstrap.cjs 的 map 保持一致）
@@ -1578,7 +1613,7 @@ class HomeActivity : Activity() {
                     .append(if (v == "0") "0" else "1").append("\"")
             }
             sb.append("}")
-            val pub = File(runtimeBase, "SillyTavern/public")
+            val pub = File(activeRuntimeDir(), "public")
             if (pub.isDirectory()) File(pub, "home_flags.json").writeText(sb.toString())
         } catch (t: Throwable) {}
     }

@@ -26,10 +26,10 @@ public final class BackupBridge {
     private final File privateBackupDir;
     private static final String SHARED_DIR = "/storage/emulated/0/ST备份";
 
-    /** 传入 runtimeBase（getExternalFilesDir），内部定位到 SillyTavern 数据根。 */
+    /** 传入 runtimeBase（getExternalFilesDir），按版本定位到独立的数据根。 */
     public BackupBridge(File runtimeBase) {
         File base = runtimeBase != null ? runtimeBase : new File("/sdcard/Android/data/com.sillytavern.mobile/files");
-        this.runtimeDir = new File(base, "SillyTavern");
+        this.runtimeDir = RuntimePaths.runtimeDir(base);
         this.privateBackupDir = new File(this.runtimeDir, "backups");
     }
 
