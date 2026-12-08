@@ -168,7 +168,8 @@ class HomeActivity : Activity() {
         val hint = label(root, 12f, MUTED, false)
         hint.setText("首次进入需联网下载运行环境，请耐心等待")
         hint.setGravity(Gravity.CENTER_HORIZONTAL)
-        root.addView(hint, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+        // label() 已把 hint 加进 root，这里只改它的 LayoutParams，切勿再 addView（会触发 child already has a parent）。
+        hint.setLayoutParams(lp(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 8))
     }
 
@@ -324,7 +325,8 @@ class HomeActivity : Activity() {
         val f = label(root, 12f, MUTED, false)
         f.setText("心梦酒馆 · 由源码自构建")
         f.setGravity(Gravity.CENTER_HORIZONTAL)
-        root.addView(f, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+        // label() 已 addView，这里只覆盖 LayoutParams。
+        f.setLayoutParams(lp(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 24))
     }
 
