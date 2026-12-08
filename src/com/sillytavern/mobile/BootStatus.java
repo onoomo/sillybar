@@ -60,4 +60,46 @@ public final class BootStatus {
             try { out.write(json.getBytes("UTF-8")); } finally { out.close(); }
         } catch (Throwable ignored) {}
     }
+
+    /**
+     * WebView 首屏完成（onPageFinished）时写 uiReady=1：表示界面真正可见。
+     * 首页“进入酒馆”必须以 uiReady 为准，否则后端 HTTP 200 时点进去仍是加载画面。
+     * 保留 markReady 写入的 start/bootMs/port 字段，仅追加 uiReady/uiAt。
+     */
+    public static void markUiReady(File base, int port) {
+        try {
+            File f = statusFile(base);
+            if (f.getParentFile() != null) f.getParentFile().mkdirs();
+            long now = System.currentTimeMillis();
+            long start = now;
+            int usePort = port > 0 ? port : 8190;
+            try {
+                byte[] b = new byte[(int) f.length()];
+                java.io.FileInputStream in = new java.io.FileInputStream(f);
+                int n = 0, r;
+                while ((r = in.read(b, n, b.length - n)) > 0) n += r;
+                in.close();
+                String old = new String(b, 0, n, "UTF-8");
+                int p = old.indexOf("\"start\":");
+                if (p >= 0) {
+                    int s = p + 8;
+                    int e = s;
+                    while (e < old.length() && Character.isDigit(old.charAt(e))) e++;
+                    if (e > s) start = Long.parseLong(old.substring(s, e));
+                }
+                int pp = old.indexOf("\"port\":");
+                if (pp >= 0) {
+                    int s = pp + 7;
+                    int e = s;
+                    while (e < old.length() && Character.isDigit(old.charAt(e))) e++;
+                    if (e > s) usePort = Integer.parseInt(old.substring(s, e));
+                }
+            } catch (Throwable ignored) {}
+            String json = "{\"ready\":1,\"start\":" + start + ",\"at\":" + now
+                    + ",\"bootMs\":" + (now - start) + ",\"port\":" + usePort
+                    + ",\"uiReady\":1,\"uiAt\":" + now + "}";
+            FileOutputStream out = new FileOutputStream(f, false);
+            try { out.write(json.getBytes("UTF-8")); } finally { out.close(); }
+        } catch (Throwable ignored) {}
+    }
 }

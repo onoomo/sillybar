@@ -105,6 +105,46 @@ def patch_webviewclient(path):
     else:
         print("[warn] onPageFinished anchor not found")
 
+    # [UI-READY] WebView 首屏完成 -> 写 uiReady=1。
+    # 首页“进入酒馆”以 uiReady 为准：后端 HTTP 200（markReady）时 WebView 首屏仍未完成，
+    # 此时点击进入会看到加载画面；只有 onPageFinished + setContentView 后才真正可见。
+    # 注入在 :cond_early_done 之后（早于 CSS 注入），用 MainActivity 的 access$2000 取 webView，
+    # 通过 this$0 取 runtimeBase()/serverPort：runtimeBase 是 private，故用 access 包装。
+    ui_ready_block = '''
+    # [UI-READY] WebView 首屏加载完成 -> 标记界面就绪供首页判断（进入酒馆立即显示主界面）
+    # 用 Context.getExternalFilesDir (public, invoke-virtual 安全)，不用跨类 invoke-direct 私有方法。
+    if-eqz p2, :cond_ui_ready_done
+    const-string v1, "http://127.0.0.1:"
+    invoke-virtual {p2, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v1
+    if-nez v1, :cond_ui_ready_done
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    const/4 v2, 0x0
+    invoke-virtual {v1, v2}, Landroid/content/Context;->getExternalFilesDir(Ljava/lang/String;)Ljava/io/File;
+    move-result-object v1
+    iget-object v2, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    invoke-static {v2}, Lcom/sillytavern/mobile/MainActivity;->access$100(Lcom/sillytavern/mobile/MainActivity;)I
+    move-result v2
+    invoke-static {v1, v2}, Lcom/sillytavern/mobile/BootStatus;->markUiReady(Ljava/io/File;I)V
+    :cond_ui_ready_done
+'''
+    if '[UI-READY]' in wc:
+        print("[skip] ui-ready mark already injected")
+    else:
+        # onPageFinished 的 .locals 2 需要扩到 3（用到 v2）
+        wc = wc.replace('.method public onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V\n    .locals 2\n',
+                        '.method public onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V\n    .locals 3\n', 1)
+        # 在 :cond_early_done 之后、CSS 注入之前插入 uiReady 标记
+        marker = '    :cond_early_done\n'
+        idx = wc.find(marker)
+        if idx >= 0:
+            insert_at = idx + len(marker)
+            wc = wc[:insert_at] + ui_ready_block + wc[insert_at:]
+            open(path, 'w', encoding='utf-8').write(wc)
+            print("[ok] ui-ready mark injected in onPageFinished")
+        else:
+            print("[warn] cond_early_done anchor not found for ui-ready")
+
 
 def main():
     if len(sys.argv) < 2:
