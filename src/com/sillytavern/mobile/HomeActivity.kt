@@ -197,7 +197,9 @@ class HomeActivity : Activity() {
     }
 
     // ---------------- 运行环境版本（精简 / 完整） ----------------
-    private var runtimeVariantText: TextView? = null
+    private var runtimeVariantText: TextView? = null   // 标题右侧「当前：xx版」
+    private var slimStateText: TextView? = null        // 精简版条目状态
+    private var fullStateText: TextView? = null        // 完整版条目状态
 
     /** 读取已安装/目标版本：优先 runtime_variant_done.txt，其次 runtime_variant.txt。 */
     private fun currentVariant(): String {
@@ -213,26 +215,85 @@ class HomeActivity : Activity() {
         return "slim"
     }
 
+    /**
+     * 版本卡片：标题 + 两个可直接点选的版本条目 + 一行说明。
+     * 之前标题 TextView 宽度被写成 0 且无 weight，导致只看到一个孤零零的按钮，
+     * 卡片中间大片留白。这里改为完整信息平铺，点击条目即切换。
+     */
     private fun buildRuntimeVariantCard(root: LinearLayout) {
         val c = card(root, 12)
-        val r = row(c, 0)
-        val t = label(r, 15f, INK, true)
-        t.setText("运行环境：精简版")
-        t.setLayoutParams(lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0))
-        runtimeVariantText = t
-        val btn = Button(this)
-        btn.setText("切换版本")
-        btn.setAllCaps(false)
-        btn.setStateListAnimator(null)
-        btn.setElevation(0f)
-        btn.setTextSize(13f)
-        btn.setTextColor(ACCENT)
-        btn.setBackground(pressable(CARD, HAIRLINE, 10f))
-        btn.setOnClickListener { showVariantPicker() }
-        r.addView(btn, lp(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40f), 0))
-        val d = label(c, 12f, MUTED, false)
-        d.setText("精简版约 41MB；完整版约 81MB，含全部 15 个扩展、本地模型与语音依赖")
-        runtimeVariantText?.setText(if (currentVariant() == "full") "运行环境：完整版" else "运行环境：精简版")
+
+        val head = row(c, 0)
+        val title = label(head, 15f, INK, true)
+        title.setText("运行环境")
+        title.setLayoutParams(LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        runtimeVariantText = label(head, 12f, ACCENT, true)
+
+        divider(c)
+
+        slimStateText = addVariantOption(c, "精简版", "约 41MB · 核心功能 + 9 个扩展", "slim")
+        fullStateText = addVariantOption(c, "完整版", "约 81MB · 15 个扩展 + 本地模型 + 语音依赖", "full")
+
+        val d = label(c, 11f, MUTED, false)
+        d.setText("点击条目切换；切换后请完全退出应用再打开，角色卡与聊天记录不会丢失。")
+        d.setPadding(0, dp(10f), 0, 0)
+
+        refreshVariantCard()
+    }
+
+    /** 单个版本条目，返回右侧状态 TextView 供刷新。 */
+    private fun addVariantOption(parent: LinearLayout, name: String, desc: String, key: String): TextView {
+        val box = LinearLayout(this)
+        box.setOrientation(LinearLayout.HORIZONTAL)
+        box.setGravity(Gravity.CENTER_VERTICAL)
+        box.setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
+        box.setBackground(pressable(CARD, HAIRLINE, 12f))
+        box.setClickable(true)
+        box.setOnClickListener(View.OnClickListener {
+            if (currentVariant() == key) {
+                toast("当前已经是" + (if (key == "full") "完整版" else "精简版"))
+            } else {
+                switchRuntimeVariant(key)
+            }
+        })
+        parent.addView(box, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 8))
+
+        val left = LinearLayout(this)
+        left.setOrientation(LinearLayout.VERTICAL)
+        box.addView(left, LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val n = label(left, 14.5f, INK, true)
+        n.setText(name)
+        val s = label(left, 11f, MUTED, false)
+        s.setText(desc)
+
+        val state = label(box, 11f, MUTED, false)
+        state.setPadding(dp(8f), 0, 0, 0)
+        return state
+    }
+
+    /** 刷新标题与两个条目的状态文案/颜色。 */
+    private fun refreshVariantCard() {
+        val now = currentVariant()
+        runtimeVariantText?.setText("当前：" + (if (now == "full") "完整版" else "精简版"))
+        applyVariantState(slimStateText, now, "slim")
+        applyVariantState(fullStateText, now, "full")
+    }
+
+    private fun applyVariantState(view: TextView?, now: String, key: String) {
+        if (view == null) return
+        if (now == key) {
+            view.setText("使用中")
+            view.setTextColor(OK)
+        } else if (hasCachedVariant(key)) {
+            view.setText("已缓存·秒切")
+            view.setTextColor(ACCENT)
+        } else {
+            view.setText("需下载")
+            view.setTextColor(MUTED)
+        }
     }
 
     /** 目标版本的缓存包是否已存在（存在则切换免下载）。 */
@@ -275,7 +336,7 @@ class HomeActivity : Activity() {
         try { File(filesDir, "download_status.json").delete() } catch (t: Throwable) {}
         try { File(filesDir, "runtime_variant_done.txt").delete() } catch (t: Throwable) {}
         val cached = hasCachedVariant(target)
-        runtimeVariantText?.setText((if (target == "full") "运行环境：完整版" else "运行环境：精简版") + if (cached) "（待切换）" else "（待下载）")
+        refreshVariantCard()
         toast((if (target == "full") "完整版" else "精简版") +
             if (cached) "已缓存，请完全退出应用后重新打开即可切换" else "，请完全退出应用后重新打开以下载")
     }
