@@ -437,6 +437,31 @@ def main():
     else:
         print("[warn] external browser anchor not found (count=%d)" % s.count(EXT_ANCHOR))
 
+    # 4.4) [NO-FINISH-BACK] 注入 onBackPressed：返回键切到首页，但不 finish MainActivity。
+    #      根因：MainActivity 原本没有覆写 onBackPressed，用户从酒馆按系统返回键时
+    #      Activity 被 finish() 销毁；第二次点「进入酒馆」时 MainActivity 不在栈里，
+    #      只能重新 onCreate -> 又显示启动 splash（用户反馈"第二次进入就加载"）。
+    #      改为 REORDER_TO_FRONT 把 HomeActivity 切到前台，MainActivity 保留在栈中、
+    #      WebView 存活，第二次进入直接复用，不再重新走 splash。
+    BACK_METHOD = '''
+.method public onBackPressed()V
+    .locals 2
+    # [NO-FINISH-BACK] 返回键回首页但不销毁 MainActivity，保持 WebView 存活
+    new-instance v0, Landroid/content/Intent;
+    const-class v1, Lcom/sillytavern/mobile/HomeActivity;
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+    const/high16 v1, 0x20000
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->startActivity(Landroid/content/Intent;)V
+    return-void
+.end method
+'''
+    if 'onBackPressed()V' in s:
+        print("[skip] onBackPressed already injected")
+    else:
+        s = s.rstrip() + '\n\n' + BACK_METHOD.strip() + '\n'
+        print("[ok] onBackPressed injected (back -> HomeActivity, no finish)")
+
     # 注意：所有注入完成后再统一写回磁盘（EXT-BROWSER 注入必须在写盘之前）
     open(path, 'w', encoding='utf-8').write(s)
     print("[ok] smali patched:", path)
