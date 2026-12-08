@@ -47,10 +47,12 @@ class HomeActivity : Activity() {
         private var DANGER = 0xffc64545.toInt()
         private var OK = 0xff3f9a6b.toInt()
         private var WARN = 0xffd39b3a.toInt()
+        private var SHEET_BG = 0xfffdfbf7.toInt()   // 自绘弹窗底色，随主题切换
 
         /** 首页深色模式色板（纯黑系），浅色为上面的米色初始值。 */
         private fun applyPalette(dark: Boolean) {
             if (dark) {
+                SHEET_BG = 0xff262626.toInt()
                 BG = 0xff121212.toInt()
                 CARD = 0xff1e1e1e.toInt()
                 HAIRLINE = 0xff333333.toInt()
@@ -61,6 +63,7 @@ class HomeActivity : Activity() {
                 OK = 0xff66bb8a.toInt()
                 WARN = 0xffd9a441.toInt()
             } else {
+                SHEET_BG = 0xfffdfbf7.toInt()
                 BG = 0xfffaf9f5.toInt()
                 CARD = 0xffffffff.toInt()
                 HAIRLINE = 0xffe9e1d8.toInt()
@@ -294,23 +297,29 @@ class HomeActivity : Activity() {
         val s = label(left, 11f, MUTED, false)
         s.setText(desc)
 
-        // 「多开」按钮：仅当前实例属于此版本时显示，点击打开实例列表
+        // 「多开」按钮：紧凑文字按钮，跟状态放在右上角同一水平线，不额外下坠
         val multi = Button(this)
         multi.setText("多开")
         multi.setAllCaps(false)
         multi.setStateListAnimator(null)
         multi.setElevation(0f)
-        multi.setTextSize(12f)
+        multi.setTextSize(11f)
         multi.setTextColor(ACCENT)
-        multi.setBackground(pressable(CARD, HAIRLINE, 8f))
-        multi.setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
+        multi.setBackground(pressable(CARD, HAIRLINE, 7f))
+        multi.setPadding(dp(8f), dp(1f), dp(8f), dp(1f))
         multi.setOnClickListener(View.OnClickListener { showInstanceManager() })
-        box.addView(multi, lp(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 10))
         if (key == "slim") slimMultiBtn = multi else fullMultiBtn = multi
 
-        val state = label(box, 11f, MUTED, false)
-        state.setPadding(dp(8f), 0, 0, 0)
+        // 右侧：状态 + 多开按钮横向排在同一行，整体在条目右端
+        val right = LinearLayout(this)
+        right.setOrientation(LinearLayout.HORIZONTAL)
+        right.setGravity(Gravity.CENTER_VERTICAL)
+        val state = label(right, 11f, MUTED, false)
+        state.setPadding(0, 0, dp(6f), 0)
+        right.addView(multi, lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+        box.addView(right, lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
         return state
     }
 
@@ -1264,7 +1273,7 @@ class HomeActivity : Activity() {
         d.setCancelable(true)
         val box = LinearLayout(this)
         box.setOrientation(LinearLayout.VERTICAL)
-        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setBackground(shape(SHEET_BG, HAIRLINE, 20f))
         box.setPadding(dp(18f), dp(18f), dp(18f), dp(12f))
 
         val t = label(box, 19f, INK, true)
@@ -1326,6 +1335,22 @@ class HomeActivity : Activity() {
             weight = 1f
         })
 
+        // 添加扩展入口：输入 zip 直链 + 目录名，下载解压到 third-party
+        val add = Button(this)
+        add.setText("＋ 添加扩展（zip 直链）")
+        add.setAllCaps(false)
+        add.setStateListAnimator(null)
+        add.setElevation(0f)
+        add.setTextSize(15f)
+        add.setTextColor(ACCENT)
+        add.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        add.setBackground(pressable(CARD, HAIRLINE, 12f))
+        add.setOnClickListener(View.OnClickListener {
+            try { d.dismiss() } catch (x: Throwable) {}
+            promptAddExtension()
+        })
+        box.addView(add, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(48f), 10))
+
         val cancel = Button(this)
         cancel.setText("关闭")
         cancel.setAllCaps(false)
@@ -1360,6 +1385,35 @@ class HomeActivity : Activity() {
         }
     }
 
+    /** 添加扩展：两步输入（zip 直链 → 目录名），后台线程下载解压，避免卡 UI。 */
+    private fun promptAddExtension() {
+        inputSheet("添加扩展 · 1/2",
+            "粘贴扩展 zip 直链（GitHub / Gitee 仓库的 archive zip 即可，自动识别单层目录）。",
+            "https://.../xxx.zip", "", "下一步") { rawUrl ->
+            val url = rawUrl.trim()
+            if (url.isEmpty()) { toast("地址不能为空"); return@inputSheet }
+            inputSheet("添加扩展 · 2/2",
+                "给扩展起一个英文目录名（只用字母、数字、横线、下划线），装好后重启生效。",
+                "如 my-extension", "", "安装") { rawName ->
+                val name = rawName.trim()
+                if (name.isEmpty()) { toast("目录名不能为空"); return@inputSheet }
+                toast("正在下载并安装扩展…")
+                Thread {
+                    try {
+                        val rr = parse(bridge!!.installExtension(url, name))
+                        ui.post {
+                            val ok = rr.optBoolean("ok", false)
+                            showResult(if (ok) "添加扩展成功" else "添加扩展失败",
+                                rr.optString("msg", if (ok) "安装完成" else "安装失败"))
+                        }
+                    } catch (t: Throwable) {
+                        ui.post { showResult("添加扩展失败", "异常：${t.message}") }
+                    }
+                }.start()
+            }
+        }
+    }
+
     // ================= 图片 =================
     private fun openImageMenu() {
         ui.post {
@@ -1385,7 +1439,7 @@ class HomeActivity : Activity() {
         d.setCancelable(true)
         val box = LinearLayout(this)
         box.setOrientation(LinearLayout.VERTICAL)
-        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setBackground(shape(SHEET_BG, HAIRLINE, 20f))
         box.setPadding(dp(18f), dp(18f), dp(18f), dp(12f))
 
         val t = label(box, 19f, INK, true)
@@ -1858,7 +1912,7 @@ class HomeActivity : Activity() {
         d.setCancelable(true)
         val box = LinearLayout(this)
         box.setOrientation(LinearLayout.VERTICAL)
-        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setBackground(shape(SHEET_BG, HAIRLINE, 20f))
         box.setPadding(dp(20f), dp(20f), dp(20f), dp(14f))
 
         val t = label(box, 19f, INK, true)
@@ -1927,7 +1981,7 @@ class HomeActivity : Activity() {
         d.setCancelable(true)
         val box = LinearLayout(this)
         box.setOrientation(LinearLayout.VERTICAL)
-        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setBackground(shape(SHEET_BG, HAIRLINE, 20f))
         box.setPadding(dp(20f), dp(20f), dp(20f), dp(16f))
         val t = label(box, 19f, INK, true)
         t.setText(title)
@@ -1965,7 +2019,7 @@ class HomeActivity : Activity() {
         d.setCancelable(true)
         val box = LinearLayout(this)
         box.setOrientation(LinearLayout.VERTICAL)
-        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setBackground(shape(SHEET_BG, HAIRLINE, 20f))
         box.setPadding(dp(20f), dp(20f), dp(20f), dp(14f))
 
         val t = label(box, 19f, INK, true)
@@ -1981,7 +2035,7 @@ class HomeActivity : Activity() {
         et.setText(initial)
         et.setTextSize(15f)
         et.setTextColor(INK)
-        et.setBackground(pressable(0xffffffff.toInt(), HAIRLINE, 10f))
+        et.setBackground(pressable(CARD, HAIRLINE, 10f))
         et.setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
         box.addView(et, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f), 14))
 

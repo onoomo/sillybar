@@ -510,6 +510,111 @@ public final class BackupBridge {
                 + ",\"msg\":\"已强制删除「" + jq(nm) + "」，请重启应用生效\"}");
     }
 
+    /**
+     * 添加第三方扩展：从 zip 直链下载并解压到 third-party/<name>/。
+     * 兼容 GitHub 仓库 zip（顶层为 repo-<branch>/ 一层包裹，会自动剥离）。
+     * name 为合法目录名；返回 ok/written/label/msg。
+     */
+    @android.webkit.JavascriptInterface
+    public String installExtension(String url, String name) {
+        if (url == null || url.trim().isEmpty())
+            return enc("{\"ok\":false,\"msg\":\"下载地址不能为空\"}");
+        if (name == null || name.trim().isEmpty())
+            return enc("{\"ok\":false,\"msg\":\"扩展名不能为空\"}");
+        String nm = name.trim();
+        if (nm.contains("/") || nm.contains("\\") || nm.equals("..") || nm.equals(".")
+                || nm.contains(".."))
+            return enc("{\"ok\":false,\"msg\":\"非法扩展名（不能含路径分隔符）\"}");
+        String u = url.trim();
+        if (!(u.startsWith("http://") || u.startsWith("https://")))
+            return enc("{\"ok\":false,\"msg\":\"地址需以 http:// 或 https:// 开头\"}");
+
+        File tmp = null;
+        try {
+            tmp = File.createTempFile("stext_", ".zip", runtimeDir);
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) SillyTavernMobile");
+            int code = c.getResponseCode();
+            if (code < 200 || code >= 300) {
+                c.disconnect();
+                return enc("{\"ok\":false,\"msg\":\"下载失败，HTTP " + code + "\"}");
+            }
+            java.io.InputStream is = c.getInputStream();
+            java.io.BufferedOutputStream bos = new java.io.BufferedOutputStream(new java.io.FileOutputStream(tmp));
+            byte[] buf = new byte[1 << 16];
+            int n; long total = 0;
+            try {
+                while ((n = is.read(buf)) > 0) { bos.write(buf, 0, n); total += n; }
+            } finally { bos.close(); try { is.close(); } catch (Throwable ignored) {} c.disconnect(); }
+            if (total < 30) return enc("{\"ok\":false,\"msg\":\"下载内容为空或过小\"}");
+
+            // 预扫描：判断是否是「单一顶层目录」包裹（GitHub zip 常见），是则剥离该层
+            String singleTop = null; boolean multiTop = false; int entries = 0;
+            ZipInputStream probe = new ZipInputStream(new BufferedInputStream(new FileInputStream(tmp)));
+            try {
+                ZipEntry e;
+                while ((e = probe.getNextEntry()) != null) {
+                    entries++;
+                    String fn = e.getName();
+                    int i = fn.indexOf('/');
+                    String top = (i > 0) ? fn.substring(0, i) : null;
+                    if (top == null) { multiTop = true; continue; }
+                    if (singleTop == null) singleTop = top;
+                    else if (!singleTop.equals(top)) multiTop = true;
+                }
+            } finally { probe.close(); }
+            if (entries == 0) return enc("{\"ok\":false,\"msg\":\"zip 内无有效文件\"}");
+            final String strip = (!multiTop && singleTop != null) ? (singleTop + "/") : null;
+
+            File dest = new File(extensionsRoot(), "third-party/" + nm);
+            if (dest.exists()) forceDeleteDir(dest);
+            if (!dest.mkdirs()) return enc("{\"ok\":false,\"msg\":\"无法创建扩展目录\"}");
+
+            ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(tmp)));
+            int written = 0;
+            try {
+                ZipEntry e;
+                byte[] b2 = new byte[1 << 16];
+                String destCanon = dest.getCanonicalPath();
+                while ((e = zis.getNextEntry()) != null) {
+                    String fn = e.getName();
+                    if (strip != null) {
+                        if (fn.startsWith(strip)) fn = fn.substring(strip.length());
+                        else continue;
+                    }
+                    if (fn.isEmpty() || fn.equals("./")) continue;
+                    File out = new File(dest, fn);
+                    if (!out.getCanonicalPath().startsWith(destCanon)) continue;  // 防目录穿越
+                    if (e.isDirectory()) { out.mkdirs(); continue; }
+                    File parent = out.getParentFile();
+                    if (parent != null && !parent.isDirectory()) parent.mkdirs();
+                    FileOutputStream fo = new FileOutputStream(out);
+                    try {
+                        int m;
+                        while ((m = zis.read(b2)) > 0) fo.write(b2, 0, m);
+                    } finally { fo.close(); }
+                    written++;
+                }
+            } finally { zis.close(); }
+
+            if (written == 0) {
+                forceDeleteDir(dest);
+                return enc("{\"ok\":false,\"msg\":\"zip 解压后无文件（可能是空包或路径异常）\"}");
+            }
+            String label = manifestName(dest, nm);
+            return enc("{\"ok\":true,\"written\":" + written
+                    + ",\"label\":\"" + jq(label) + "\",\"msg\":\"已安装「" + jq(label)
+                    + "」，请重启应用生效\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        } finally {
+            if (tmp != null) try { tmp.delete(); } catch (Throwable ignored) {}
+        }
+    }
+
     /** 强制递归删除：先清只读位再删，最后兜底 chmod。 */
     private static void forceDeleteDir(File f) {
         if (f == null || !f.exists()) return;
