@@ -125,6 +125,8 @@ class HomeActivity : Activity() {
         sc.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(sc)
+        // 安卓13+挖孔屏：在沉浸背景之上，把内容顶边下移到挖孔安全区，logo/标题/状态卡不被摄像头遮挡
+        SystemBridge.applyCutoutInset(root, dp(28f))
 
         // 首页是启动入口：把下载器用的 filesDir 版本标记同步到 runtimeBase，
         // 确保所有从 runtimeBase 派生路径的组件（MainActivity/备份桥/开关）选对独立目录。
