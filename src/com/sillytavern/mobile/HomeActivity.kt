@@ -1278,7 +1278,7 @@ class HomeActivity : Activity() {
         val t = label(box, 19f, INK, true)
         t.setText("扩展管理")
         val sub = label(box, 12f, MUTED, false)
-        sub.setText("点扩展强制删除（需重启生效）· 修改前自动备份")
+        sub.setText("点扩展可强制删除（重启生效）· 删除前自动备份。含无开关的内置功能扩展，故比酒馆面板所列更多。")
         sub.setPadding(0, dp(6f), 0, dp(6f))
 
         val sv = ScrollView(this)

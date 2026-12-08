@@ -438,7 +438,7 @@ public final class BackupBridge {
                 if (count > 0) items.append(',');
                 count++;
                 items.append("{\"name\":\"").append(jq(name)).append('"')
-                     .append(",\"label\":\"").append(jq(name)).append('"')
+                     .append(",\"label\":\"").append(jq(cnExtensionLabel(name))).append('"')
                      .append(",\"thirdParty\":false")
                      .append(",\"dir\":\"").append(jq(g.getAbsolutePath())).append('"')
                      .append('}');
@@ -462,6 +462,28 @@ public final class BackupBridge {
             }
         }
         return enc("{\"items\":[" + items + "],\"count\":" + count + "}");
+    }
+
+    /** 内置扩展目录名 -> 中文名（与酒馆「扩展程序」面板用语一致），未收录则回退目录名。 */
+    private static String cnExtensionLabel(String dirName) {
+        if (dirName == null) return "";
+        switch (dirName) {
+            case "quick-reply":        return "快速回复";
+            case "memory":             return "总结（记忆）";
+            case "regex":              return "正则";
+            case "connection-manager": return "连接管理器";
+            case "attachments":        return "数据银行（聊天附件）";
+            case "token-counter":      return "Token 计数";
+            case "gallery":            return "画廊";
+            case "assets":             return "资源管理";
+            case "caption":            return "图片描述";
+            case "expressions":        return "表情";
+            case "stable-diffusion":   return "Stable Diffusion 绘图";
+            case "translate":          return "翻译";
+            case "tts":                return "文字转语音（TTS）";
+            case "vectors":            return "向量记忆";
+            default:                   return dirName;
+        }
     }
 
     /** 读取扩展 manifest.json 的显示名（name / display_name / 回退目录名） */
