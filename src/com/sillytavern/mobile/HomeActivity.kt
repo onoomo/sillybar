@@ -131,6 +131,8 @@ class HomeActivity : Activity() {
         // 首页是启动入口：把下载器用的 filesDir 版本标记同步到 runtimeBase，
         // 确保所有从 runtimeBase 派生路径的组件（MainActivity/备份桥/开关）选对独立目录。
         syncVariantMark()
+        // 多开：初始化实例注册表（默认精简/完整两条，复用现有目录，老数据不丢）
+        RuntimePaths.ensureRegistry(runtimeBase)
 
         buildBrand(root)
         buildStatus(root)
@@ -206,6 +208,8 @@ class HomeActivity : Activity() {
     private var runtimeVariantText: TextView? = null   // 标题右侧「当前：xx版」
     private var slimStateText: TextView? = null        // 精简版条目状态
     private var fullStateText: TextView? = null        // 完整版条目状态
+    private var slimMultiBtn: Button? = null           // 使用中条目的「多开」按钮
+    private var fullMultiBtn: Button? = null
 
     /** 读取已安装/目标版本：优先 runtime_variant_done.txt，其次两个位置的 runtime_variant.txt。 */
     private fun currentVariant(): String {
@@ -257,13 +261,13 @@ class HomeActivity : Activity() {
         fullStateText = addVariantOption(c, "完整版", "约 81MB · 15 个扩展 + 本地模型 + 语音依赖", "full")
 
         val d = label(c, 11f, MUTED, false)
-        d.setText("两版数据完全独立、互不干扰；点击条目切换后请完全退出应用再打开。")
+        d.setText("点「多开」可新增多个自定名字的独立实例，各自角色卡/聊天记录互不干扰；切换后请完全退出应用再打开。")
         d.setPadding(0, dp(10f), 0, 0)
 
         refreshVariantCard()
     }
 
-    /** 单个版本条目，返回右侧状态 TextView 供刷新。 */
+    /** 单个版本条目，返回右侧状态 TextView 供刷新。使用中条目右侧显示「多开」按钮。 */
     private fun addVariantOption(parent: LinearLayout, name: String, desc: String, key: String): TextView {
         val box = LinearLayout(this)
         box.setOrientation(LinearLayout.HORIZONTAL)
@@ -272,10 +276,10 @@ class HomeActivity : Activity() {
         box.setBackground(pressable(CARD, HAIRLINE, 12f))
         box.setClickable(true)
         box.setOnClickListener(View.OnClickListener {
-            if (currentVariant() == key) {
+            if (variantActiveByCurrentInstance() == key) {
                 toast("当前已经是" + (if (key == "full") "完整版" else "精简版"))
             } else {
-                switchRuntimeVariant(key)
+                switchDefaultInstance(key)
             }
         })
         parent.addView(box, lp(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -290,17 +294,40 @@ class HomeActivity : Activity() {
         val s = label(left, 11f, MUTED, false)
         s.setText(desc)
 
+        // 「多开」按钮：仅当前实例属于此版本时显示，点击打开实例列表
+        val multi = Button(this)
+        multi.setText("多开")
+        multi.setAllCaps(false)
+        multi.setStateListAnimator(null)
+        multi.setElevation(0f)
+        multi.setTextSize(12f)
+        multi.setTextColor(ACCENT)
+        multi.setBackground(pressable(CARD, HAIRLINE, 8f))
+        multi.setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
+        multi.setOnClickListener(View.OnClickListener { showInstanceManager() })
+        box.addView(multi, lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 10))
+        if (key == "slim") slimMultiBtn = multi else fullMultiBtn = multi
+
         val state = label(box, 11f, MUTED, false)
         state.setPadding(dp(8f), 0, 0, 0)
         return state
     }
 
+    /** 当前激活实例属于哪个版本（slim/full）。多开后不再只看全局变量。 */
+    private fun variantActiveByCurrentInstance(): String = RuntimePaths.activeVariant(runtimeBase)
+
     /** 刷新标题与两个条目的状态文案/颜色。 */
     private fun refreshVariantCard() {
-        val now = currentVariant()
-        runtimeVariantText?.setText("当前：" + (if (now == "full") "完整版" else "精简版"))
+        val now = variantActiveByCurrentInstance()
+        val instName = RuntimePaths.activeId(runtimeBase)?.let { activeInstanceName(it) }
+        runtimeVariantText?.setText("当前：" + (if (now == "full") "完整版" else "精简版") +
+            if (instName != null && instName != "默认精简版" && instName != "默认完整版") " · $instName" else "")
         applyVariantState(slimStateText, now, "slim")
         applyVariantState(fullStateText, now, "full")
+        // 「多开」按钮只挂在当前使用中的版本条目上
+        slimMultiBtn?.setVisibility(if (now == "slim") View.VISIBLE else View.GONE)
+        fullMultiBtn?.setVisibility(if (now == "full") View.VISIBLE else View.GONE)
     }
 
     private fun applyVariantState(view: TextView?, now: String, key: String) {
@@ -334,6 +361,86 @@ class HomeActivity : Activity() {
         catch (t: Throwable) { false }
     }
 
+    // ---------------- 多开：具名独立实例 ----------------
+
+    /** 单条实例的展示信息。 */
+    private data class Inst(val id: String, val name: String, val variant: String, val dir: String)
+
+    private fun allInstances(): List<Inst> {
+        val out = ArrayList<Inst>()
+        for (row in RuntimePaths.listInstances(runtimeBase)) {
+            val p = row.split("\t")
+            if (p.size >= 4) out.add(Inst(p[0], p[1], p[2], p[3]))
+        }
+        return out
+    }
+
+    /** 多开入口：列出所有具名实例 + 新增/删除，点选即切换。 */
+    private fun showInstanceManager() {
+        val list = allInstances()
+        val activeId = RuntimePaths.activeId(runtimeBase)
+        val labels = ArrayList<String>()
+        for (ins in list) {
+            val dir = File(runtimeBase, ins.dir)
+            val ready = File(dir, ".ready").isFile
+            val mark = if (ins.id == activeId) "● " else "○ "
+            val state = if (ready) "已装·秒切" else if (hasCachedVariant(ins.variant)) "已缓存" else "需下载"
+            val ver = if (ins.variant == "full") "完整" else "精简"
+            labels.add(mark + ins.name + "（" + ver + "·" + state + "）")
+        }
+        labels.add("＋ 新增实例（自定名字，独立数据）")
+        if (list.size > 2) labels.add("删除实例…")
+
+        val msg = "每个实例都是独立的 1.19.1，角色卡/聊天记录互不干扰。● 当前使用；切换后请完全退出应用再打开。"
+        sheet("多开 · 独立实例", msg, labels.toTypedArray(), -1) { which ->
+            if (which < list.size) {
+                val ins = list[which]
+                if (ins.id == activeId) {
+                    toast("「" + ins.name + "」已是当前实例")
+                } else {
+                    activateInstance(ins.id, ins.variant)
+                }
+            } else if (which == list.size) {
+                promptNewInstance()
+            } else {
+                promptDeleteInstance(list)
+            }
+        }
+    }
+
+    /** 新增实例：先输名字，再选精简/完整基底。 */
+    private fun promptNewInstance() {
+        inputSheet("新增独立实例", "给实例起个名字，例如「工作号」「测试服」。\n每个实例有独立的角色卡与聊天记录。",
+            "请输入实例名字", "", "下一步") { name ->
+            if (name.isEmpty()) { toast("名字不能为空"); return@inputSheet }
+            val existing = allInstances().any { it.name == name }
+            if (existing) { toast("已有同名实例"); return@inputSheet }
+            sheet("选择运行环境", "「" + name + "」基于哪个版本？\n精简约41MB，完整约81MB（含本地模型与语音）。",
+                arrayOf("精简版 · 核心+9扩展", "完整版 · 15扩展+本地模型+语音"), -1) { w ->
+                val variant = if (w == 1) "full" else "slim"
+                val id = RuntimePaths.createInstance(runtimeBase, name, variant)
+                if (id == null) { toast("创建失败"); return@sheet }
+                activateInstance(id, variant)
+            }
+        }
+    }
+
+    /** 删除实例：只允许删自建实例，默认两版与当前使用中不可删。 */
+    private fun promptDeleteInstance(list: List<Inst>) {
+        val activeId = RuntimePaths.activeId(runtimeBase)
+        val deletable = ArrayList<Inst>()
+        for (ins in list) {
+            if (ins.id != "slim" && ins.id != "full" && ins.id != activeId) deletable.add(ins)
+        }
+        if (deletable.isEmpty()) { toast("没有可删除的实例"); return }
+        val labels = deletable.map { "删除「" + it.name + "」及其全部数据" }.toTypedArray()
+        sheet("删除实例", "不可恢复；默认两版与当前使用中的实例不能删。", labels, -1) { w ->
+            val ins = deletable[w]
+            val ok = RuntimePaths.deleteInstance(runtimeBase, ins.id)
+            toast(if (ok) "已删除「" + ins.name + "」" else "删除失败")
+        }
+    }
+
     private fun showVariantPicker() {
         val now = currentVariant()
         val slimTip = if (hasCachedVariant("slim")) "（已缓存·秒切）" else "（需下载）"
@@ -354,28 +461,45 @@ class HomeActivity : Activity() {
     }
 
     /**
-     * 切换版本偏好。两版用独立目录，各自 .ready 与数据都保留：
-     * 已安装过的版本切回时直接复用（秒切且数据原样在），未安装的版本下次启动才下载解压。
-     * 这里只切版本标记 + 重置共享的下载中转状态，绝不删除任一版本目录的 .ready。
+     * 激活某个实例：写激活标记 + variant 标记，重置全局启动/下载中转状态。
+     * 每个实例有独立目录与 .ready/data，切回已装实例秒进且数据原样在；
+     * 绝不删除任何实例目录，数据互不干扰。切实例必然重启进程，安全。
      */
-    private fun switchRuntimeVariant(target: String) {
-        try {
-            File(filesDir, "runtime_variant.txt").writeText(target)   // 下载器读取
-            File(runtimeBase, "runtime_variant.txt").writeText(target) // 各运行时组件选目录
-        } catch (t: Throwable) { toast("写入版本失败：${t.message}"); return }
-        // 重置全局启动/下载状态（切版本必然重启进程，安全）
+    private fun activateInstance(id: String, variant: String) {
+        val v = RuntimePaths.switchInstance(runtimeBase, id)
+        if (v == null) { toast("切换失败：实例不存在"); return }
+        try { File(filesDir, "runtime_variant.txt").writeText(v) } catch (t: Throwable) {}
+        // 重置全局启动/下载状态（切实例必然重启进程，安全）
         try { File(runtimeBase, "boot_status.json").delete() } catch (t: Throwable) {}
         try { File(filesDir, "runtime_downloaded.zip").delete() } catch (t: Throwable) {}
         try { File(filesDir, "download_status.json").delete() } catch (t: Throwable) {}
         try { File(filesDir, "runtime_variant_done.txt").delete() } catch (t: Throwable) {}
-        // 注意：不删除 SillyTavern/.ready 或 SillyTavernFull/.ready —— 各自独立保留
-        val installed = isVariantInstalled(target)
-        val cached = hasCachedVariant(target)
+        val dir = File(runtimeBase, RuntimePaths.activeDirName(runtimeBase) ?: RuntimePaths.dirNameFor(v))
+        val installed = File(dir, ".ready").isFile
+        val cached = hasCachedVariant(v)
         refreshVariantCard()
-        toast((if (target == "full") "完整版" else "精简版") +
-            if (installed) "已安装，退出重开即可秒切（数据原样保留）"
-            else if (cached) "已缓存，退出重开即可切换"
-            else "，退出重开后将联网下载")
+        val name = activeInstanceName(id)
+        toast(name + if (installed) "：已安装，退出重开即可秒切（数据原样保留）"
+            else if (cached) "：已有缓存，退出重开即可进入"
+            else "：退出重开后联网下载运行环境")
+    }
+
+    /** 版本卡片点精简/完整条目：切到该版本的默认实例（保留老数据目录）。 */
+    private fun switchDefaultInstance(target: String) {
+        activateInstance(if (target == "full") "full" else "slim", target)
+    }
+
+    /** 兼容旧调用点（showVariantPicker）。 */
+    private fun switchRuntimeVariant(target: String) = switchDefaultInstance(target)
+
+    /** 按 id 取实例显示名。 */
+    private fun activeInstanceName(id: String): String {
+        val rows = RuntimePaths.listInstances(runtimeBase)
+        for (row in rows) {
+            val p = row.split("\t")
+            if (p.isNotEmpty() && p[0] == id) return if (p.size > 1) p[1] else id
+        }
+        return id
     }
 
     private fun refreshStatus() {
