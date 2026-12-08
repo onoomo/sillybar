@@ -273,14 +273,12 @@ class HomeActivity : Activity() {
                 bootAttempts++
                 val st = readBootStatus()
                 val backendReady = st.optInt("ready", 0) == 1
-                val uiReady = st.optInt("uiReady", 0) == 1
-                val readyAt = st.optLong("at", 0)
-                // 超时兜底：后端就绪超过 5 秒仍未写 uiReady（如 onPageFinished 未触发），
-                // 也当界面就绪处理，避免状态永远卡在「界面加载中」
-                val uiTimedOut = readyAt > 0 && System.currentTimeMillis() - readyAt > 5000
-                if (backendReady && (uiReady || uiTimedOut)) {
-                    // 后端 AND WebView 首屏都就绪（uiReady 由 onPageFinished 写入），
-                    // 此时点「进入酒馆」才会立刻显示主界面，而不是加载画面。
+                // [NO-UI-GATE] 后端 HTTP 200 就绪即可进入，不再等待 WebView 的 uiReady：
+                //   后台 Activity 不可见时 WebView 的 onPageFinished 会延迟/不触发，
+                //   导致 uiReady 长时间写不进去，首页卡在「酒馆界面加载中…」让人误以为
+                //   必须点进去才加载完。实际上 MainActivity 已在后台 loadUrl + attach，
+                //   点「进入酒馆」切到前台后会由 SPLASH-EARLY 立即显示主界面。
+                if (backendReady) {
                     bootPolling = false
                     statusDot?.setBackground(shape(OK, 0, 5f))
                     val bootMs = st.optLong("bootMs", 0)
@@ -288,12 +286,6 @@ class HomeActivity : Activity() {
                     statusDetail?.setText(runtimeDetail(st))
                     enterBtn?.setText("进入酒馆")
                     startRuntimeTicker(st)
-                } else if (backendReady) {
-                    // 后端已起、界面首屏未完成：不显示「运行中」，继续轮询
-                    statusDot?.setBackground(shape(WARN, 0, 5f))
-                    statusTitle?.setText("酒馆界面加载中…")
-                    statusDetail?.setText("服务已就绪，正在显示主界面，请稍候")
-                    bootHandler.postDelayed(this, 1000)
                 } else if (bootAttempts == 40) {
                     // 约 1 分钟仍未就绪：多半在下载运行环境，提示用户可点按钮查看进度
                     statusDot?.setBackground(shape(WARN, 0, 5f))
