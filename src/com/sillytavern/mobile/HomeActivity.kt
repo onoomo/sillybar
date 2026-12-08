@@ -63,6 +63,9 @@ class HomeActivity : Activity() {
     private var extBrowserSwitch: Switch? = null
     private var linkingSwitches = false
 
+    // Node 内存上限缓存（就绪后读一次，--max-old-space-size）
+    private var nodeHeapMb = 0
+
     // 后台自动启动：首页拉起 MainActivity 在后台跑 Node，读 boot_status.json 判断就绪。
     private var bootPolling = false
     private var bootAttempts = 0
@@ -302,11 +305,20 @@ class HomeActivity : Activity() {
         return JSONObject()
     }
 
-    /** 图1副标题：已运行 X 分钟 · 内存 XXX MB（Node 与 App 同进程，读自身 VmRSS）。 */
+    /** 图1副标题：已运行 X 分钟 · 内存 XXX MB / 上限 YYY MB（Node 与 App 同进程，读自身 VmRSS）。 */
     private fun runtimeDetail(st: JSONObject): String {
         val at = st.optLong("at", System.currentTimeMillis())
         val minutes = (System.currentTimeMillis() - at) / 60000
-        return "已运行 " + minutes + " 分钟 · 内存 " + memoryMb() + " MB"
+        val used = memoryMb()
+        // Node 内存上限在就绪后读一次缓存（--max-old-space-size，改后需重启生效）
+        if (nodeHeapMb <= 0) nodeHeapMb = readNodeHeapMb()
+        val suffix = if (nodeHeapMb > 0) " / 上限 " + nodeHeapMb + " MB" else ""
+        return "已运行 " + minutes + " 分钟 · 内存 " + used + " MB" + suffix
+    }
+
+    /** 读当前 Node 内存上限（bootstrap.cjs 的 --max-old-space-size）。 */
+    private fun readNodeHeapMb(): Int {
+        return try { parse(bridge!!.foxStatus()).optInt("heap", 0) } catch (t: Throwable) { 0 }
     }
 
     /** 读 /proc/self/status 的 VmRSS（kB→MB），与 dsh-tavern 采集口径一致（同进程）。 */
@@ -702,9 +714,7 @@ class HomeActivity : Activity() {
     // ================= 备份 =================
     private fun openBackupMenu() {
         val opts = arrayOf("备份 · 仅数据", "备份 · 数据+配置", "备份 · 完整(含扩展)", "恢复备份", "查看备份列表", "从共享存储导入")
-        val b = AlertDialog.Builder(this)
-        b.setTitle("导入与导出")
-        b.setItems(opts, DialogInterface.OnClickListener { _, which ->
+        sheet("导入与导出", "选择要执行的操作", opts, -1) { which ->
             when (which) {
                 0 -> doBackup("data")
                 1 -> doBackup("data_config")
@@ -713,9 +723,7 @@ class HomeActivity : Activity() {
                 4 -> openBackupList()
                 5 -> doImportShared()
             }
-        })
-        b.setNegativeButton("取消", null)
-        b.show()
+        }
     }
 
     private fun doBackup(mode: String) {
@@ -807,43 +815,237 @@ class HomeActivity : Activity() {
             try {
                 val r = parse(bridge!!.listExtensions())
                 val items = r.optJSONArray("items")
-                val names = ArrayList<String>()
-                val labels = ArrayList<String>()
+                // name -> label，按内置/第三方分开
+                val builtin = ArrayList<Pair<String, String>>()
+                val third = ArrayList<Pair<String, String>>()
                 if (items != null) {
                     for (i in 0 until items.length()) {
                         val o = items.getJSONObject(i)
-                        names.add(o.optString("name"))
-                        val tag = if (o.optBoolean("thirdParty", false)) "[第三方]" else "[内置]"
-                        labels.add(tag + " " + o.optString("label"))
+                        val p = Pair(o.optString("name"), o.optString("label"))
+                        if (o.optBoolean("thirdParty", false)) third.add(p) else builtin.add(p)
                     }
                 }
-                if (names.isEmpty()) { toast("未发现已安装的扩展"); return@post }
-                showList("点选扩展强制删除（需重启生效）", labels) { idx ->
-                    val b = AlertDialog.Builder(this)
-                    b.setTitle("强制删除")
-                    b.setMessage("确定强制删除扩展「" + names[idx] + "」？不可恢复，需重启生效。")
-                    b.setPositiveButton("删除", DialogInterface.OnClickListener { _, _ ->
-                        ui.post {
-                            try {
-                                val rr = parse(bridge!!.forceDeleteExtension(names[idx]))
-                                toast(rr.optString("msg", ""))
-                            } catch (t: Throwable) { toast("删除失败：${t.message}") }
-                        }
-                    })
-                    b.setNegativeButton("取消", null)
-                    b.show()
-                }
+                if (builtin.isEmpty() && third.isEmpty()) { toast("未发现已安装的扩展"); return@post }
+                extensionSheet(builtin, third)
             } catch (t: Throwable) { toast("读取失败：${t.message}") }
+        }
+    }
+
+    /** 扩展管理：米色自绘弹窗，内置 / 第三方分两组折叠。 */
+    private fun extensionSheet(builtin: List<Pair<String, String>>, third: List<Pair<String, String>>) {
+        val d = Dialog(this)
+        d.setCancelable(true)
+        val box = LinearLayout(this)
+        box.setOrientation(LinearLayout.VERTICAL)
+        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setPadding(dp(18f), dp(18f), dp(18f), dp(12f))
+
+        val t = label(box, 19f, INK, true)
+        t.setText("扩展管理")
+        val sub = label(box, 12f, MUTED, false)
+        sub.setText("点扩展强制删除（需重启生效）· 修改前自动备份")
+        sub.setPadding(0, dp(6f), 0, dp(6f))
+
+        val sv = ScrollView(this)
+        val list = LinearLayout(this)
+        list.setOrientation(LinearLayout.VERTICAL)
+        sv.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        fun addGroup(title: String, data: List<Pair<String, String>>, defaultOpen: Boolean) {
+            if (data.isEmpty()) return
+            val header = row(list, 4)
+            header.setPadding(dp(6f), dp(12f), dp(6f), dp(8f))
+            header.setBackground(pressable(CARD, 0, 10f))
+            header.setClickable(true)
+            val ht = label(header, 15f, ACCENT, true)
+            ht.setText(title + "（" + data.size + "）")
+            ht.setLayoutParams(LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val chevron = label(header, 16f, MUTED, false)
+            val body = LinearLayout(this)
+            body.setOrientation(LinearLayout.VERTICAL)
+            var open = defaultOpen
+            fun render() {
+                body.removeAllViews()
+                chevron.setText(if (open) "⌃" else "⌄")
+                body.setVisibility(if (open) View.VISIBLE else View.GONE)
+                if (open) for ((name, lb) in data) {
+                    val item = label(body, 14f, INK, false)
+                    item.setText("• " + lb + "  (" + name + ")")
+                    item.setPadding(dp(12f), dp(11f), dp(8f), dp(11f))
+                    item.setBackground(pressable(CARD, 0, 8f))
+                    item.setClickable(true)
+                    item.setOnClickListener(View.OnClickListener {
+                        try { d.dismiss() } catch (x: Throwable) {}
+                        confirmDeleteExtension(name, lb)
+                    })
+                }
+            }
+            render()
+            header.setOnClickListener(View.OnClickListener { open = !open; render() })
+            list.addView(header, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 6))
+            list.addView(body, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+        }
+
+        addGroup("内置扩展", builtin, true)
+        addGroup("第三方扩展", third, false)
+        box.addView(sv, lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 8).apply {
+            height = try { (getResources().getDisplayMetrics().heightPixels * 0.55f).toInt() }
+                     catch (t: Throwable) { dp(360f) }
+            weight = 1f
+        })
+
+        val cancel = Button(this)
+        cancel.setText("关闭")
+        cancel.setAllCaps(false)
+        cancel.setStateListAnimator(null)
+        cancel.setElevation(0f)
+        cancel.setTextSize(15f)
+        cancel.setTextColor(MUTED)
+        cancel.setBackground(pressable(CARD, 0, 12f))
+        cancel.setOnClickListener(View.OnClickListener { try { d.dismiss() } catch (x: Throwable) {} })
+        box.addView(cancel, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(46f), 10))
+
+        d.setContentView(box)
+        try {
+            val gd = GradientDrawable()
+            gd.setColor(0)
+            d.getWindow()?.setBackgroundDrawable(gd)
+            d.getWindow()?.setDimAmount(0.45f)
+        } catch (x: Throwable) {}
+        d.show()
+    }
+
+    /** 确认强制删除扩展（米色自绘）。 */
+    private fun confirmDeleteExtension(name: String, labelText: String) {
+        sheet("强制删除扩展", "确定删除「" + labelText + "」？不可恢复，需重启生效。",
+            arrayOf("确认删除"), 0) { _ ->
+            ui.post {
+                try {
+                    val rr = parse(bridge!!.forceDeleteExtension(name))
+                    showResult("删除扩展", rr.optString("msg", "已删除"))
+                } catch (t: Throwable) { showResult("删除扩展", "删除失败：${t.message}") }
+            }
         }
     }
 
     // ================= 图片 =================
     private fun openImageMenu() {
-        val b = AlertDialog.Builder(this)
-        b.setTitle("图片管理")
-        b.setMessage("聊天图片按角色分文件夹保存于 user/images/角色名/，系统不会自动清理。\n\n详细浏览与清空请进入酒馆后，在「最近聊天设置 → 图片管理」中使用。")
-        b.setPositiveButton("知道了", null)
-        b.show()
+        ui.post {
+            try {
+                val r = parse(bridge!!.listImageFolders())
+                val arr = r.optJSONArray("items")
+                val folders = ArrayList<Triple<String, Int, String>>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        folders.add(Triple(o.optString("name"), o.optInt("count", 0),
+                            o.optString("sizeText", "0 B")))
+                    }
+                }
+                imageSheet(folders)
+            } catch (t: Throwable) { toast("读取图片目录失败：${t.message}") }
+        }
+    }
+
+    /** 图片管理：米色自绘弹窗，按角色列文件夹，可单个清空。 */
+    private fun imageSheet(folders: List<Triple<String, Int, String>>) {
+        val d = Dialog(this)
+        d.setCancelable(true)
+        val box = LinearLayout(this)
+        box.setOrientation(LinearLayout.VERTICAL)
+        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setPadding(dp(18f), dp(18f), dp(18f), dp(12f))
+
+        val t = label(box, 19f, INK, true)
+        t.setText("图片管理")
+        val sub = label(box, 12f, MUTED, false)
+        sub.setText("聊天图片按角色分文件夹保存，系统不会自动清理，可在此手动清空")
+        sub.setPadding(0, dp(6f), 0, dp(6f))
+
+        val sv = ScrollView(this)
+        val list = LinearLayout(this)
+        list.setOrientation(LinearLayout.VERTICAL)
+        sv.addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        if (folders.isEmpty()) {
+            val empty = label(list, 14f, MUTED, false)
+            empty.setText("暂无按角色分类的图片文件夹。给角色发图片后会自动生成。")
+            empty.setPadding(dp(6f), dp(16f), dp(6f), dp(16f))
+        } else {
+            for ((name, count, sizeText) in folders) {
+                val head = row(list, 8)
+                head.setPadding(dp(6f), dp(4f), dp(6f), dp(2f))
+                val nt = label(head, 15f, INK, true)
+                nt.setText("📁 " + name)
+                nt.setLayoutParams(LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val clear = Button(this)
+                clear.setText("清空")
+                clear.setAllCaps(false)
+                clear.setStateListAnimator(null)
+                clear.setElevation(0f)
+                clear.setTextSize(13f)
+                clear.setTextColor(DANGER)
+                clear.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+                clear.setBackground(pressable(CARD, HAIRLINE, 10f))
+                head.addView(clear, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    dp(40f)))
+                val meta = label(list, 12f, MUTED, false)
+                meta.setText("  " + count + " 张 · " + sizeText)
+                meta.setPadding(dp(14f), 0, dp(6f), dp(6f))
+                clear.setOnClickListener(View.OnClickListener {
+                    try { d.dismiss() } catch (x: Throwable) {}
+                    confirmClearImages(name, count)
+                })
+            }
+        }
+        box.addView(sv, lp(ViewGroup.LayoutParams.MATCH_PARENT, 0, 8).apply {
+            height = try { (getResources().getDisplayMetrics().heightPixels * 0.55f).toInt() }
+                     catch (x: Throwable) { dp(360f) }
+            weight = 1f
+        })
+
+        val refresh = Button(this)
+        refresh.setText("刷新列表")
+        refresh.setAllCaps(false)
+        refresh.setStateListAnimator(null)
+        refresh.setElevation(0f)
+        refresh.setTextSize(15f)
+        refresh.setTextColor(ACCENT)
+        refresh.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        refresh.setBackground(pressable(CARD, HAIRLINE, 12f))
+        refresh.setOnClickListener(View.OnClickListener {
+            try { d.dismiss() } catch (x: Throwable) {}
+            openImageMenu()
+        })
+        box.addView(refresh, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(46f), 10))
+
+        d.setContentView(box)
+        try {
+            val gd = GradientDrawable()
+            gd.setColor(0)
+            d.getWindow()?.setBackgroundDrawable(gd)
+            d.getWindow()?.setDimAmount(0.45f)
+        } catch (x: Throwable) {}
+        d.show()
+    }
+
+    /** 确认清空某角色的全部图片（米色自绘）。 */
+    private fun confirmClearImages(name: String, count: Int) {
+        sheet("清空图片", "确定清空「" + name + "」的 " + count + " 张图片？不可恢复。",
+            arrayOf("确认清空"), 0) { _ ->
+            ui.post {
+                try {
+                    val rr = parse(bridge!!.clearImageFolder(name))
+                    showResult("清空图片", rr.optString("msg", "已清空"))
+                } catch (t: Throwable) { showResult("清空图片", "清空失败：${t.message}") }
+            }
+        }
     }
 
     // ================= 并发 =================

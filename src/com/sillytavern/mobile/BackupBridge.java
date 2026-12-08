@@ -930,4 +930,80 @@ public final class BackupBridge {
         if (eol < 0) eol = src.length();
         return src.substring(0, eol + 1) + line + "\n" + src.substring(eol + 1);
     }
+
+    // =====================================================================
+    // 图片管理（App 内直接管理，无需进入酒馆）
+    // 聊天图片由酒馆按角色存到 data/<用户>/images/<角色名>/，这里汇总所有用户的
+    // images 目录，按角色名合并统计，并支持清空某角色文件夹。
+    // =====================================================================
+
+    /** 列出所有按角色分类的图片文件夹：{items:[{name,count,sizeText}]}。 */
+    @android.webkit.JavascriptInterface
+    public String listImageFolders() {
+        java.util.Map<String, long[]> agg = new java.util.LinkedHashMap<String, long[]>();
+        try {
+            File dataDir = new File(runtimeDir, "data");
+            File[] users = dataDir.isDirectory() ? dataDir.listFiles() : null;
+            if (users != null) {
+                for (File u : users) {
+                    if (!u.isDirectory()) continue;
+                    File imgRoot = new File(u, "images");
+                    if (!imgRoot.isDirectory()) continue;
+                    File[] folders = imgRoot.listFiles();
+                    if (folders == null) continue;
+                    for (File folder : folders) {
+                        if (!folder.isDirectory()) continue;
+                        long[] acc = agg.get(folder.getName());
+                        if (acc == null) { acc = new long[2]; agg.put(folder.getName(), acc); }
+                        File[] files = folder.listFiles();
+                        if (files == null) continue;
+                        for (File f : files) {
+                            if (!f.isFile()) continue;
+                            acc[0] += 1;
+                            acc[1] += f.length();
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        StringBuilder sb = new StringBuilder("{\"items\":[");
+        boolean first = true;
+        for (java.util.Map.Entry<String, long[]> e : agg.entrySet()) {
+            if (!first) sb.append(',');
+            first = false;
+            sb.append("{\"name\":\"").append(jq(e.getKey())).append('"')
+              .append(",\"count\":").append(e.getValue()[0])
+              .append(",\"sizeText\":\"").append(human(e.getValue()[1])).append("\"}");
+        }
+        sb.append("]}");
+        return enc(sb.toString());
+    }
+
+    /** 清空指定角色（可跨用户）的所有图片。folder 仅允许简单目录名，防路径穿越。 */
+    @android.webkit.JavascriptInterface
+    public String clearImageFolder(String folder) {
+        if (folder == null || folder.trim().length() == 0)
+            return enc("{\"ok\":false,\"msg\":\"角色名为空\"}");
+        String name = folder.trim();
+        if (name.equals(".") || name.equals("..") || name.contains("/") || name.contains("\\"))
+            return enc("{\"ok\":false,\"msg\":\"非法角色名\"}");
+        int deleted = 0;
+        try {
+            File dataDir = new File(runtimeDir, "data");
+            File[] users = dataDir.isDirectory() ? dataDir.listFiles() : null;
+            if (users != null) {
+                for (File u : users) {
+                    if (!u.isDirectory()) continue;
+                    File target = new File(new File(u, "images"), name);
+                    if (!target.isDirectory()) continue;
+                    File[] files = target.listFiles();
+                    if (files != null) for (File f : files) if (f.isFile()) { if (f.delete()) deleted++; }
+                }
+            }
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+        return enc("{\"ok\":true,\"deleted\":" + deleted + ",\"msg\":\"已清空「"
+                + jq(name) + "」，删除 " + deleted + " 张图片\"}");
+    }
 }
