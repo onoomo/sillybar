@@ -153,6 +153,49 @@ def main():
     else:
         print("[warn] onCreate anchor not found for crash logger")
 
+    # 3.8) [BOOT-STATUS] 首页后台自动启动状态桥：
+    #      onCreate 里 showLoading 之后标记启动时刻；HTTP 200 就绪时标记就绪。
+    #      首页读 boot_status.json 取代 socket 探测，并精确显示「启动用时」。
+    BS_START_ANCHOR = '''    const-string p1, "\\u6b63\\u5728\\u521d\\u59cb\\u5316..."
+
+    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/MainActivity;->showLoading(Ljava/lang/String;)V
+'''
+    BS_START_NEW = '''    const-string p1, "\\u6b63\\u5728\\u521d\\u59cb\\u5316..."
+
+    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/MainActivity;->showLoading(Ljava/lang/String;)V
+
+    # [BOOT-STATUS] 标记启动时刻（供首页计算启动用时）
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
+    move-result-object v0
+    invoke-static {v0}, Lcom/sillytavern/mobile/BootStatus;->markStart(Ljava/io/File;)V
+'''
+    if 'BootStatus;->markStart' in s:
+        print("[skip] boot-status markStart already injected")
+    elif s.count(BS_START_ANCHOR) == 1:
+        s = s.replace(BS_START_ANCHOR, BS_START_NEW, 1)
+        print("[ok] boot-status markStart injected in onCreate")
+    else:
+        print("[warn] boot-status markStart anchor count=%d" % s.count(BS_START_ANCHOR))
+
+    BS_READY_ANCHOR = '''    .line 244
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->syncKeepAliveWithConfig()V
+'''
+    BS_READY_NEW = '''    .line 244
+    # [BOOT-STATUS] Node 服务 HTTP 200 就绪，写状态文件供首页读取
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
+    move-result-object v4
+    iget v5, p0, Lcom/sillytavern/mobile/MainActivity;->serverPort:I
+    invoke-static {v4, v5}, Lcom/sillytavern/mobile/BootStatus;->markReady(Ljava/io/File;I)V
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->syncKeepAliveWithConfig()V
+'''
+    if 'BootStatus;->markReady' in s:
+        print("[skip] boot-status markReady already injected")
+    elif s.count(BS_READY_ANCHOR) == 1:
+        s = s.replace(BS_READY_ANCHOR, BS_READY_NEW, 1)
+        print("[ok] boot-status markReady injected at HTTP 200")
+    else:
+        print("[warn] boot-status markReady anchor count=%d" % s.count(BS_READY_ANCHOR))
+
     # 4) 缩短启动页停留：showBrowser() 中 loadUrl 后固定延时才把 WebView 切到
     #    前台（隐藏"正在初始化..."启动页）。该延时是纯死等（到期仅 setContentView），
     #    runtime 在此之前的 extractRuntime 阶段已就绪，因此可安全缩短。

@@ -57,9 +57,10 @@ class HomeActivity : Activity() {
     private var statusDot: View? = null
     private var enterBtn: Button? = null
 
-    // 后台自动启动：首页拉起 MainActivity 在后台跑 Node，首页轮询端口判断就绪。
+    // 后台自动启动：首页拉起 MainActivity 在后台跑 Node，读 boot_status.json 判断就绪。
     private var bootPolling = false
     private var bootAttempts = 0
+    private var bootTickerRunning = false
     private val bootHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,6 +105,7 @@ class HomeActivity : Activity() {
 
     override fun onDestroy() {
         bootPolling = false
+        bootTickerRunning = false
         super.onDestroy()
     }
 
@@ -147,8 +149,8 @@ class HomeActivity : Activity() {
 
     private fun refreshStatus() {
         ui.post {
-            // 后台启动轮询期间由轮询逻辑接管状态文案，避免被覆盖
-            if (bootPolling) return@post
+            // 后台启动轮询期间 / 已就绪运行中，状态卡片由后台启动逻辑接管，避免被覆盖
+            if (bootPolling || bootTickerRunning || readBootStatus().optInt("ready", 0) == 1) return@post
             try {
                 val st = parse(bridge!!.status())
                 val installed = st.optBoolean("installed", false)
@@ -208,7 +210,8 @@ class HomeActivity : Activity() {
             openTavern()
             return
         }
-        // 后台启动：先显示「正在启动」
+        // 后台启动：先删除上次残留的就绪状态，避免误判；再显示「正在启动」
+        try { File(runtimeBase, "boot_status.json").delete() } catch (t: Throwable) {}
         statusDot?.setBackground(shape(WARN, 0, 5f))
         statusTitle?.setText("正在启动酒馆")
         statusDetail?.setText("服务在后台启动中，请稍候…")
@@ -225,14 +228,15 @@ class HomeActivity : Activity() {
         }
         bootPolling = true
         bootAttempts = 0
-        // 让 MainActivity 先起来跑 Node，再把首页切回前台（用户在首页看状态）
-        ui.postDelayed({
+        // 无界面后台启动：不等待，立刻把首页切回栈顶。MainActivity 在后台完成 Node 初始化，
+        // 用户全程停留在首页，看不到它的启动画面（真正无界面后台启动）。
+        ui.post {
             try {
                 val back = Intent(this, HomeActivity::class.java)
                 back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                 startActivity(back)
             } catch (t: Throwable) {}
-        }, 200)
+        }
         startBootPolling()
     }
 
@@ -242,12 +246,16 @@ class HomeActivity : Activity() {
             override fun run() {
                 if (!bootPolling) return
                 bootAttempts++
-                if (serverReady()) {
+                val st = readBootStatus()
+                if (st.optInt("ready", 0) == 1) {
+                    // 图1样式：运行中（启动用时 XXXX ms）/ 已运行 X 分钟 · 内存 XXX MB
                     bootPolling = false
                     statusDot?.setBackground(shape(OK, 0, 5f))
-                    statusTitle?.setText("已就绪 · 可进入酒馆")
-                    statusDetail?.setText("酒馆服务已在后台运行，点击即可进入")
+                    val bootMs = st.optLong("bootMs", 0)
+                    statusTitle?.setText("运行中（启动用时 " + bootMs + " ms）")
+                    statusDetail?.setText(runtimeDetail(st))
                     enterBtn?.setText("进入酒馆")
+                    startRuntimeTicker(st)
                 } else if (bootAttempts == 40) {
                     // 约 1 分钟仍未就绪：多半在下载运行环境，提示用户可点按钮查看进度
                     statusDot?.setBackground(shape(WARN, 0, 5f))
@@ -266,21 +274,56 @@ class HomeActivity : Activity() {
         }, 1500)
     }
 
-    /** 通过首页保存的端口探测本机酒馆服务是否已监听（Socket 连接成功即视为就绪）。 */
-    private fun serverReady(): Boolean {
-        return try {
-            val port = getSharedPreferences("MainActivity", MODE_PRIVATE).getInt("serverPort", 0)
-            val p = if (port in 1..65535) port else 8190
-            val sock = java.net.Socket()
-            try {
-                sock.connect(java.net.InetSocketAddress("127.0.0.1", p), 400)
-                true
-            } finally {
-                try { sock.close() } catch (ignored: Throwable) {}
+    /**
+     * 读取 MainActivity 写的就绪状态文件 boot_status.json。
+     * 比 socket 探测可靠：以 Node 服务 HTTP 200 为准，而非端口 LISTEN。
+     */
+    private fun readBootStatus(): JSONObject {
+        try {
+            val f = File(runtimeBase, "boot_status.json")
+            if (f.isFile()) {
+                val txt = f.readText().trim()
+                if (txt.isNotEmpty()) {
+                    return JSONObject(txt)
+                }
             }
-        } catch (t: Throwable) {
-            false
-        }
+        } catch (t: Throwable) {}
+        return JSONObject()
+    }
+
+    /** 图1副标题：已运行 X 分钟 · 内存 XXX MB（Node 与 App 同进程，读自身 VmRSS）。 */
+    private fun runtimeDetail(st: JSONObject): String {
+        val at = st.optLong("at", System.currentTimeMillis())
+        val minutes = (System.currentTimeMillis() - at) / 60000
+        return "已运行 " + minutes + " 分钟 · 内存 " + memoryMb() + " MB"
+    }
+
+    /** 读 /proc/self/status 的 VmRSS（kB→MB），与 dsh-tavern 采集口径一致（同进程）。 */
+    private fun memoryMb(): Long {
+        return try {
+            val lines = File("/proc/self/status").readLines()
+            for (line in lines) {
+                if (line.startsWith("VmRSS:")) {
+                    val parts = line.substringAfter(":").trim().split(Regex("\\s+"))
+                    val kb = if (parts.isNotEmpty()) parts[0].toLongOrNull() ?: 0 else 0
+                    return kb / 1024
+                }
+            }
+            0
+        } catch (t: Throwable) { 0 }
+    }
+
+    /** 就绪后每秒刷新「已运行 X 分钟 · 内存 XXX MB」。 */
+    private fun startRuntimeTicker(st: JSONObject) {
+        if (bootTickerRunning) return
+        bootTickerRunning = true
+        bootHandler.postDelayed(object : Runnable {
+            override fun run() {
+                if (!bootTickerRunning) return
+                try { statusDetail?.setText(runtimeDetail(st)) } catch (t: Throwable) {}
+                bootHandler.postDelayed(this, 1000)
+            }
+        }, 1000)
     }
 
     // ---------------- 数据管理 ----------------

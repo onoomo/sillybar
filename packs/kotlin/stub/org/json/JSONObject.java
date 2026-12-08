@@ -6,6 +6,7 @@ public class JSONObject {
   public boolean optBoolean(String k) { return false; }
   public boolean optBoolean(String k, boolean d) { return d; }
   public int optInt(String k, int d) { return d; }
+  public long optLong(String k, long d) { return d; }
   public String optString(String k) { return ""; }
   public String optString(String k, String d) { return d; }
   public JSONArray optJSONArray(String k) { return null; }
