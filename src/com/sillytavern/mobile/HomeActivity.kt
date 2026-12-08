@@ -129,7 +129,7 @@ class HomeActivity : Activity() {
         val names = LinearLayout(this)
         names.setOrientation(LinearLayout.VERTICAL)
         label(names, 26f, INK, true).setText("心梦酒馆")
-        label(names, 13f, ACCENT, true).setText("酒馆 · 控制台")
+        label(names, 13f, ACCENT, true).setText("控制台 · v4 点击修复版")
         brand.addView(names, LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     }
@@ -477,7 +477,13 @@ class HomeActivity : Activity() {
         bb.setTextColor(ACCENT)
         bb.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
         bb.setBackground(pressable(CARD, HAIRLINE, 12f))
-        bb.setOnClickListener(View.OnClickListener { SystemBridge.openBatterySettings(this) })
+        bb.setOnClickListener(View.OnClickListener {
+            sheet("允许后台运行",
+                "需要把本应用加入系统电池优化白名单，锁屏后酒馆服务才不会被系统停掉。\n点「去设置」将打开系统设置页面。",
+                arrayOf("去设置"), -1) { _ ->
+                SystemBridge.openBatterySettings(this)
+            }
+        })
         br.addView(bb, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f), 0))
         batteryBtn = bb
         // 熄屏保活开关默认开：进入首页即按开关状态申请/释放 WakeLock
