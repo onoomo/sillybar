@@ -12,5 +12,6 @@ public class Activity extends Context {
   public void setContentView(View v) {}
   public SharedPreferences getSharedPreferences(String n, int m) { return null; }
   public void startActivity(Intent i) {}
+  public void recreate() {}
   public Object getSystemService(String n) { return null; }
 }

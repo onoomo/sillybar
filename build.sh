@@ -109,6 +109,10 @@ with open(p, 'w', encoding='utf-8') as f:
 print('  app_name = 心梦酒馆')
 PY
 
+# ---- 2.7 隐藏状态栏 + 适配挖孔屏 ----
+echo "=== [2.7/8] 隐藏状态栏 + 挖孔屏适配 ==="
+python3 "$ROOT/patches/patch_styles.py" "$WORK/decompiled/res/values/styles.xml"
+
 # ---- 3. 注入 smali 补丁 ----
 echo "=== [3/8] 注入下载逻辑到 smali ==="
 SMALI="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity.smali"

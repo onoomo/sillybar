@@ -37,15 +37,41 @@ import java.net.URLDecoder
  */
 class HomeActivity : Activity() {
     companion object {
-        private val BG = 0xfffaf9f5.toInt()
-        private val CARD = 0xffffffff.toInt()
-        private val HAIRLINE = 0xffe9e1d8.toInt()
-        private val INK = 0xff29201a.toInt()
-        private val MUTED = 0xff8a8178.toInt()
-        private val ACCENT = 0xffc27d5d.toInt()
-        private val DANGER = 0xffc64545.toInt()
-        private val OK = 0xff3f9a6b.toInt()
-        private val WARN = 0xffd39b3a.toInt()
+        // 首页配色：随「首页深色模式」开关在浅/深两套色板间切换（见 applyPalette）
+        private var BG = 0xfffaf9f5.toInt()
+        private var CARD = 0xffffffff.toInt()
+        private var HAIRLINE = 0xffe9e1d8.toInt()
+        private var INK = 0xff29201a.toInt()
+        private var MUTED = 0xff8a8178.toInt()
+        private var ACCENT = 0xffc27d5d.toInt()
+        private var DANGER = 0xffc64545.toInt()
+        private var OK = 0xff3f9a6b.toInt()
+        private var WARN = 0xffd39b3a.toInt()
+
+        /** 首页深色模式色板（纯黑系），浅色为上面的米色初始值。 */
+        private fun applyPalette(dark: Boolean) {
+            if (dark) {
+                BG = 0xff121212.toInt()
+                CARD = 0xff1e1e1e.toInt()
+                HAIRLINE = 0xff333333.toInt()
+                INK = 0xffececec.toInt()
+                MUTED = 0xff9a9a9a.toInt()
+                ACCENT = 0xffe08a63.toInt()
+                DANGER = 0xffe57373.toInt()
+                OK = 0xff66bb8a.toInt()
+                WARN = 0xffd9a441.toInt()
+            } else {
+                BG = 0xfffaf9f5.toInt()
+                CARD = 0xffffffff.toInt()
+                HAIRLINE = 0xffe9e1d8.toInt()
+                INK = 0xff29201a.toInt()
+                MUTED = 0xff8a8178.toInt()
+                ACCENT = 0xffc27d5d.toInt()
+                DANGER = 0xffc64545.toInt()
+                OK = 0xff3f9a6b.toInt()
+                WARN = 0xffd39b3a.toInt()
+            }
+        }
     }
 
     private val ui = Handler(Looper.getMainLooper())
@@ -58,6 +84,7 @@ class HomeActivity : Activity() {
     private var statusProgress: TextView? = null   // 首次下载实时进度（字符进度条 + 百分比）
     private var statusDot: View? = null
     private var enterBtn: Button? = null
+    private var enterHint: TextView? = null   // 「首次进入需联网下载…」提示，下载就绪后隐藏
 
     // 「直接进入酒馆」与「启动后打开外置浏览器」互斥联动用的开关引用
     private var directSwitch: Switch? = null
@@ -85,6 +112,8 @@ class HomeActivity : Activity() {
         runtimeBase = base
         bridge = BackupBridge(base)
         prefs = getSharedPreferences("home", MODE_PRIVATE)
+        // 首页明暗模式：建 UI 前按偏好选色板，所有颜色常量随之切换
+        applyPalette(prefs?.getBoolean("home_dark", false) ?: false)
 
         val sc = ScrollView(this)
         sc.setBackgroundColor(BG)
@@ -107,7 +136,6 @@ class HomeActivity : Activity() {
         buildOptimizeSection(root)
         buildFoxSection(root)
         buildAdvancedSection(root)
-        buildFooter(root)
         refreshStatus()
 
         // 首次进入首页：按开关决定「直接进入酒馆」还是「后台自动启动服务后停在首页」。
@@ -139,7 +167,6 @@ class HomeActivity : Activity() {
         val names = LinearLayout(this)
         names.setOrientation(LinearLayout.VERTICAL)
         label(names, 26f, INK, true).setText("心梦酒馆")
-        label(names, 13f, ACCENT, true).setText("控制台 · v4 点击修复版")
         brand.addView(names, LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     }
@@ -177,10 +204,12 @@ class HomeActivity : Activity() {
                 val installed = st.optBoolean("installed", false)
                 val data = st.optBoolean("data", false)
                 if (installed && data) {
+                    enterHint?.setVisibility(View.GONE)
                     statusDot?.setBackground(shape(OK, 0, 5f))
                     statusTitle?.setText("已就绪 · 可进入酒馆")
                     statusDetail?.setText("运行环境已装 · 备份 " + st.optInt("count", 0) + " 个（" + st.optString("size", "0 B") + "）")
                 } else if (installed) {
+                    enterHint?.setVisibility(View.GONE)
                     statusDot?.setBackground(shape(WARN, 0, 5f))
                     statusTitle?.setText("已安装 · 待首次初始化")
                     statusDetail?.setText("进入酒馆一次后将完成数据初始化")
@@ -202,6 +231,7 @@ class HomeActivity : Activity() {
         val hint = label(root, 12f, MUTED, false)
         hint.setText("首次进入需联网下载运行环境，请耐心等待")
         hint.setGravity(Gravity.CENTER_HORIZONTAL)
+        enterHint = hint
         // label() 已把 hint 加进 root，这里只改它的 LayoutParams，切勿再 addView（会触发 child already has a parent）。
         hint.setLayoutParams(lp(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 8))
@@ -297,6 +327,7 @@ class HomeActivity : Activity() {
                     bootPolling = false
                     serverReady = true
                     statusProgress?.setVisibility(View.GONE)
+                    enterHint?.setVisibility(View.GONE)   // 下载完成/服务就绪后不再显示首次下载提示
                     statusDot?.setBackground(shape(OK, 0, 5f))
                     val bootMs = st.optLong("bootMs", 0)
                     // probe 兜底命中但无状态文件时 bootMs=0，此时不显示误导性的"0 ms"
@@ -747,6 +778,7 @@ class HomeActivity : Activity() {
     private fun buildUiSection(root: LinearLayout) {
         heading(root, "界面开关")
         val c = card(root, 0)
+        toggleHomeTheme(c)   // 控制首页本身明暗（下方 5 个控制酒馆 WebView）
         togglePref(c, "夜间模式（纯黑）", "night", false)
         togglePref(c, "图片懒加载", "img_lazy", true)
         togglePref(c, "后台省电", "bg_save", true)
@@ -796,12 +828,7 @@ class HomeActivity : Activity() {
     }
 
     private fun buildFooter(root: LinearLayout) {
-        val f = label(root, 12f, MUTED, false)
-        f.setText("心梦酒馆 · 由源码自构建")
-        f.setGravity(Gravity.CENTER_HORIZONTAL)
-        // label() 已 addView，这里只覆盖 LayoutParams。
-        f.setLayoutParams(lp(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT, 24))
+        // 页脚已按需求移除（不再显示「由源码自构建」）。保留空方法以维持调用结构稳定。
     }
 
     // ================= 备份 =================
@@ -1266,6 +1293,24 @@ class HomeActivity : Activity() {
     }
 
     // ================= 界面开关 =================
+    /** 首页深色模式：只切首页本身的明暗，切换后重建 Activity 应用新色板。 */
+    private fun toggleHomeTheme(parent: LinearLayout) {
+        val s = Switch(this)
+        s.setText("首页深色模式")
+        s.setTextSize(15f)
+        s.setTextColor(INK)
+        s.setPadding(0, dp(10f), 0, dp(10f))
+        s.setChecked(prefs?.getBoolean("home_dark", false) ?: false)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
+        s.setOnCheckedChangeListener { _, on ->
+            prefs?.edit()?.putBoolean("home_dark", on)?.apply()
+            recreate()   // 重建首页，onCreate 会按新偏好重选色板
+        }
+        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+    }
+
     private fun togglePref(parent: LinearLayout, title: String, key: String, def: Boolean) {
         val s = Switch(this)
         s.setText(title)
