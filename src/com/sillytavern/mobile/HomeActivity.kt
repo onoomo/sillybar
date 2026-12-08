@@ -236,7 +236,7 @@ class HomeActivity : Activity() {
         startBootPolling()
     }
 
-    /** 每 1.5s 探测一次服务是否就绪，最多约 90s（首次下载 runtime 需时）。 */
+    /** 每 1.5s 探测一次服务是否就绪；首次下载 runtime 可能很久，超时只提示、不误报失败。 */
     private fun startBootPolling() {
         bootHandler.postDelayed(object : Runnable {
             override fun run() {
@@ -248,11 +248,17 @@ class HomeActivity : Activity() {
                     statusTitle?.setText("已就绪 · 可进入酒馆")
                     statusDetail?.setText("酒馆服务已在后台运行，点击即可进入")
                     enterBtn?.setText("进入酒馆")
-                } else if (bootAttempts >= 60) {
-                    // 超时：不再显示「启动中」，恢复常规状态判断
+                } else if (bootAttempts == 40) {
+                    // 约 1 分钟仍未就绪：多半在下载运行环境，提示用户可点按钮查看进度
+                    statusDot?.setBackground(shape(WARN, 0, 5f))
+                    statusTitle?.setText("仍在后台启动")
+                    statusDetail?.setText("首次需联网下载运行环境，可点「进入酒馆」查看进度")
+                    enterBtn?.setText("进入酒馆")
+                    bootHandler.postDelayed(this, 1500)
+                } else if (bootAttempts >= 400) {
+                    // 约 10 分钟兜底停止轮询，避免长期耗电；按钮始终可点
                     bootPolling = false
                     enterBtn?.setText("进入酒馆")
-                    refreshStatus()
                 } else {
                     bootHandler.postDelayed(this, 1500)
                 }
