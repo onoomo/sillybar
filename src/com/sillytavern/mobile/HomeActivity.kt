@@ -58,6 +58,11 @@ class HomeActivity : Activity() {
     private var statusDot: View? = null
     private var enterBtn: Button? = null
 
+    // 「直接进入酒馆」与「启动后打开外置浏览器」互斥联动用的开关引用
+    private var directSwitch: Switch? = null
+    private var extBrowserSwitch: Switch? = null
+    private var linkingSwitches = false
+
     // 后台自动启动：首页拉起 MainActivity 在后台跑 Node，读 boot_status.json 判断就绪。
     private var bootPolling = false
     private var bootAttempts = 0
@@ -460,6 +465,8 @@ class HomeActivity : Activity() {
         val c = card(root, 0)
         c.setPadding(dp(16f), dp(2f), dp(16f), dp(12f))
         toggleLaunchPref(c, "打开应用后直接进入酒馆", "auto_enter_tavern", false)
+        divider(c)
+        toggleExternalBrowserPref(c, "启动后打开外置浏览器（与直接进入酒馆互斥）")
         divider(c)
         toggleWakePref(c, "熄屏后保持运行（防止生成到一半卡住，略增耗电）", "wakelock", true)
         divider(c)
@@ -874,39 +881,28 @@ class HomeActivity : Activity() {
     private fun launchExternalNow() {
         ui.post {
             try { bridge!!.setExternalBrowser(true) } catch (t: Throwable) {}
-            val pkg = try { parse(bridge!!.getBrowserPackage()).optString("pkg", "") } catch (t: Throwable) { "" }
             val url = currentTavernUrl()
+            // 点了直接跳转，不弹结果窗（浏览器已打开，用户看得见）；仅失败时用 toast 提示。
             val result = try { parse(bridge!!.openExternalBrowserNow(url)) } catch (t: Throwable) { null }
             val ok = result?.optBoolean("ok", false) ?: false
-            val msg = if (ok) "已用系统浏览器打开酒馆" + (if (pkg.isNotEmpty()) "\n包名：$pkg" else "\n（系统默认浏览器）")
-                      else "打开失败：" + (result?.optString("msg", "未知错误") ?: "桥调用异常")
-            sheet("外置浏览器", msg, arrayOf("知道了"), -1) { }
+            if (!ok) toast("打开失败：" + (result?.optString("msg", "未知错误") ?: "桥调用异常"))
         }
     }
 
-    /** ⚙ 设置目标浏览器包名（默认空＝系统默认）。 */
+    /** ⚙ 设置目标浏览器包名（默认空＝系统默认）。米色自绘弹窗。 */
     private fun showBrowserPkgEditor() {
         ui.post {
             val cur = try { parse(bridge!!.getBrowserPackage()).optString("pkg", "") } catch (t: Throwable) { "" }
-            val et = EditText(this)
-            et.setHint("如 com.android.chrome（留空=系统默认）")
-            et.setInputType(InputType.TYPE_CLASS_TEXT)
-            et.setText(cur)
-            val b = AlertDialog.Builder(this)
-            b.setTitle("浏览器包名")
-            b.setMessage("填写目标浏览器包名后，点「外置浏览器启动」会定向打开它。留空则用系统默认浏览器。")
-            b.setView(et)
-            b.setPositiveButton("保存", DialogInterface.OnClickListener { _, _ ->
-                val pkg = et.getText().toString().trim()
+            inputSheet("浏览器包名",
+                "填写目标浏览器包名后，点「外置浏览器启动」会定向打开它。留空则用系统默认浏览器。",
+                "如 com.android.chrome（留空=系统默认）", cur, "保存") { pkg ->
                 try {
                     val r = parse(bridge!!.setBrowserPackage(pkg))
-                    sheet("浏览器包名", r.optString("msg", "已保存"), arrayOf("知道了"), -1) { }
+                    showResult("浏览器包名", r.optString("msg", "已保存"))
                 } catch (t: Throwable) {
-                    sheet("浏览器包名", "保存失败：${t.message}", arrayOf("知道了"), -1) { }
+                    showResult("浏览器包名", "保存失败：${t.message}")
                 }
-            })
-            b.setNegativeButton("取消", null)
-            b.show()
+            }
         }
     }
 
@@ -917,28 +913,25 @@ class HomeActivity : Activity() {
                 "解除聊天文件大小限制 (1024MB)", "爆内存修复（缓存过期扫描）",
                 "Node 内存上限 512MB", "Node 内存上限 768MB", "Node 内存上限 1024MB",
                 "重置主题 Dark Lite", "清空自定义 CSS", "关闭自动加载聊天", "Gemini3 兼容补丁")
-            val b = AlertDialog.Builder(this)
-            b.setTitle("Foxium 维护工具")
-            b.setMessage("修改前自动备份原文件，改完需重启应用生效")
-            b.setItems(opts, DialogInterface.OnClickListener { _, which ->
-                try {
-                    val r = when (which) {
-                        0 -> parse(bridge!!.foxChatLimit(1024))
-                        1 -> parse(bridge!!.foxExpireInterval())
-                        2 -> parse(bridge!!.foxHeap(512))
-                        3 -> parse(bridge!!.foxHeap(768))
-                        4 -> parse(bridge!!.foxHeap(1024))
-                        5 -> parse(bridge!!.foxSettings("theme"))
-                        6 -> parse(bridge!!.foxSettings("css"))
-                        7 -> parse(bridge!!.foxSettings("autoload"))
-                        8 -> parse(bridge!!.foxGemini())
-                        else -> return@OnClickListener
-                    }
-                    toast(r.optString("msg", ""))
-                } catch (t: Throwable) { toast("操作失败：${t.message}") }
-            })
-            b.setNegativeButton("取消", null)
-            b.show()
+            sheet("Foxium 维护工具", "修改前自动备份原文件，改完需重启应用生效", opts, -1) { which ->
+                ui.post {
+                    try {
+                        val r = when (which) {
+                            0 -> parse(bridge!!.foxChatLimit(1024))
+                            1 -> parse(bridge!!.foxExpireInterval())
+                            2 -> parse(bridge!!.foxHeap(512))
+                            3 -> parse(bridge!!.foxHeap(768))
+                            4 -> parse(bridge!!.foxHeap(1024))
+                            5 -> parse(bridge!!.foxSettings("theme"))
+                            6 -> parse(bridge!!.foxSettings("css"))
+                            7 -> parse(bridge!!.foxSettings("autoload"))
+                            8 -> parse(bridge!!.foxGemini())
+                            else -> return@post
+                        }
+                        showResult("Foxium 维护工具", r.optString("msg", "已应用，重启生效"))
+                    } catch (t: Throwable) { showResult("Foxium 维护工具", "操作失败：${t.message}") }
+                }
+            }
         }
     }
 
@@ -1010,7 +1003,45 @@ class HomeActivity : Activity() {
         s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
         s.setOnCheckedChangeListener { _, on ->
             prefs?.edit()?.putBoolean(key, on)?.apply()
+            // 互斥联动：直接进入酒馆开启 → 关闭「启动后打开外置浏览器」
+            if (on && !linkingSwitches) {
+                linkingSwitches = true
+                try { bridge?.setExternalBrowser(false) } catch (t: Throwable) {}
+                extBrowserSwitch?.setChecked(false)
+                linkingSwitches = false
+            }
         }
+        directSwitch = s
+        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+    }
+
+    /**
+     * 「启动后打开外置浏览器」开关：状态存标记文件（bridge.setExternalBrowser），
+     * 与「直接进入酒馆」互斥——开启时把后者关掉，避免既进内置又开外置。
+     */
+    private fun toggleExternalBrowserPref(parent: LinearLayout, title: String) {
+        val s = Switch(this)
+        s.setText(title)
+        s.setTextSize(15f)
+        s.setTextColor(INK)
+        s.setPadding(0, dp(16f), 0, dp(16f))
+        val on = try { parse(bridge!!.getExternalBrowser()).optBoolean("on", false) } catch (t: Throwable) { false }
+        s.setChecked(on)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
+        s.setOnCheckedChangeListener { _, checked ->
+            if (linkingSwitches) return@setOnCheckedChangeListener
+            try { bridge?.setExternalBrowser(checked) } catch (t: Throwable) {}
+            // 互斥联动：外置浏览器开启 → 关闭「直接进入酒馆」
+            if (checked) {
+                linkingSwitches = true
+                prefs?.edit()?.putBoolean("auto_enter_tavern", false)?.apply()
+                directSwitch?.setChecked(false)
+                linkingSwitches = false
+            }
+        }
+        extBrowserSwitch = s
         parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 0))
     }
@@ -1195,7 +1226,21 @@ class HomeActivity : Activity() {
         cancel.setOnClickListener(View.OnClickListener { try { d.dismiss() } catch (t: Throwable) {} })
         box.addView(cancel, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(46f), 10))
 
-        d.setContentView(box)
+        // 选项多（>5）时套 ScrollView 并限制高度，避免超出屏幕导致按钮被裁掉点不到。
+        val content: View
+        if (labels.size > 5) {
+            val sv = ScrollView(this)
+            val maxH = try {
+                (getResources().getDisplayMetrics().heightPixels * 0.68f).toInt()
+            } catch (t: Throwable) { dp(520f) }
+            sv.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT))
+            sv.setLayoutParams(ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH))
+            content = sv
+        } else {
+            content = box
+        }
+        d.setContentView(content)
         try {
             val gd = GradientDrawable()
             gd.setColor(0)
@@ -1229,6 +1274,77 @@ class HomeActivity : Activity() {
         ok.setBackground(pressable(CARD, HAIRLINE, 12f))
         ok.setOnClickListener(View.OnClickListener { try { d.dismiss() } catch (t: Throwable) {} })
         box.addView(ok, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f), 16))
+        d.setContentView(box)
+        try {
+            val gd = GradientDrawable()
+            gd.setColor(0)
+            d.getWindow()?.setBackgroundDrawable(gd)
+            d.getWindow()?.setDimAmount(0.45f)
+        } catch (t: Throwable) {}
+        d.show()
+    }
+
+    /**
+     * 米色自绘输入弹窗：与首页卡片同款风格（圆角米色 + 橙色主按钮）。
+     * 代替系统白色 AlertDialog + 输入框，解决「弹窗不好看」。
+     */
+    private fun inputSheet(title: String, message: String, hint: String, initial: String,
+                           positiveText: String, onSave: (String) -> Unit) {
+        val d = Dialog(this)
+        d.setCancelable(true)
+        val box = LinearLayout(this)
+        box.setOrientation(LinearLayout.VERTICAL)
+        box.setBackground(shape(0xfffdfbf7.toInt(), HAIRLINE, 20f))
+        box.setPadding(dp(20f), dp(20f), dp(20f), dp(14f))
+
+        val t = label(box, 19f, INK, true)
+        t.setText(title)
+        if (message.isNotEmpty()) {
+            val m = label(box, 13f, MUTED, false)
+            m.setText(message)
+            m.setPadding(0, dp(10f), 0, dp(2f))
+        }
+        val et = EditText(this)
+        et.setHint(hint)
+        et.setInputType(InputType.TYPE_CLASS_TEXT)
+        et.setText(initial)
+        et.setTextSize(15f)
+        et.setTextColor(INK)
+        et.setBackground(pressable(0xffffffff.toInt(), HAIRLINE, 10f))
+        et.setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
+        box.addView(et, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(52f), 14))
+
+        val actions = row(box, 18)
+        val cancel = Button(this)
+        cancel.setText("取消")
+        cancel.setAllCaps(false)
+        cancel.setStateListAnimator(null)
+        cancel.setElevation(0f)
+        cancel.setTextSize(15f)
+        cancel.setTextColor(MUTED)
+        cancel.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        cancel.setBackground(pressable(CARD, 0, 12f))
+        cancel.setOnClickListener(View.OnClickListener { try { d.dismiss() } catch (t: Throwable) {} })
+        actions.addView(cancel, LinearLayout.LayoutParams(0, dp(50f), 1f))
+
+        val save = Button(this)
+        save.setText(positiveText)
+        save.setAllCaps(false)
+        save.setStateListAnimator(null)
+        save.setElevation(0f)
+        save.setTextSize(16f)
+        save.setTextColor(0xffffffff.toInt())
+        save.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        save.setBackground(pressable(ACCENT, 0, 12f))
+        save.setOnClickListener(View.OnClickListener {
+            val value = try { et.getText().toString().trim() } catch (t: Throwable) { "" }
+            try { d.dismiss() } catch (t: Throwable) {}
+            onSave(value)
+        })
+        val sp = LinearLayout.LayoutParams(0, dp(50f), 1f)
+        sp.leftMargin = dp(10f)
+        actions.addView(save, sp)
+
         d.setContentView(box)
         try {
             val gd = GradientDrawable()
