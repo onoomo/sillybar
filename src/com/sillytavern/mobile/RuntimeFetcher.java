@@ -21,15 +21,15 @@ import java.util.concurrent.atomic.AtomicLong;
  * 版本由 getFilesDir()/runtime_variant.txt 决定（首页写 "full" 或 "slim"）。
  * 两版都落到固定的 runtime_downloaded.zip，MainActivity 解压逻辑无需改动。
  *
- * 【并发】同时下载 2 个分片；每片 5 个 Range 子线程分块，峰值 10 连接。
+ * 【并发】同时下载 6 个分片；每片 12 个 Range 子线程分块，峰值 72 连接。
  * 两镜像源均验证支持 206 Partial Content。所有线程内 Throwable 转 IOException 收敛，防闪退。
  */
 public final class RuntimeFetcher {
     private static final String GITEE_ROOT = "https://gitee.com/hotulpa/ST-jianjing/raw/master/packs/";
     private static final String GH_ROOT = "https://raw.githubusercontent.com/onoomo/sillybar/main/packs/";
     private static final int PART_COUNT = 49;
-    private static final int CONCURRENT_PARTS = 2;
-    private static final int CHUNKS_PER_PART = 5;
+    private static final int CONCURRENT_PARTS = 6;
+    private static final int CHUNKS_PER_PART = 12;
     private static final int CONNECT_TIMEOUT = 12000;
     private static final int READ_TIMEOUT = 30000;
 

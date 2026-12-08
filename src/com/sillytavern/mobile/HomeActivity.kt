@@ -128,6 +128,8 @@ class HomeActivity : Activity() {
         sc.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT))
         setContentView(sc)
+        // 窗口背景跟随首页明暗：消除 fullscreen + 挖孔区透出的黑色顶栏（主题默认 bg 为深色）
+        SystemBridge.setWindowBgColor(this, BG)
         // 安卓13+挖孔屏：在沉浸背景之上，把内容顶边下移到挖孔安全区，logo/标题/状态卡不被摄像头遮挡
         SystemBridge.applyCutoutInset(root, dp(28f))
 
@@ -666,7 +668,7 @@ class HomeActivity : Activity() {
                             statusDetail?.setText("即将启动酒馆服务")
                         } else {
                             statusTitle?.setText("首次启动 · 正在下载运行环境 " + pct + "%")
-                            statusDetail?.setText(String.format("%.1f / %.1f MB · 2分片×5线程并行", mb, totalMb))
+                            statusDetail?.setText(String.format("%.1f / %.1f MB · 6分片×12线程并行", mb, totalMb))
                         }
                         statusProgress?.setText(progressBar(pct) + "  " + pct + "%")
                         statusProgress?.setVisibility(View.VISIBLE)

@@ -95,6 +95,25 @@ public final class SystemBridge {
         }
     }
 
+    /**
+     * 让窗口背景色跟随首页明暗，消除 fullscreen/挖孔区透出的黑色顶栏。
+     * ctx 运行时是 Activity，反射取 getWindow().setBackgroundDrawable(new ColorDrawable(color))。
+     * 全部反射：不依赖具体 stub 类，老系统/ROM 差异静默降级。
+     */
+    public static void setWindowBgColor(Context ctx, int color) {
+        try {
+            if (ctx == null) return;
+            Method getWindow = ctx.getClass().getMethod("getWindow");
+            Object win = getWindow.invoke(ctx);
+            if (win == null) return;
+            Class<?> drawableCls = Class.forName("android.graphics.drawable.Drawable");
+            Class<?> colorDrawableCls = Class.forName("android.graphics.drawable.ColorDrawable");
+            Object cd = colorDrawableCls.getConstructor(int.class).newInstance(color);
+            Method setBg = win.getClass().getMethod("setBackgroundDrawable", drawableCls);
+            setBg.invoke(win, cd);
+        } catch (Throwable ignored) {}
+    }
+
     /** 诊断日志：所有跳转异常落盘，不再静默吞掉。 */
     private static void dbg(String msg) {
         try {

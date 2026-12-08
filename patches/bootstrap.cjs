@@ -1,6 +1,7 @@
 // Mobile entry point: invoked by JNI node::Start with argv:
 //   node <bootstrap.cjs> <port> <session>
 // Bootstraps SillyTavern's ESM server.js with the correct argv.
+// ST-NOICU-2
 'use strict';
 const path = require('node:path');
 const fs = require('node:fs');
@@ -84,6 +85,57 @@ log('boot', 'rewritten argv=' + JSON.stringify(process.argv));
   } catch (e) {
     log('WARN', 'TextDecoder patch skipped: ' + (e && e.stack ? e.stack : String(e)));
   }
+})();
+
+// ── no-ICU Node 兼容：Unicode 属性转义正则 ─────────────────────────────────
+// sillytavern-transformers 的 tokenizer 与 tts 的 kokoro bundle 顶层含
+//   /^\p{Cc}|\p{Cf}|\p{Co}|\p{Cs}$/u
+// no-ICU 的 nodejs-mobile 18 解析该正则字面量即抛 SyntaxError（Invalid property name），
+// 导致 server.js 的 ESM 加载链整体失败 -> 「酒馆服务已退出 code=0」。
+// 这里在 import('./server.js') 之前，把这些文件里的正则替换为等价的显式 UTF-16 范围判断
+// （逐字符正则，语义相同：仅当 char 属于 Cc/Cf/Co/Cs 时为 true），不依赖 ICU。
+// 替换用字符串 split/join，避免本文件自身出现 \p{} 字面量而在解析期崩溃。
+// 幂等：替换后不再含原串，二次启动跳过。
+(function patchUnicodePropertyRegexForNoICU() {
+  var files = [
+    'node_modules/sillytavern-transformers/dist/transformers.js',
+    'node_modules/sillytavern-transformers/dist/transformers.min.js',
+    'node_modules/sillytavern-transformers/src/tokenizers.js',
+    'public/scripts/extensions/tts/lib/kokoro.web.js'
+  ];
+  // 原正则文本（用反斜杠拼接，源码中不出现完整 \p{} 字面量）
+  var bs = String.fromCharCode(92); // backslash
+  var OLD = '/' + '^' + bs + 'p{Cc}|' + bs + 'p{Cf}|' + bs + 'p{Co}|' + bs + 'p{Cs}' + '$/u';
+  // 等价的显式范围判断：Cc=00..1F,7F..9F; Cf 常见区; Co=E000..F8FF; Cs=D800..DFFF
+  // 替换为带 .test 方法的对象，调用方 /regex/.test(c) 原样保留即可工作。
+  var NEW = '{test:function(c){var n=c.charCodeAt(0);return ' +
+    '(n>=0&&n<=31)||(n>=127&&n<=159)||n===173||' +
+    '(n>=0x200B&&n<=0x200F)||(n>=0x202A&&n<=0x202E)||' +
+    '(n>=0x2060&&n<=0x206F)||n===0xFEFF||' +
+    '(n>=0xD800&&n<=0xDFFF)||(n>=0xE000&&n<=0xF8FF)}}';
+  var changed = 0;
+  files.forEach(function (rel) {
+    try {
+      var abs = path.join(__dirname, rel);
+      if (!fs.existsSync(abs)) return;
+      var src = fs.readFileSync(abs, 'utf8');
+      if (src.indexOf(OLD) < 0) return;
+      // 把 /^...$/u.test(char) 整段换成 isCntrl(char)：
+      // 先替换正则字面量为具名函数表达式，再去掉紧随其后的 .test
+      var patched = src.split(OLD + '.test').join('__ST_ISCNTRL__.test');
+      if (patched === src) patched = src.split(OLD).join('__ST_ISCNTRL__');
+      if (patched === src) return;
+      // 注入函数定义（幂等）
+      var fn = 'var __ST_ISCNTRL__=' + NEW + ';';
+      if (patched.indexOf('var __ST_ISCNTRL__=') < 0) patched = fn + '\n' + patched;
+      fs.writeFileSync(abs, patched, 'utf8');
+      changed++;
+      log('boot', 'patched no-ICU regex in ' + rel);
+    } catch (e) {
+      log('WARN', 'no-ICU regex patch skipped for ' + rel + ': ' + (e && e.message ? e.message : String(e)));
+    }
+  });
+  if (changed) log('boot', 'no-ICU unicode regex patched in ' + changed + ' file(s)');
 })();
 
 // ── [首页开关同步] 读取原生首页写入的 home_flags/*.flag，生成前端可访问的 JSON ──

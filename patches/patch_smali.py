@@ -160,6 +160,28 @@ def main():
         assert s.count(OLD1) == 1, "anchor1 count=%d" % s.count(OLD1)
         s = s.replace(OLD1, NEW1)
 
+    # 1.4) [BOOTSTRAP-NOICU-V2] 升级 bootstrap.cjs 覆盖标记，强制覆盖老用户已装版本。
+    #      patchAssetIfNeeded 仅当目标文件「不含」标记串时才从 assets 覆盖。
+    #      旧标记 "0.0.0.0" 在已装 bootstrap 里普遍存在 -> 新补丁永远覆盖不进去。
+    #      改为 "ST-NOICU-2"，与 patches/bootstrap.cjs 顶部标记一致，触发一次性覆盖。
+    BSM_OLD = '''    const-string v0, "patch/bootstrap.cjs"
+
+    const-string v1, "0.0.0.0"
+
+    const-string v2, "bootstrap.cjs"'''
+    BSM_NEW = '''    const-string v0, "patch/bootstrap.cjs"
+
+    const-string v1, "ST-NOICU-2"
+
+    const-string v2, "bootstrap.cjs"'''
+    if 'ST-NOICU-2' in s:
+        print("[skip] bootstrap no-icu marker already upgraded")
+    elif s.count(BSM_OLD) == 1:
+        s = s.replace(BSM_OLD, BSM_NEW, 1)
+        print("[ok] bootstrap no-icu marker upgraded to ST-NOICU-2")
+    else:
+        print("[warn] bootstrap marker anchor not found (count=%d)" % s.count(BSM_OLD))
+
     # 1.5) [RUNTIME-SPLIT] 运行目录按版本解析：slim=SillyTavern / full=SillyTavernFull。
     #      原本写死 new File(runtimeBase(), "SillyTavern")。改为调用 RuntimePaths.runtimeDir，
     #      它读 runtimeBase/runtime_variant.txt 决定目录名。由于解压目标、bootstrap.cjs、

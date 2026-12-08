@@ -13,6 +13,15 @@ def main():
     with open(path, encoding='utf-8') as f:
         s = f.read()
 
+    # windowBackground/statusBarColor 原为 @color/bg(#ff121218 深黑)，
+    # fullscreen + 挖孔屏下顶部挖孔区透出的就是该黑色，形成一条黑顶栏。
+    # 改为米白，与首页浅色模式一致（深色模式由首页运行时 setWindowBgColor 覆盖）。
+    import re as _re
+    s = _re.sub(r'(<item name="android:windowBackground">)[^<]*(</item>)',
+                r'\1@color/window_bg\2', s)
+    s = _re.sub(r'(<item name="android:statusBarColor">)[^<]*(</item>)',
+                r'\1@color/window_bg\2', s)
+
     items = [
         ('<item name="android:windowFullscreen">true</item>',
          'android:windowFullscreen'),
@@ -36,6 +45,21 @@ def main():
         f.write(s)
     print('[ok] styles.xml fullscreen/cutout injected' if added
           else '[skip] styles.xml already patched')
+
+    # 定义 window_bg 米白色（styles.xml 的 windowBackground/statusBarColor 引用它）。
+    if len(sys.argv) >= 3:
+        colors_path = sys.argv[2]
+        try:
+            c = open(colors_path, encoding='utf-8').read()
+            if 'name="window_bg"' not in c:
+                c = c.replace('</resources>',
+                              '    <color name="window_bg">#fffaf9f5</color>\n</resources>')
+                open(colors_path, 'w', encoding='utf-8').write(c)
+                print('[ok] window_bg color added to colors.xml')
+            else:
+                print('[skip] window_bg color already present')
+        except Exception as e:
+            print('[warn] colors.xml window_bg write failed:', e)
 
 
 if __name__ == '__main__':
