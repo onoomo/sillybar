@@ -8,6 +8,7 @@ public class Activity extends Context {
   public static final int MODE_PRIVATE = 0;
   protected void onCreate(Bundle b) {}
   protected void onResume() {}
+  protected void onDestroy() {}
   public void setContentView(View v) {}
   public SharedPreferences getSharedPreferences(String n, int m) { return null; }
   public void startActivity(Intent i) {}

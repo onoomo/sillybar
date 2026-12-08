@@ -55,6 +55,12 @@ class HomeActivity : Activity() {
     private var statusTitle: TextView? = null
     private var statusDetail: TextView? = null
     private var statusDot: View? = null
+    private var enterBtn: Button? = null
+
+    // 后台自动启动：首页拉起 MainActivity 在后台跑 Node，首页轮询端口判断就绪。
+    private var bootPolling = false
+    private var bootAttempts = 0
+    private val bootHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,6 +95,16 @@ class HomeActivity : Activity() {
         buildFoxSection(root)
         buildFooter(root)
         refreshStatus()
+
+        // 首次进入首页：按开关决定「直接进入酒馆」还是「后台自动启动服务后停在首页」。
+        if (savedInstanceState == null) {
+            ui.postDelayed({ maybeAutoStart() }, 300)
+        }
+    }
+
+    override fun onDestroy() {
+        bootPolling = false
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -131,6 +147,8 @@ class HomeActivity : Activity() {
 
     private fun refreshStatus() {
         ui.post {
+            // 后台启动轮询期间由轮询逻辑接管状态文案，避免被覆盖
+            if (bootPolling) return@post
             try {
                 val st = parse(bridge!!.status())
                 val installed = st.optBoolean("installed", false)
@@ -157,20 +175,106 @@ class HomeActivity : Activity() {
 
     // ---------------- 进入酒馆 ----------------
     private fun buildEnter(root: LinearLayout) {
-        primary(root, "进入酒馆", View.OnClickListener {
-            try {
-                val intent = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
-                startActivity(intent)
-            } catch (t: Throwable) {
-                toast("启动失败：${t.message}")
-            }
-        })
+        enterBtn = primary(root, "进入酒馆", View.OnClickListener { openTavern() })
         val hint = label(root, 12f, MUTED, false)
         hint.setText("首次进入需联网下载运行环境，请耐心等待")
         hint.setGravity(Gravity.CENTER_HORIZONTAL)
         // label() 已把 hint 加进 root，这里只改它的 LayoutParams，切勿再 addView（会触发 child already has a parent）。
         hint.setLayoutParams(lp(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 8))
+    }
+
+    /** 打开 MainActivity。FLAG_ACTIVITY_REORDER_TO_FRONT 复用后台实例，不重启 Node。 */
+    private fun openTavern() {
+        try {
+            val intent = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
+            intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            startActivity(intent)
+        } catch (t: Throwable) {
+            toast("启动失败：${t.message}")
+        }
+    }
+
+    // ================= 后台自动启动 =================
+    /**
+     * App 打开首页后：
+     * - 开关「直接进入酒馆」开 → 直接 openTavern()；
+     * - 关（默认）→ 在后台拉起 MainActivity 跑 Node，首页用 REORDER_TO_FRONT 立即切回前台，
+     *   并轮询服务端口，把状态从「正在启动」刷新到「已就绪」。
+     */
+    private fun maybeAutoStart() {
+        val direct = prefs?.getBoolean("auto_enter_tavern", false) ?: false
+        if (direct) {
+            openTavern()
+            return
+        }
+        // 后台启动：先显示「正在启动」
+        statusDot?.setBackground(shape(WARN, 0, 5f))
+        statusTitle?.setText("正在启动酒馆")
+        statusDetail?.setText("服务在后台启动中，请稍候…")
+        enterBtn?.setText("进入酒馆（启动中…）")
+        // 拉起 MainActivity（后台跑 Node），随后把首页切回栈顶
+        try {
+            val i = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
+            i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            startActivity(i)
+        } catch (t: Throwable) {
+            // 启动失败则恢复常规状态
+            refreshStatus()
+            return
+        }
+        bootPolling = true
+        bootAttempts = 0
+        // 让 MainActivity 先起来跑 Node，再把首页切回前台（用户在首页看状态）
+        ui.postDelayed({
+            try {
+                val back = Intent(this, HomeActivity::class.java)
+                back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                startActivity(back)
+            } catch (t: Throwable) {}
+        }, 200)
+        startBootPolling()
+    }
+
+    /** 每 1.5s 探测一次服务是否就绪，最多约 90s（首次下载 runtime 需时）。 */
+    private fun startBootPolling() {
+        bootHandler.postDelayed(object : Runnable {
+            override fun run() {
+                if (!bootPolling) return
+                bootAttempts++
+                if (serverReady()) {
+                    bootPolling = false
+                    statusDot?.setBackground(shape(OK, 0, 5f))
+                    statusTitle?.setText("已就绪 · 可进入酒馆")
+                    statusDetail?.setText("酒馆服务已在后台运行，点击即可进入")
+                    enterBtn?.setText("进入酒馆")
+                } else if (bootAttempts >= 60) {
+                    // 超时：不再显示「启动中」，恢复常规状态判断
+                    bootPolling = false
+                    enterBtn?.setText("进入酒馆")
+                    refreshStatus()
+                } else {
+                    bootHandler.postDelayed(this, 1500)
+                }
+            }
+        }, 1500)
+    }
+
+    /** 通过首页保存的端口探测本机酒馆服务是否已监听（Socket 连接成功即视为就绪）。 */
+    private fun serverReady(): Boolean {
+        return try {
+            val port = getSharedPreferences("MainActivity", MODE_PRIVATE).getInt("serverPort", 0)
+            val p = if (port in 1..65535) port else 8190
+            val sock = java.net.Socket()
+            try {
+                sock.connect(java.net.InetSocketAddress("127.0.0.1", p), 400)
+                true
+            } finally {
+                try { sock.close() } catch (ignored: Throwable) {}
+            }
+        } catch (t: Throwable) {
+            false
+        }
     }
 
     // ---------------- 数据管理 ----------------
@@ -293,10 +397,12 @@ class HomeActivity : Activity() {
     private fun esc(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"")
 
     private fun buildUiSection(root: LinearLayout) {
-        heading(root, "界面开关")
+        heading(root, "启动与界面")
         val c = card(root, 0)
+        // 纯启动行为开关：写 SharedPreferences，不同步到前端标记文件
+        toggleLaunchPref(c, "打开应用后直接进入酒馆", "auto_enter_tavern", false)
         val hint = label(c, 12f, MUTED, false)
-        hint.setText("开关写入标记文件，进入酒馆后由前端同步生效")
+        hint.setText("关闭时：首页打开即在后台启动酒馆，就绪后点「进入酒馆」秒进")
         hint.setPadding(dp(4f), 0, dp(4f), dp(6f))
         togglePref(c, "夜间模式（纯黑）", "night", false)
         togglePref(c, "图片懒加载", "img_lazy", true)
@@ -604,6 +710,23 @@ class HomeActivity : Activity() {
         s.setOnCheckedChangeListener { _, on ->
             prefs?.edit()?.putBoolean(key, on)?.apply()
             syncFlagToWeb(key, on)
+        }
+        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+    }
+
+    /** 纯启动行为开关：只写 SharedPreferences，不同步前端标记文件。 */
+    private fun toggleLaunchPref(parent: LinearLayout, title: String, key: String, def: Boolean) {
+        val s = Switch(this)
+        s.setText(title)
+        s.setTextSize(15f)
+        s.setTextColor(INK)
+        s.setPadding(0, dp(10f), 0, dp(10f))
+        s.setChecked(prefs?.getBoolean(key, def) ?: def)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
+        s.setOnCheckedChangeListener { _, on ->
+            prefs?.edit()?.putBoolean(key, on)?.apply()
         }
         parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 0))
