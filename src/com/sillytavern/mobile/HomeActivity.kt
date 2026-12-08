@@ -884,7 +884,8 @@ class HomeActivity : Activity() {
             }
             render()
             header.setOnClickListener(View.OnClickListener { open = !open; render() })
-            list.addView(header, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            // header 由 row(list, 4) 创建时已自动 addView，这里只能改布局参数，不能再 addView
+            header.setLayoutParams(lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 6))
             list.addView(body, lp(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 0))
