@@ -1360,12 +1360,35 @@ class HomeActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, 0))
     }
 
-    /** 把开关写到标记文件，前端 bootstrap 读取后同步 localStorage。 */
+    /**
+     * 把开关写到标记文件 + 即时重建 public/home_flags.json。
+     * 前端 lan_button.js 会定时轮询该 json：这样酒馆服务已在后台跑着时，
+     * 首页改开关也能秒级生效，不必完全重启应用（解决"改了没反应"）。
+     */
     private fun syncFlagToWeb(key: String, on: Boolean) {
         try {
             val flags = File(runtimeBase, "SillyTavern/home_flags")
             if (!flags.isDirectory()) flags.mkdirs()
             File(flags, "$key.flag").writeText(if (on) "1" else "0")
+            // 即时重建前端读取的 json（键名与 bootstrap.cjs 的 map 保持一致）
+            val map = arrayOf(
+                "night|__st_night", "img_lazy|__st_img_lazy", "bg_save|__st_bg_save",
+                "chat_cv|__st_chat_cv", "enter_send|__st_enter_send")
+            val sb = StringBuilder("{")
+            var first = true
+            for (pair in map) {
+                val parts = pair.split("|")
+                val f = File(flags, parts[0] + ".flag")
+                if (!f.isFile()) continue
+                val v = try { f.readText().trim() } catch (t: Throwable) { continue }
+                if (!first) sb.append(",")
+                first = false
+                sb.append("\"").append(parts[1]).append("\":\"")
+                    .append(if (v == "0") "0" else "1").append("\"")
+            }
+            sb.append("}")
+            val pub = File(runtimeBase, "SillyTavern/public")
+            if (pub.isDirectory()) File(pub, "home_flags.json").writeText(sb.toString())
         } catch (t: Throwable) {}
     }
 

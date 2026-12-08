@@ -45,15 +45,22 @@ try {
     __stImgLazy = __stFlagOn('__st_img_lazy');
 } catch (e) {}
 
-// [首页开关同步] 从原生首页生成的 home_flags.json 读取开关，覆盖 localStorage 后重新应用。
+// [首页开关同步] 定时轮询 home_flags.json：首页改开关会即时重建该文件，
+// 这样酒馆服务在后台跑着时，首页改的开关也能秒级生效（不必重启应用）。
 // 只在有 flag 时覆盖（首页没动过的开关沿用前端旧值），避免清掉用户在酒馆内的设置。
-try {
-    if (window.jQuery && jQuery.ajax) {
-        jQuery.ajax({ url: '/home_flags.json', dataType: 'json', cache: false, timeout: 4000 })
+var __stHomeFlagsSig = '';
+function __stSyncHomeFlags() {
+    try {
+        if (!window.jQuery || !jQuery.ajax) return;
+        jQuery.ajax({ url: '/home_flags.json', dataType: 'json', cache: false, timeout: 3000 })
             .done(function (flags) {
                 if (!flags || typeof flags !== 'object') return;
-                var changed = false;
                 var keys = ['__st_night', '__st_img_lazy', '__st_bg_save', '__st_chat_cv', '__st_enter_send'];
+                // 内容签名：无变化就不重复应用，避免抖动
+                var sig = '';
+                keys.forEach(function (k) { sig += k + '=' + (typeof flags[k] === 'string' ? flags[k] : '-') + ';'; });
+                if (sig === __stHomeFlagsSig) return;
+                __stHomeFlagsSig = sig;
                 keys.forEach(function (k) {
                     if (typeof flags[k] === 'string') {
                         try { localStorage.setItem(k, flags[k]); } catch (e) {}
@@ -66,8 +73,10 @@ try {
                 __stEnterSend = __stFlagOn('__st_enter_send');
                 applyUiOptions();
             }).fail(function () {});
-    }
-} catch (e) {}
+    } catch (e) {}
+}
+__stSyncHomeFlags();
+setInterval(__stSyncHomeFlags, 1500);
 
 function applyUiOptions() {
     // SillyTavern 自带 --fontScale 变量，改它即可全局缩放字号，零副作用
