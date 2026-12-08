@@ -540,7 +540,11 @@ class HomeActivity : Activity() {
             "✓ 已允许后台运行（不受电池优化限制）"
         else
             "⚠ 受电池优化限制：锁屏后可能被系统停掉，建议允许后台运行"
-        keepAliveText?.setText(base + "\nAndroid 12 起系统可能清理应用的后台子进程，酒馆服务被清理后会自动重启。频繁发生时，可在开发者选项里开启「停用子进程限制」。")
+        // 已允许后台运行（不受电池优化限制）时，不再显示 Android 12 子进程清理提示；
+        // 仅当仍受电池优化限制时才给出该提示，避免误导已设置好的用户。
+        val tip = if (exempt) ""
+            else "\nAndroid 12 起系统可能清理应用的后台子进程，酒馆服务被清理后会自动重启。频繁发生时，可在开发者选项里开启「停用子进程限制」。"
+        keepAliveText?.setText(base + tip)
         batteryBtn?.setText(if (exempt) "电池优化设置" else "允许后台运行")
     }
 
