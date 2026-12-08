@@ -19,21 +19,23 @@ import java.util.concurrent.atomic.AtomicLong;
  * 版本由 getFilesDir()/runtime_variant.txt 决定（首页写 "full" 或 "slim"）。
  * 两版都落到固定的 runtime_downloaded.zip，MainActivity 解压逻辑无需改动。
  *
- * 【并发】同时下载 2 个分片；每片 5 个 Range 子线程分块，峰值 10 任务。
+ * 【并发】同时下载 2 个分片；每片 8 个 Range 子线程分块，峰值 16 任务。
  * 【抗断流】全局闸门限制在飞连接数；每块写独立文件、长度即断点（追加写），
  *          杜绝"多块写同一文件 + sidecar 记录"的状态不同步（旧版 MD5 不符根因）；
  *          镜像轮换 + 指数退避应对瞬时故障。所有线程内 Throwable 收敛为 IOException。
+ * 【镜像池】只保留实测可用的快源：Gitee(国内) + gh-proxy.com + ghfast.top。
+ *          已移除 ghproxy.net(仅89KB/s) 与 GitHub raw 直连(国内502)，避免约半数分块落到慢源/死源。
  */
 public final class RuntimeFetcher {
     private static final String GITEE_ROOT = "https://gitee.com/hotulpa/ST-jianjing/raw/master/packs/";
     private static final String GH_ROOT = "https://raw.githubusercontent.com/onoomo/sillybar/main/packs/";
     private static final int PART_COUNT = 49;
     private static final int CONCURRENT_PARTS = 2;
-    private static final int CHUNKS_PER_PART = 5;
+    private static final int CHUNKS_PER_PART = 8;
     private static final int CONNECT_TIMEOUT = 15000;
     private static final int READ_TIMEOUT = 30000;
-    /** 同时在飞的 HTTP 连接上限：10 任务经闸门排队，实际并发受控，防源站限流断流。 */
-    private static final int MAX_ACTIVE_CONN = 10;
+    /** 同时在飞的 HTTP 连接上限：16 任务经闸门排队，实际并发受控，防源站限流断流。 */
+    private static final int MAX_ACTIVE_CONN = 16;
     private static final Semaphore NET_GATE = new Semaphore(MAX_ACTIVE_CONN);
     /** 单块最大尝试轮数（每轮轮换一个镜像）。 */
     private static final int MAX_ATTEMPTS = 6;
@@ -85,9 +87,8 @@ public final class RuntimeFetcher {
         String gh = GH_ROOT + dir;
         mirrors = new String[] {
             gitee,
-            "https://ghproxy.net/" + gh,
             "https://gh-proxy.com/" + gh,
-            gh
+            "https://ghfast.top/" + gh
         };
     }
 

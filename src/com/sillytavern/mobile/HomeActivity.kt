@@ -668,7 +668,7 @@ class HomeActivity : Activity() {
                             statusDetail?.setText("即将启动酒馆服务")
                         } else {
                             statusTitle?.setText("首次启动 · 正在下载运行环境 " + pct + "%")
-                            statusDetail?.setText(String.format("%.1f / %.1f MB · 2分片×5线程·断点续传", mb, totalMb))
+                            statusDetail?.setText(String.format("%.1f / %.1f MB · 2分片×8线程·断点续传", mb, totalMb))
                         }
                         statusProgress?.setText(progressBar(pct) + "  " + pct + "%")
                         statusProgress?.setVisibility(View.VISIBLE)
