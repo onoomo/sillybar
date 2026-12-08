@@ -118,7 +118,7 @@ python3 "$ROOT/patches/patch_smali.py" "$SMALI" "$SMALI_WC"
 # ---- 4. 编译下载器 + 备份桥 Java → class → dex ----
 echo "=== [4/8] 编译 RuntimeFetcher + CrashLogger + BackupBridge → classes3.dex ==="
 rm -rf "$WORK/javac" "$WORK/d8out" "$WORK/javastub"
-mkdir -p "$WORK/javac" "$WORK/d8out" "$WORK/javastub/android/webkit" "$WORK/javastub/android/os" "$WORK/javastub/android/widget" "$WORK/javastub/android/view" "$WORK/javastub/android/util" "$WORK/javastub/android/content" "$WORK/javastub/android/content/res" "$WORK/javastub/android/net"
+mkdir -p "$WORK/javac" "$WORK/d8out" "$WORK/javastub/android/webkit" "$WORK/javastub/android/os" "$WORK/javastub/android/widget" "$WORK/javastub/android/view" "$WORK/javastub/android/util" "$WORK/javastub/android/content" "$WORK/javastub/android/content/res" "$WORK/javastub/android/net" "$WORK/javastub/android/graphics" "$WORK/javastub/android/provider"
 # @JavascriptInterface 必须是 RUNTIME retention，否则 WebView 反射不到桥方法。
 # 用本地 stub 编译（含 @Retention(RUNTIME)），D8 时不打包 stub 本身，
 # 运行时由系统提供真正的 android.webkit.JavascriptInterface。
@@ -147,10 +147,11 @@ public class TextView {
     public boolean isShown() { return true; }
 }
 STUB
-# SplashAnim 启动图动画：最小 ImageView stub（D8 排除，运行时用系统真类）。
-cat > "$WORK/javastub/android/widget/ImageView.java" <<'STUB'
-package android.widget;
-public class ImageView {
+# View stub（SystemBridge.buildLogoView 返回 View 类型）。
+cat > "$WORK/javastub/android/view/View.java" <<'STUB'
+package android.view;
+public class View {
+    public View(android.content.Context c) {}
     public boolean isShown() { return true; }
     public void setScaleX(float s) {}
     public void setScaleY(float s) {}
@@ -160,6 +161,58 @@ public class ImageView {
     public void setAlpha(float a) {}
     public int getWidth() { return 0; }
     public android.content.res.Resources getResources() { return null; }
+}
+STUB
+# SplashAnim 启动图动画 + SystemBridge 图标：ImageView stub（D8 排除，运行时用系统真类）。
+cat > "$WORK/javastub/android/widget/ImageView.java" <<'STUB'
+package android.widget;
+public class ImageView extends android.view.View {
+    public ImageView(android.content.Context c) { super(c); }
+    public enum ScaleType { FIT_CENTER, CENTER_CROP, CENTER, FIT_XY }
+    public void setImageBitmap(android.graphics.Bitmap b) {}
+    public void setScaleType(ScaleType s) {}
+    public void setAdjustViewBounds(boolean b) {}
+}
+STUB
+# SystemBridge 图标解码：Bitmap/BitmapFactory/AssetManager。
+cat > "$WORK/javastub/android/graphics/Bitmap.java" <<'STUB'
+package android.graphics;
+public class Bitmap {}
+STUB
+cat > "$WORK/javastub/android/graphics/BitmapFactory.java" <<'STUB'
+package android.graphics;
+import java.io.InputStream;
+public class BitmapFactory {
+    public static Bitmap decodeStream(InputStream is) { return null; }
+}
+STUB
+cat > "$WORK/javastub/android/content/res/AssetManager.java" <<'STUB'
+package android.content.res;
+import java.io.InputStream;
+public class AssetManager {
+    public InputStream open(String name) throws java.io.IOException { return null; }
+}
+STUB
+# SystemBridge 熄屏保持运行：PowerManager/WakeLock + Settings 常量。
+cat > "$WORK/javastub/android/os/PowerManager.java" <<'STUB'
+package android.os;
+public class PowerManager {
+    public static final int PARTIAL_WAKE_LOCK = 0x00000001;
+    public WakeLock newWakeLock(int flags, String tag) { return new WakeLock(); }
+    public boolean isIgnoringBatteryOptimizations(String pkg) { return false; }
+    public static class WakeLock {
+        public void setReferenceCounted(boolean b) {}
+        public boolean isHeld() { return false; }
+        public void acquire() {}
+        public void release() {}
+    }
+}
+STUB
+cat > "$WORK/javastub/android/provider/Settings.java" <<'STUB'
+package android.provider;
+public class Settings {
+    public static final String ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS = "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS";
+    public static final String ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS";
 }
 STUB
 cat > "$WORK/javastub/android/util/DisplayMetrics.java" <<'STUB'
@@ -174,11 +227,15 @@ public class Resources {
     public android.util.DisplayMetrics getDisplayMetrics() { return null; }
 }
 STUB
-# ExternalBrowser 外置浏览器：最小 Context/Intent/Uri stub（D8 排除，运行时用系统真类）。
+# ExternalBrowser / SystemBridge：最小 Context/Intent/Uri stub（D8 排除，运行时用系统真类）。
 cat > "$WORK/javastub/android/content/Context.java" <<'STUB'
 package android.content;
 public class Context {
+    public static final String POWER_SERVICE = "power";
     public void startActivity(Intent intent) {}
+    public Object getSystemService(String name) { return null; }
+    public String getPackageName() { return ""; }
+    public android.content.res.AssetManager getAssets() { return null; }
 }
 STUB
 cat > "$WORK/javastub/android/content/Intent.java" <<'STUB'
@@ -197,16 +254,11 @@ public class Uri {
     public static Uri parse(String s) { return null; }
 }
 STUB
+# 用 find 自动收集全部 stub（新增 PowerManager/Settings/Bitmap/BitmapFactory/AssetManager/View 等），
+# 避免每加一个 stub 就忘了加入 javac 列表。
+mapfile -t STUB_FILES < <(find "$WORK/javastub" -name '*.java' -type f | sort)
 javac -d "$WORK/javac" \
-  "$WORK/javastub/android/webkit/JavascriptInterface.java" \
-  "$WORK/javastub/android/os/Handler.java" \
-  "$WORK/javastub/android/widget/TextView.java" \
-  "$WORK/javastub/android/widget/ImageView.java" \
-  "$WORK/javastub/android/util/DisplayMetrics.java" \
-  "$WORK/javastub/android/content/res/Resources.java" \
-  "$WORK/javastub/android/content/Context.java" \
-  "$WORK/javastub/android/content/Intent.java" \
-  "$WORK/javastub/android/net/Uri.java" \
+  "${STUB_FILES[@]}" \
   "$ROOT/src/com/sillytavern/mobile/RuntimeFetcher.java" \
   "$ROOT/src/com/sillytavern/mobile/CrashLogger.java" \
   "$ROOT/src/com/sillytavern/mobile/BackupBridge.java" \
@@ -214,7 +266,9 @@ javac -d "$WORK/javac" \
   "$ROOT/src/com/sillytavern/mobile/LogCleaner.java" \
   "$ROOT/src/com/sillytavern/mobile/SplashAnim.java" \
   "$ROOT/src/com/sillytavern/mobile/ExternalBrowser.java" \
-  "$ROOT/src/com/sillytavern/mobile/BootStatus.java"
+  "$ROOT/src/com/sillytavern/mobile/BootStatus.java" \
+  "$ROOT/src/com/sillytavern/mobile/HomeBridge.java" \
+  "$ROOT/src/com/sillytavern/mobile/SystemBridge.java"
 # 关键修复：必须把所有 class（含匿名内部类如 RuntimeFetcher$1）都喂给 D8。
 # 旧版只传两个 class，漏掉 Callable 匿名类 RuntimeFetcher$1，导致运行期
 # NoClassDefFoundError 闪退。用 find 收集全部 class，一劳永逸。

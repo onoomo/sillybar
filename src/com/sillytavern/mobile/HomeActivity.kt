@@ -91,9 +91,11 @@ class HomeActivity : Activity() {
         buildEnter(root)
         buildDataSection(root)
         buildLanSection(root)
+        buildBackgroundSection(root)
         buildUiSection(root)
         buildOptimizeSection(root)
         buildFoxSection(root)
+        buildAdvancedSection(root)
         buildFooter(root)
         refreshStatus()
 
@@ -109,17 +111,20 @@ class HomeActivity : Activity() {
         super.onDestroy()
     }
 
-    override fun onResume() {
-        super.onResume()
-        refreshStatus()
-    }
-
     // ---------------- 品牌 ----------------
     private fun buildBrand(root: LinearLayout) {
         val brand = row(root, 0)
-        val icon = label(brand, 30f, ACCENT, true)
-        icon.setText("\uD83C\uDF76")
-        icon.setPadding(0, 0, dp(10f), 0)
+        // 用户提供的圆形透明 logo（assets/st_logo.png），由 Java 桥加载，避免 Kotlin 侧堆叠图片 stub。
+        val logo = SystemBridge.buildLogoView(this)
+        if (logo != null) {
+            val size = dp(52f)
+            logo.setPadding(0, 0, dp(10f), 0)
+            brand.addView(logo, LinearLayout.LayoutParams(size, size))
+        } else {
+            val icon = label(brand, 30f, ACCENT, true)
+            icon.setText("\uD83C\uDF76")
+            icon.setPadding(0, 0, dp(10f), 0)
+        }
         val names = LinearLayout(this)
         names.setOrientation(LinearLayout.VERTICAL)
         label(names, 26f, INK, true).setText("心梦酒馆")
@@ -445,14 +450,185 @@ class HomeActivity : Activity() {
 
     private fun esc(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"")
 
-    private fun buildUiSection(root: LinearLayout) {
-        heading(root, "启动与界面")
+    // ================= 后台运行（图1） =================
+    private var keepAliveText: TextView? = null
+    private var batteryBtn: Button? = null
+
+    private fun buildBackgroundSection(root: LinearLayout) {
+        heading(root, "后台运行")
         val c = card(root, 0)
-        // 纯启动行为开关：写 SharedPreferences，不同步到前端标记文件
+        c.setPadding(dp(16f), dp(2f), dp(16f), dp(12f))
         toggleLaunchPref(c, "打开应用后直接进入酒馆", "auto_enter_tavern", false)
-        val hint = label(c, 12f, MUTED, false)
-        hint.setText("关闭时：首页打开即在后台启动酒馆，就绪后点「进入酒馆」秒进")
-        hint.setPadding(dp(4f), 0, dp(4f), dp(6f))
+        divider(c)
+        toggleWakePref(c, "熄屏后保持运行（防止生成到一半卡住，略增耗电）", "wakelock", true)
+        divider(c)
+        val kt = label(c, 13f, MUTED, false)
+        kt.setPadding(0, dp(10f), 0, 0)
+        keepAliveText = kt
+        updateKeepAliveText()
+        val br = row(c, 10)
+        val bb = Button(this)
+        bb.setText("允许后台运行")
+        bb.setAllCaps(false)
+        bb.setStateListAnimator(null)
+        bb.setElevation(0f)
+        bb.setTextSize(14f)
+        bb.setTextColor(ACCENT)
+        bb.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        bb.setBackground(pressable(CARD, HAIRLINE, 12f))
+        bb.setOnClickListener(View.OnClickListener { SystemBridge.openBatterySettings(this) })
+        br.addView(bb, lp(ViewGroup.LayoutParams.MATCH_PARENT, dp(44f), 0))
+        batteryBtn = bb
+        // 熄屏保活开关默认开：进入首页即按开关状态申请/释放 WakeLock
+        applyWakeLockFromPref()
+    }
+
+    /** 更新电池优化提示与按钮文案。 */
+    private fun updateKeepAliveText() {
+        val exempt = SystemBridge.isBatteryExempt(this)
+        val base = if (exempt)
+            "✓ 已允许后台运行（不受电池优化限制）"
+        else
+            "⚠ 受电池优化限制：锁屏后可能被系统停掉，建议允许后台运行"
+        keepAliveText?.setText(base + "\nAndroid 12 起系统可能清理应用的后台子进程，酒馆服务被清理后会自动重启。频繁发生时，可在开发者选项里开启「停用子进程限制」。")
+        batteryBtn?.setText(if (exempt) "电池优化设置" else "允许后台运行")
+    }
+
+    /** 从SharedPrefs读取wakelock开关并申请/释放 WakeLock。 */
+    private fun applyWakeLockFromPref() {
+        try {
+            val on = prefs?.getBoolean("wakelock", true) ?: true
+            SystemBridge.setWakeLock(this, on)
+        } catch (t: Throwable) {}
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshStatus()
+        updateKeepAliveText()
+    }
+
+    // ================= 高级（图2） =================
+    private var advancedVisible = false
+    private var advancedBody: LinearLayout? = null
+    private var advancedChevron: TextView? = null
+
+    private fun buildAdvancedSection(root: LinearLayout) {
+        heading(root, "高级")
+        // 可折叠标题行
+        val toggle = row(root, 0)
+        toggle.setBackground(pressable(CARD, 0, 10f))
+        toggle.setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
+        val t = label(toggle, 16f, INK, true)
+        t.setText("高级")
+        t.setLayoutParams(LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val chevron = label(toggle, 18f, MUTED, false)
+        chevron.setText("⌄")
+        advancedChevron = chevron
+        toggle.setClickable(true)
+        toggle.setOnClickListener(View.OnClickListener {
+            advancedVisible = !advancedVisible
+            advancedBody?.setVisibility(if (advancedVisible) View.VISIBLE else View.GONE)
+            chevron.setText(if (advancedVisible) "⌃" else "⌄")
+        })
+        val body = LinearLayout(this)
+        body.setOrientation(LinearLayout.VERTICAL)
+        body.setVisibility(if (advancedVisible) View.VISIBLE else View.GONE)
+        val c = card(body, 6)
+        c.setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
+        listRow(c, "救援存档", INK) { openRescueMenu() }
+        val rescueHint = label(c, 12f, MUTED, false)
+        rescueHint.setText("不用启动酒馆也能按板块或具体条目导出存档、人物卡、世界书和设置（.zip，不含 API key），流式写盘防内存溢出；程序损坏时支持原始数据兜底。")
+        rescueHint.setPadding(dp(4f), 0, dp(4f), dp(10f))
+        divider(c)
+        listRow(c, "修复酒馆", INK) { confirmRepair() }
+        val repairHint = label(c, 12f, MUTED, false)
+        repairHint.setText("进不去酒馆、反复退出或更新出错时先试这个：清理更新残留，检查并修好写坏的存档和设置，重新解出程序文件。存档、人物卡和设置都保留。")
+        repairHint.setPadding(dp(4f), 0, dp(4f), dp(10f))
+        divider(c)
+        listRow(c, "完全重置", DANGER) { confirmFactoryReset() }
+        val resetHint = label(c, 12f, MUTED, false)
+        resetHint.setText("酒馆文件损坏、无法进入也无法修复时使用：清除全部数据，恢复到刚安装的状态。")
+        resetHint.setPadding(dp(4f), 0, dp(4f), dp(10f))
+        root.addView(body, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+        advancedBody = body
+    }
+
+    /** 救援存档：选范围 → 流式导出 zip（不含 config.yaml，故不含 API key）。 */
+    private fun openRescueMenu() {
+        val opts = arrayOf("全部数据（推荐）", "仅角色卡", "仅世界书", "仅聊天", "仅设置/提示词")
+        val scopes = arrayOf("all", "cards", "worlds", "chats", "settings")
+        val b = AlertDialog.Builder(this)
+        b.setTitle("救援存档")
+        b.setMessage("无需启动酒馆，直接把数据导出为 zip（不含 API key）。\n优先保存到 /storage/emulated/0/ST备份/")
+        b.setItems(opts, DialogInterface.OnClickListener { _, which ->
+            ui.post {
+                try {
+                    val r = parse(bridge2()!!.rescue(scopes[which]))
+                    val msg = if (r.optBoolean("ok"))
+                        "已导出：" + r.optString("where") + "（" + r.optString("sizeText") + "）"
+                    else r.optString("msg", "导出失败")
+                    toast(msg)
+                } catch (t: Throwable) { toast("导出失败：${t.message}") }
+            }
+        })
+        b.setNegativeButton("取消", null)
+        b.show()
+    }
+
+    private fun confirmRepair() {
+        val b = AlertDialog.Builder(this)
+        b.setTitle("修复酒馆")
+        b.setMessage("会先停止酒馆，然后：\n· 清理下载残留\n· 检查存档、人物卡和设置，损坏文件移到隔离目录（不删除）\n· 检查程序文件完整性\n\n通常一分钟内完成。")
+        b.setPositiveButton("开始修复", DialogInterface.OnClickListener { _, _ ->
+            ui.post {
+                try {
+                    val r = parse(bridge2()!!.repair())
+                    toast(r.optString("msg", "修复完成"))
+                } catch (t: Throwable) { toast("修复失败：${t.message}") }
+            }
+        })
+        b.setNegativeButton("取消", null)
+        b.show()
+    }
+
+    private fun confirmFactoryReset() {
+        val b = AlertDialog.Builder(this)
+        b.setTitle("⚠ 完全重置")
+        b.setMessage("将清除全部用户数据（存档、人物卡、世界书、设置、扩展、备份），恢复到刚安装的状态。此操作不可恢复，程序文件会保留。\n\n确定继续？建议先「救援存档」。")
+        b.setPositiveButton("确定重置", DialogInterface.OnClickListener { _, _ ->
+            // 二次确认
+            val b2 = AlertDialog.Builder(this)
+            b2.setTitle("再次确认")
+            b2.setMessage("真的要清除全部数据吗？这是最后一次确认。")
+            b2.setPositiveButton("清除并重置", DialogInterface.OnClickListener { _, _ ->
+                ui.post {
+                    try {
+                        val r = parse(bridge2()!!.factoryReset())
+                        toast(r.optString("msg", "已重置"))
+                        // 清除启动状态标记，下次进入重新初始化
+                        try { File(runtimeBase, "boot_status.json").delete() } catch (t: Throwable) {}
+                        refreshStatus()
+                    } catch (t: Throwable) { toast("重置失败：${t.message}") }
+                }
+            })
+            b2.setNegativeButton("取消", null)
+            b2.show()
+        })
+        b.setNegativeButton("取消", null)
+        b.show()
+    }
+
+    private fun bridge2(): HomeBridge? {
+        if (runtimeBase == null) return null
+        return HomeBridge(runtimeBase)
+    }
+
+    private fun buildUiSection(root: LinearLayout) {
+        heading(root, "界面开关")
+        val c = card(root, 0)
         togglePref(c, "夜间模式（纯黑）", "night", false)
         togglePref(c, "图片懒加载", "img_lazy", true)
         togglePref(c, "后台省电", "bg_save", true)
@@ -776,6 +952,24 @@ class HomeActivity : Activity() {
         s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
         s.setOnCheckedChangeListener { _, on ->
             prefs?.edit()?.putBoolean(key, on)?.apply()
+        }
+        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+    }
+
+    /** 熄屏保活开关：写 prefs + 立即申请/释放 WakeLock。 */
+    private fun toggleWakePref(parent: LinearLayout, title: String, key: String, def: Boolean) {
+        val s = Switch(this)
+        s.setText(title)
+        s.setTextSize(15f)
+        s.setTextColor(INK)
+        s.setPadding(0, dp(10f), 0, dp(10f))
+        s.setChecked(prefs?.getBoolean(key, def) ?: def)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
+        s.setOnCheckedChangeListener { _, on ->
+            prefs?.edit()?.putBoolean(key, on)?.apply()
+            try { SystemBridge.setWakeLock(this, on) } catch (t: Throwable) {}
         }
         parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT, 0))

@@ -52,7 +52,9 @@ echo "=== 1/4 编译 stub + 桥接类 → classpath（不进 dex）==="
 find "$STUB" -name '*.java' > "$TMP/stubs.list"
 javac -d "$TMP/cp" @"$TMP/stubs.list" \
   "$ROOT/src/com/sillytavern/mobile/BackupBridge.java" \
-  "$ROOT/src/com/sillytavern/mobile/ExternalBrowser.java"
+  "$ROOT/src/com/sillytavern/mobile/ExternalBrowser.java" \
+  "$ROOT/src/com/sillytavern/mobile/HomeBridge.java" \
+  "$ROOT/src/com/sillytavern/mobile/SystemBridge.java"
 
 echo "=== 2/4 kotlinc 编译 HomeActivity.kt ==="
 "$KC_BIN" -no-stdlib -Xlambdas=class -cp "$TMP/cp:$STDLIB" "$SRC" -d "$TMP/classes"
