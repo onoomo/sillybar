@@ -650,13 +650,35 @@ public final class BackupBridge {
         return enc("{\"on\":" + ok(ExternalBrowser.isEnabled(runtimeDir.getParentFile())) + "}");
     }
 
-    /** 点击开关时立即用系统浏览器打开指定地址（无需等下次启动）。 */
+    /** 点击开关时立即用系统浏览器打开指定地址（无需等下次启动）。使用已设置的包名定向启动。 */
     @android.webkit.JavascriptInterface
     public String openExternalBrowserNow(String url) {
         boolean launched = false;
-        try { launched = ExternalBrowser.launchNow(url); } catch (Throwable ignored) {}
+        String pkg = "";
+        try { pkg = ExternalBrowser.getBrowserPackage(runtimeDir.getParentFile()); } catch (Throwable ignored) {}
+        try { launched = ExternalBrowser.launchNow(url, pkg); } catch (Throwable ignored) {}
         return enc("{\"ok\":" + ok(launched) + ",\"msg\":\""
-                + (launched ? "已用系统浏览器打开" : "打开失败，请确认已安装浏览器") + "\"}");
+                + (launched ? "已用系统浏览器打开" : "打开失败，请确认浏览器已安装，或到设置里填写浏览器包名") + "\"}");
+    }
+
+    /** 设置外置浏览器包名（默认空＝系统默认）。 */
+    @android.webkit.JavascriptInterface
+    public String setBrowserPackage(String pkg) {
+        try {
+            ExternalBrowser.setBrowserPackage(runtimeDir.getParentFile(), pkg);
+            return enc("{\"ok\":true,\"pkg\":\"" + jq(pkg == null ? "" : pkg.trim()) + "\",\"msg\":\""
+                    + (pkg == null || pkg.trim().length() == 0 ? "已清除包名，使用系统默认浏览器" : "已设置包名：" + jq(pkg.trim())) + "\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+    }
+
+    /** 读取当前外置浏览器包名。 */
+    @android.webkit.JavascriptInterface
+    public String getBrowserPackage() {
+        String pkg = "";
+        try { pkg = ExternalBrowser.getBrowserPackage(runtimeDir.getParentFile()); } catch (Throwable ignored) {}
+        return enc("{\"pkg\":\"" + jq(pkg) + "\"}");
     }
 
     /** 汇总 Foxium 各项当前状态，供面板显示开关状态。 */

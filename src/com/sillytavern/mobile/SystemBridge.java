@@ -17,6 +17,19 @@ import android.widget.ImageView;
  */
 public final class SystemBridge {
     private static PowerManager.WakeLock wakeLock;
+    private static final String DEBUG_FILE = "/storage/emulated/0/Android/data/com.sillytavern.mobile/intent_debug.txt";
+
+    /** 诊断日志：所有跳转异常落盘，不再静默吞掉。 */
+    private static void dbg(String msg) {
+        try {
+            java.io.File f = new java.io.File(DEBUG_FILE);
+            java.io.File p = f.getParentFile();
+            if (p != null) p.mkdirs();
+            java.io.FileWriter w = new java.io.FileWriter(f, true);
+            w.write(msg + "\n");
+            w.close();
+        } catch (Throwable ignored) {}
+    }
 
     /** 构造首页 logo View：从 assets 解码 st_logo.png 到 ImageView，失败返回 null。 */
     public static View buildLogoView(Context ctx) {
@@ -70,20 +83,35 @@ public final class SystemBridge {
 
     /** 跳转电池优化设置：未豁免时请求定向白名单，已豁免时打开系统设置列表。 */
     public static void openBatterySettings(Context ctx) {
-        try {
-            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
-            if (pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName())) {
-                ctx.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-                return;
-            }
+        dbg("[battery] enter");
+        PowerManager pm = null;
+        try { pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE); } catch (Throwable t) { dbg("[battery] getSystemService FAIL " + t); }
+        boolean exempt = false;
+        try { exempt = pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName()); } catch (Throwable t) { dbg("[battery] isIgnoring FAIL " + t); }
+        dbg("[battery] exempt=" + exempt);
+        if (exempt) {
             try {
-                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                i.setData(Uri.parse("package:" + ctx.getPackageName()));
-                ctx.startActivity(i);
-            } catch (Throwable t) {
                 ctx.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            }
+                dbg("[battery] OK list");
+            } catch (Throwable t) { dbg("[battery] list FAIL " + t); }
+            return;
+        }
+        // 第一优先：请求定向加入白名单（需 REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 权限，manifest 已补）
+        try {
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+            i.setData(Uri.parse("package:" + ctx.getPackageName()));
+            ctx.startActivity(i);
+            dbg("[battery] OK request-whitelist");
+            return;
         } catch (Throwable t) {
+            dbg("[battery] request-whitelist FAIL " + t);
+        }
+        // 兜底：打开电池优化设置列表
+        try {
+            ctx.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            dbg("[battery] OK fallback-list");
+        } catch (Throwable t) {
+            dbg("[battery] fallback-list FAIL " + t);
         }
     }
 }

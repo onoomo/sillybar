@@ -1175,25 +1175,72 @@ function openFoxPanel() {
     foxRow(body, '启用服务器插件（插件来源需可信）', '开启', function () {
         foxResult(callBackup('foxConfig', 'plugins', true));
     });
-    // 「启动时打开外置浏览器」：开启后 App 启动会用系统浏览器打开酒馆地址。
-    // 与 config.yaml 的 browserLaunch 无关（那是桌面版服务端行为，App 无效）。
-    var ebOn = false;
-    try { ebOn = !!callBackup('getExternalBrowser').on; } catch (e) {}
-    var ebBtn = foxRow(body, '打开外置浏览器（点击立即用系统浏览器访问酒馆）', ebOn ? '已开启' : '已关闭', function () {
-        var next = !ebOn;
-        var r = callBackup('setExternalBrowser', next);
-        if (r && r.ok) {
-            ebOn = next;
-            ebBtn.textContent = ebOn ? '已开启' : '已关闭';
-            // 开启时立即用系统浏览器打开当前酒馆地址，不再等下次启动
-            if (ebOn) {
-                var url = (window.location && window.location.href) || '';
-                var rr = callBackup('openExternalBrowserNow', url);
-                foxResult(rr);
-                return;
-            }
-        }
+    // 「外置浏览器启动」：点击主按钮直接用系统浏览器打开当前酒馆地址；
+    // 齿轮⚙设置目标浏览器包名（默认空＝系统默认），解决包名可见性问题。
+    var ebPkg = '';
+    try { ebPkg = (callBackup('getBrowserPackage').pkg) || ''; } catch (e) {}
+
+    var ebRow = document.createElement('div');
+    ebRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:8px;';
+    var ebLabel = document.createElement('span');
+    ebLabel.textContent = '外置浏览器启动（点击直接跳转）';
+    ebLabel.style.cssText = 'font-size:13px;line-height:1.35;flex:1;';
+    var ebGo = document.createElement('button');
+    ebGo.className = 'menu_button';
+    ebGo.textContent = '打开';
+    ebGo.style.cssText = 'min-width:64px;white-space:nowrap;';
+    var ebCfg = document.createElement('button');
+    ebCfg.className = 'menu_button';
+    ebCfg.textContent = '⚙';
+    ebCfg.title = '设置浏览器包名';
+    ebCfg.style.cssText = 'min-width:40px;white-space:nowrap;';
+    ebRow.appendChild(ebLabel);
+    ebRow.appendChild(ebGo);
+    ebRow.appendChild(ebCfg);
+    body.appendChild(ebRow);
+
+    // 平时点击：直接跳转外置浏览器（同时把开关打开，保证下次启动也用外置）
+    ebGo.addEventListener('click', function () {
+        try { callBackup('setExternalBrowser', true); } catch (e) {}
+        var url = (window.location && window.location.href) || '';
+        foxResult(callBackup('openExternalBrowserNow', url));
+    });
+
+    // 齿轮：展开包名设置行（默认空）
+    var ebCfgBox = document.createElement('div');
+    ebCfgBox.style.cssText = 'display:none;margin:-2px 0 10px;padding:8px;border:1px solid rgba(128,128,128,.35);border-radius:8px;';
+    var ebPkgInput = document.createElement('input');
+    ebPkgInput.className = 'text_pole result-control';
+    ebPkgInput.type = 'text';
+    ebPkgInput.placeholder = '浏览器包名，留空=系统默认（如 com.android.chrome）';
+    ebPkgInput.value = ebPkg;
+    ebPkgInput.autocomplete = 'off';
+    ebPkgInput.style.cssText = 'width:100%;margin-bottom:6px;';
+    var ebSave = document.createElement('button');
+    ebSave.className = 'menu_button';
+    ebSave.textContent = '保存包名';
+    ebSave.style.cssText = 'min-width:96px;';
+    var ebClear = document.createElement('button');
+    ebClear.className = 'menu_button';
+    ebClear.textContent = '清空';
+    ebClear.style.cssText = 'min-width:64px;margin-left:6px;';
+    ebCfgBox.appendChild(ebPkgInput);
+    ebCfgBox.appendChild(ebSave);
+    ebCfgBox.appendChild(ebClear);
+    body.appendChild(ebCfgBox);
+
+    ebCfg.addEventListener('click', function () {
+        ebCfgBox.style.display = (ebCfgBox.style.display === 'none') ? 'block' : 'none';
+    });
+    ebSave.addEventListener('click', function () {
+        var r = callBackup('setBrowserPackage', ebPkgInput.value);
         foxResult(r);
+        if (r && r.ok) ebPkg = ebPkgInput.value.trim();
+    });
+    ebClear.addEventListener('click', function () {
+        ebPkgInput.value = '';
+        foxResult(callBackup('setBrowserPackage', ''));
+        ebPkg = '';
     });
 
     // 修复功能
