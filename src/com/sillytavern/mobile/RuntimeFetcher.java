@@ -4,14 +4,24 @@ import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * 方案A：运行时联网下载器（单线程稳健版）。
- * 从仓库 packs/runtime-1.19.1-slim/ 顺序下载 49 个分片，按序合并成 runtime.zip 并校验 MD5。
+ * 方案A：运行时联网下载器（并发分块版）。
+ * 从仓库 packs/runtime-1.19.1-slim/ 下载 49 个分片，按序合并成 runtime.zip 并校验 MD5。
  * 下载策略：优先 Gitee 国内加速源，失败依次回退 ghproxy 镜像 → GitHub raw 原速。
  *
- * 【修复闪退】移除 12 线程并发：并发建立过多 TLS 连接会在部分设备上触发
- * 资源限制/网络异常；改为单线程顺序下载，并支持断点续传（已下载分片跳过）。
+ * 【并发】同时下载 2 个分片；每个分片再用 5 个线程通过 HTTP Range 分块并行抓，
+ *         峰值 10 个连接。镜像源均已验证支持 206 Partial Content。
+ *         为防资源限制闪退：固定线程池（上限 10）、每片独立 RandomAccessFile 写不同区间、
+ *         任一块失败在该分片内重试/回退镜像；线程内 Throwable 一律转成 IOException，
+ *         绝不让 Error 逃逸出后台线程。
  */
 public final class RuntimeFetcher {
     private static final String GITEE_BASE = "https://gitee.com/hotulpa/ST-jianjing/raw/master/packs/runtime-1.19.1-slim/";
@@ -23,71 +33,139 @@ public final class RuntimeFetcher {
         BASE
     };
     private static final int PART_COUNT = 49;
+    private static final int CONCURRENT_PARTS = 2;   // 同时下载的分片数
+    private static final int CHUNKS_PER_PART = 5;    // 每分片并行块数 => 峰值 2*5=10 线程
     // v1.2.1: 移除内置默认角色 Seraphina 后重新打包的 runtime MD5
     private static final String EXPECT_MD5 = "355f709388acce1fbcadf5fe21af5c8e";
     // v1.2.1 分片为 49 等分：总大小 43005668 字节
     //   base=877666, remainder=34 → 前34片 877667，后15片 877666
-    // 逐片精确校验大小，防止断点续传复用旧版/损坏分片导致 MD5 不符
     private static final long TOTAL_SIZE = 43005668L;
-    private static final int CONNECT_TIMEOUT = 10000;
+    private static final int CONNECT_TIMEOUT = 12000;
     private static final int READ_TIMEOUT = 30000;
+
+    // 进度状态（供首页读取）：写在 getFilesDir()/download_status.json
+    private static final AtomicLong doneBytes = new AtomicLong(0);
+    private static volatile File progressFile = null;
 
     private RuntimeFetcher() {}
 
-    /** 确保 target 存在且 MD5 正确；否则单线程顺序下载 + 按序合并 + 校验。 */
+    /** 确保 target 存在且 MD5 正确；否则并发下载 + 按序合并 + 校验。 */
     public static void ensureRuntime(File target) throws IOException {
         try {
             doEnsureRuntime(target);
         } catch (IOException e) {
+            writeProgress("error", -1, "下载失败: " + safeMsg(e));
             throw e;
         } catch (Throwable t) {
             // 【修复闪退】把 Error(OOM/NoClassDef 等) 转成 IOException，
             // 交给调用方的 catch(Exception) 兜底，避免后台线程异常逃逸导致进程闪退
             log("致命错误: " + t);
-            throw new IOException("运行环境下载失败: " + t.getMessage(), t);
+            writeProgress("error", -1, "下载失败: " + safeMsg(t));
+            throw new IOException("运行环境下载失败: " + safeMsg(t), t);
         }
     }
 
     private static void doEnsureRuntime(File target) throws IOException {
-        if (target.isFile() && md5Matches(target)) return;
+        if (target.isFile() && md5Matches(target)) {
+            writeProgress("done", 100, "运行环境已就绪");
+            return;
+        }
         File parent = target.getAbsoluteFile().getParentFile();
         if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
             throw new IOException("无法创建目录: " + parent);
         }
+        progressFile = new File(parent, "download_status.json");
+        doneBytes.set(0);
+        writeProgress("downloading", 0, "准备下载运行环境");
+
         File partsDir = new File(parent, "runtime_parts");
         if (!partsDir.isDirectory() && !partsDir.mkdirs()) {
             throw new IOException("无法创建分片目录: " + partsDir);
         }
 
-        // 【修复 v1.2.3】断点续传时逐片校验精确大小， ANY 片不符即重下该片。
-        // 旧逻辑只检查首片，若首片恰好是新版大小而其他片是旧版残留，
-        // 会误用旧分片导致合并 MD5 不符。现在每片都按 expectedPartSize 校验。
-        int reused = 0, redownloaded = 0;
+        // 断点续传：逐片校验精确大小，正确的计入已完成字节，不符的删掉重下。
+        int reused = 0;
         for (int i = 0; i < PART_COUNT; i++) {
             File pf = partFile(partsDir, i);
             long expect = expectedPartSize(i);
             if (pf.isFile() && pf.length() == expect) {
                 reused++;
-                continue; // 大小完全正确，可安全复用
-            }
-            if (pf.isFile()) {
+                doneBytes.addAndGet(expect);
+            } else if (pf.isFile()) {
                 log("分片 " + i + " 大小不符(" + pf.length() + "!=" + expect + ")，重新下载");
                 pf.delete();
             }
-            downloadPart(i, partsDir);
-            // 下载后再校验一次大小
+        }
+        publishProgress("下载运行环境（约49MB）");
+        log("分片校验完成: 复用 " + reused + " 片");
+
+        // 并发下载缺失分片：外池 2 个分片并行，每片内 5 个 Range 块并行，峰值 10 线程。
+        ExecutorService pool = Executors.newFixedThreadPool(CONCURRENT_PARTS * CHUNKS_PER_PART);
+        try {
+            int part = 0;
+            while (part < PART_COUNT) {
+                // 收集本轮最多 CONCURRENT_PARTS 个待下载分片
+                List<Integer> batch = new ArrayList<Integer>();
+                while (part < PART_COUNT && batch.size() < CONCURRENT_PARTS) {
+                    File pf = partFile(partsDir, part);
+                    long expect = expectedPartSize(part);
+                    if (!pf.isFile() || pf.length() != expect) batch.add(part);
+                    part++;
+                }
+                if (batch.isEmpty()) continue;
+                if (batch.size() == 1) {
+                    // 只剩 1 片：整片走单流下载，避免半线程空转
+                    int idx = batch.get(0);
+                    downloadPartWhole(idx, partsDir);
+                    continue;
+                }
+                // 提交本轮所有 (分片×块) 任务
+                List<Future<Void>> futures = new ArrayList<Future<Void>>();
+                for (final Integer idx : batch) {
+                    for (int c = 0; c < CHUNKS_PER_PART; c++) {
+                        final int chunk = c;
+                        futures.add(pool.submit(new Callable<Void>() {
+                            @Override public Void call() throws Exception {
+                                downloadChunk(idx, chunk, partsDir);
+                                return null;
+                            }
+                        }));
+                    }
+                }
+                // 等待本轮全部完成；异常在此收敛，不让其逃逸出线程池
+                for (int i = 0; i < futures.size(); i++) {
+                    try {
+                        futures.get(i).get();
+                    } catch (Throwable e) {
+                        log("分块任务异常(已由分片级重试兜底): " + safeMsg(e));
+                    }
+                }
+                // 逐片校验：任一分片大小不符 → 删除后用单流整片重下（镜像回退）
+                for (Integer idx : batch) {
+                    File pf = partFile(partsDir, idx);
+                    long expect = expectedPartSize(idx);
+                    if (!pf.isFile() || pf.length() != expect) {
+                        log("分片 " + idx + " 分块下载不完整(" +
+                            (pf.isFile() ? pf.length() : -1) + ")，改单流重下");
+                        if (pf.isFile()) pf.delete();
+                        downloadPartWhole(idx, partsDir);
+                    }
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        // 最终逐片大小校验
+        for (int i = 0; i < PART_COUNT; i++) {
+            File pf = partFile(partsDir, i);
+            long expect = expectedPartSize(i);
             if (!pf.isFile() || pf.length() != expect) {
-                throw new IOException("分片 " + i + " 下载后大小异常(" +
+                throw new IOException("分片 " + i + " 大小异常(" +
                     (pf.isFile() ? pf.length() : -1) + "!=" + expect + ")");
             }
-            redownloaded++;
-            log("分片 " + (i + 1) + "/" + PART_COUNT + " 完成");
-            // 下载进度：分片阶段占 0-90%
-            SplashProgress.setProgress((i + 1) * 90 / PART_COUNT,
-                "\u4e0b\u8f7d\u8fd0\u884c\u73af\u5883\uff08\u7ea649MB\uff09"); // 下载运行环境（约49MB）
         }
-        log("分片校验完成: 复用 " + reused + " 片, 重下 " + redownloaded + " 片");
-        SplashProgress.setProgress(92, "\u5408\u5e76\u4e0e\u6821\u9a8c\u4e2d\u2026"); // 合并与校验中…
+        writeProgress("merging", 92, "合并与校验中…");
 
         // 按序合并到临时文件（顺序必须与分片序号一致）
         File tmp = new File(target.getAbsolutePath() + ".download");
@@ -124,6 +202,7 @@ public final class RuntimeFetcher {
         }
         cleanParts(partsDir);
         log("运行环境下载完成，MD5 校验通过");
+        writeProgress("done", 100, "下载完成");
         SplashProgress.done();
     }
 
@@ -131,18 +210,90 @@ public final class RuntimeFetcher {
         return new File(dir, String.format("runtime-1.19.1-slim.part%03d", idx));
     }
 
-    /** 第 i 片的精确大小：49 等分，前 48 片 877667，最后一片 877666。 */
+    /** 第 i 片的精确大小：49 等分，余数分摊到前 remainder 片。 */
     private static long expectedPartSize(int idx) {
         long base = TOTAL_SIZE / PART_COUNT;      // 877666
         long remainder = TOTAL_SIZE % PART_COUNT; // 42
-        // split -n 会把余数分摊到前面若干片：前 remainder 片各 +1
         return base + (idx < remainder ? 1 : 0);
     }
 
-    /** 单片下载：镜像间回退，每镜像 2 次重试；校验内容非 HTML 错误页。 */
-    private static void downloadPart(int idx, File partsDir) throws IOException {
+    /**
+     * 并行下载一个分片的一个 Range 块，写入该分片文件的指定区间。
+     * chunk 把 [0, expect) 均分成 CHUNKS_PER_PART 段，每段一个线程。
+     */
+    private static void downloadChunk(int idx, int chunk, File partsDir) throws IOException {
         String name = String.format("runtime-1.19.1-slim.part%03d", idx);
         File dst = new File(partsDir, name);
+        long expect = expectedPartSize(idx);
+        long start = expect * chunk / CHUNKS_PER_PART;
+        long end;
+        if (chunk == CHUNKS_PER_PART - 1) end = expect - 1;
+        else end = expect * (chunk + 1) / CHUNKS_PER_PART - 1;
+        final long need = end - start + 1;
+
+        IOException last = null;
+        for (String mirror : MIRRORS) {
+            String url = mirror + name;
+            for (int attempt = 0; attempt < 2; attempt++) {
+                HttpURLConnection c = null;
+                RandomAccessFile raf = null;
+                try {
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(CONNECT_TIMEOUT);
+                    c.setReadTimeout(READ_TIMEOUT);
+                    c.setInstanceFollowRedirects(true);
+                    c.setRequestProperty("Range", "bytes=" + start + "-" + end);
+                    int code = c.getResponseCode();
+                    // 必须返回 206 才是真分块；200 表示镜像忽略了 Range，放弃该镜像
+                    if (code != 206) throw new IOException("HTTP " + code + " (Range不支持)");
+                    String cr = c.getHeaderField("Content-Range");
+                    if (cr != null && cr.startsWith("bytes ")) {
+                        // 校验服务器返回区间与请求一致（防代理乱返回）
+                        long s = 0, e = 0;
+                        try {
+                            int dash = cr.indexOf('-');
+                            int slash = cr.indexOf('/');
+                            s = Long.parseLong(cr.substring(6, dash).trim());
+                            e = Long.parseLong(cr.substring(dash + 1, slash).trim());
+                        } catch (Throwable ignored) {}
+                        if (s != start || e != end) throw new IOException("Content-Range不符: " + cr);
+                    }
+                    InputStream in = new BufferedInputStream(c.getInputStream(), 1 << 16);
+                    raf = new RandomAccessFile(dst, "rw");
+                    raf.seek(start);
+                    byte[] buf = new byte[1 << 16];
+                    long written = 0;
+                    int n;
+                    while (written < need && (n = in.read(buf)) > 0) {
+                        int take = (int) Math.min(n, need - written);
+                        raf.write(buf, 0, take);
+                        written += take;
+                    }
+                    if (written != need) throw new IOException("分块字节不足 " + written + "/" + need);
+                    doneBytes.addAndGet(need);
+                    publishProgress("下载运行环境（约49MB）");
+                    return; // 该块成功
+                } catch (IOException e) {
+                    last = e;
+                } catch (Throwable t) {
+                    // 线程内 Error 不外泄，转成 IOException 由上层收敛
+                    last = new IOException("分块异常: " + safeMsg(t), t);
+                } finally {
+                    if (raf != null) try { raf.close(); } catch (Throwable ignored) {}
+                    if (c != null) c.disconnect();
+                }
+            }
+        }
+        throw new IOException("分片 " + idx + " 块 " + chunk + " 下载失败: " +
+            (last == null ? "unknown" : last.getMessage()));
+    }
+
+    /** 单流整片下载（兜底：只剩 1 片 或 分块不完整时）。镜像间回退，每镜像 2 次重试。 */
+    private static void downloadPartWhole(int idx, File partsDir) throws IOException {
+        String name = String.format("runtime-1.19.1-slim.part%03d", idx);
+        File dst = new File(partsDir, name);
+        long expect = expectedPartSize(idx);
+        long before = dst.isFile() ? dst.length() : 0;
         IOException last = null;
         for (String mirror : MIRRORS) {
             String url = mirror + name;
@@ -155,7 +306,6 @@ public final class RuntimeFetcher {
                     c.setInstanceFollowRedirects(true);
                     int code = c.getResponseCode();
                     if (code != 200) throw new IOException("HTTP " + code);
-                    // 防止把 HTML 错误页当作分片内容
                     int len = c.getContentLength();
                     if (len > 0 && len < 1024) throw new IOException("分片内容异常(len=" + len + ")");
                     InputStream in = new BufferedInputStream(c.getInputStream(), 1 << 16);
@@ -168,8 +318,11 @@ public final class RuntimeFetcher {
                         in.close();
                         fo.close();
                     }
-                    if (dst.length() == 0) throw new IOException("分片为空");
-                    return; // 该分片成功
+                    if (dst.length() != expect) throw new IOException("分片大小异常(" + dst.length() + "!=" + expect + ")");
+                    doneBytes.addAndGet(expect - before);
+                    publishProgress("下载运行环境（约49MB）");
+                    log("分片 " + (idx + 1) + "/" + PART_COUNT + " 完成(单流)");
+                    return;
                 } catch (IOException e) {
                     last = e;
                     if (dst.exists()) dst.delete();
@@ -179,6 +332,39 @@ public final class RuntimeFetcher {
             }
         }
         throw new IOException("分片 " + idx + " 下载失败: " + (last == null ? "unknown" : last.getMessage()));
+    }
+
+    /** 发布进度：既更新启动页进度条，也写状态文件供首页读取。 */
+    private static void publishProgress(String label) {
+        long done = doneBytes.get();
+        int pct = (int) (done * 100 / TOTAL_SIZE);
+        if (pct > 100) pct = 100;
+        SplashProgress.setProgress(pct, label);
+        writeProgress("downloading", pct, label);
+    }
+
+    /** 写进度状态文件（纯 IO，失败不影响下载主流程）。 */
+    private static void writeProgress(String state, int pct, String label) {
+        File f = progressFile;
+        if (f == null) return;
+        try {
+            if (f.getParentFile() != null) f.getParentFile().mkdirs();
+            String json = "{\"state\":\"" + state + "\",\"pct\":" + pct
+                    + ",\"done\":" + doneBytes.get() + ",\"total\":" + TOTAL_SIZE
+                    + ",\"label\":\"" + escape(label) + "\",\"ts\":" + System.currentTimeMillis() + "}";
+            FileOutputStream out = new FileOutputStream(f, false);
+            try { out.write(json.getBytes("UTF-8")); } finally { out.close(); }
+        } catch (Throwable ignored) {}
+    }
+
+    private static String escape(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private static String safeMsg(Throwable t) {
+        String m = t == null ? null : t.getMessage();
+        return m == null ? (t == null ? "unknown" : t.getClass().getSimpleName()) : m;
     }
 
     /** 写下载日志，便于诊断（失败也不影响主流程） */

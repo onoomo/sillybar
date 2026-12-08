@@ -55,6 +55,7 @@ class HomeActivity : Activity() {
 
     private var statusTitle: TextView? = null
     private var statusDetail: TextView? = null
+    private var statusProgress: TextView? = null   // 首次下载实时进度（字符进度条 + 百分比）
     private var statusDot: View? = null
     private var enterBtn: Button? = null
 
@@ -159,6 +160,11 @@ class HomeActivity : Activity() {
         val detail = label(c, 13f, MUTED, false)
         detail.setText("正在读取运行环境…")
         statusDetail = detail
+        // 首次下载实时进度条（仅在下载阶段显示，其余阶段隐藏）
+        val prog = label(c, 12f, ACCENT, false)
+        prog.setPadding(0, dp(8f), 0, 0)
+        prog.setVisibility(View.GONE)
+        statusProgress = prog
     }
 
     private fun refreshStatus() {
@@ -237,6 +243,8 @@ class HomeActivity : Activity() {
         }
         // 后台启动：先删除上次残留的就绪状态，避免误判；再显示「正在启动」
         try { File(runtimeBase, "boot_status.json").delete() } catch (t: Throwable) {}
+        try { File(filesDir, "download_status.json").delete() } catch (t: Throwable) {}
+        statusProgress?.setVisibility(View.GONE)
         statusDot?.setBackground(shape(WARN, 0, 5f))
         statusTitle?.setText("正在启动酒馆")
         statusDetail?.setText("服务在后台启动中，请稍候…")
@@ -280,25 +288,57 @@ class HomeActivity : Activity() {
                 //   点「进入酒馆」切到前台后会由 SPLASH-EARLY 立即显示主界面。
                 if (backendReady) {
                     bootPolling = false
+                    statusProgress?.setVisibility(View.GONE)
                     statusDot?.setBackground(shape(OK, 0, 5f))
                     val bootMs = st.optLong("bootMs", 0)
                     statusTitle?.setText("运行中（启动用时 " + bootMs + " ms）")
                     statusDetail?.setText(runtimeDetail(st))
                     enterBtn?.setText("进入酒馆")
                     startRuntimeTicker(st)
-                } else if (bootAttempts == 40) {
-                    // 约 1 分钟仍未就绪：多半在下载运行环境，提示用户可点按钮查看进度
-                    statusDot?.setBackground(shape(WARN, 0, 5f))
-                    statusTitle?.setText("仍在后台启动")
-                    statusDetail?.setText("首次需联网下载运行环境，可点「进入酒馆」查看进度")
-                    enterBtn?.setText("进入酒馆")
-                    bootHandler.postDelayed(this, 1500)
-                } else if (bootAttempts >= 400) {
-                    // 约 10 分钟兜底停止轮询，避免长期耗电；按钮始终可点
-                    bootPolling = false
-                    enterBtn?.setText("进入酒馆")
                 } else {
-                    bootHandler.postDelayed(this, 1500)
+                    // 后端未就绪：读下载器进度状态，实时显示首次下载百分比
+                    val dl = readDownloadStatus()
+                    val dlState = dl.optString("state", "")
+                    if (dlState == "downloading" || dlState == "merging") {
+                        val pct = if (dlState == "merging") 95 else dl.optInt("pct", 0)
+                        val done = dl.optLong("done", 0)
+                        val total = dl.optLong("total", 1)
+                        val mb = done / 1048576.0
+                        val totalMb = total / 1048576.0
+                        statusDot?.setBackground(shape(WARN, 0, 5f))
+                        if (dlState == "merging") {
+                            statusTitle?.setText("运行环境下载完成，正在校验…")
+                            statusDetail?.setText("即将启动酒馆服务")
+                        } else {
+                            statusTitle?.setText("首次启动 · 正在下载运行环境 " + pct + "%")
+                            statusDetail?.setText(String.format("%.1f / %.1f MB · 2分片×5线程并行", mb, totalMb))
+                        }
+                        statusProgress?.setText(progressBar(pct) + "  " + pct + "%")
+                        statusProgress?.setVisibility(View.VISIBLE)
+                        enterBtn?.setText("进入酒馆（下载中 " + pct + "%）")
+                        bootHandler.postDelayed(this, 1200)
+                    } else if (dlState == "error") {
+                        statusProgress?.setVisibility(View.GONE)
+                        statusDot?.setBackground(shape(DANGER, 0, 5f))
+                        statusTitle?.setText("下载失败")
+                        statusDetail?.setText(dl.optString("label", "请检查网络后重试"))
+                        enterBtn?.setText("进入酒馆")
+                        bootPolling = false
+                    } else if (bootAttempts == 40) {
+                        // 约 1 分钟仍未就绪且无下载状态：提示可点按钮查看进度
+                        statusProgress?.setVisibility(View.GONE)
+                        statusDot?.setBackground(shape(WARN, 0, 5f))
+                        statusTitle?.setText("仍在后台启动")
+                        statusDetail?.setText("首次需联网下载运行环境，可点「进入酒馆」查看进度")
+                        enterBtn?.setText("进入酒馆")
+                        bootHandler.postDelayed(this, 1500)
+                    } else if (bootAttempts >= 400) {
+                        // 约 10 分钟兜底停止轮询，避免长期耗电；按钮始终可点
+                        bootPolling = false
+                        enterBtn?.setText("进入酒馆")
+                    } else {
+                        bootHandler.postDelayed(this, 1500)
+                    }
                 }
             }
         }, 1500)
@@ -319,6 +359,30 @@ class HomeActivity : Activity() {
             }
         } catch (t: Throwable) {}
         return JSONObject()
+    }
+
+    /**
+     * 读取下载器写的实时进度（download_status.json 在 getFilesDir()）。
+     * 下载器 target 位于 getFilesDir()，首页用自身 filesDir 读同一文件。
+     */
+    private fun readDownloadStatus(): JSONObject {
+        try {
+            val f = File(filesDir, "download_status.json")
+            if (f.isFile()) {
+                val txt = f.readText().trim()
+                if (txt.isNotEmpty()) return JSONObject(txt)
+            }
+        } catch (t: Throwable) {}
+        return JSONObject()
+    }
+
+    /** 字符进度条：16 格，◆ 为已完成，◇ 为未完成。 */
+    private fun progressBar(pct: Int): String {
+        val cells = 16
+        val filled = (pct * cells / 100).coerceIn(0, cells)
+        val sb = StringBuilder()
+        for (i in 0 until cells) sb.append(if (i < filled) '◆' else '◇')
+        return sb.toString()
     }
 
     /** 图1副标题：已运行 X 分钟 · 内存 XXX MB / 上限 YYY MB（Node 与 App 同进程，读自身 VmRSS）。 */
