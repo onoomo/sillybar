@@ -15,28 +15,25 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 运行时联网下载器（并发分块 + 双版本）。
- * 支持「精简版(slim)」与「完整版(full)」两种 runtime：
- *  - slim: 只含核心 + 9 个内置扩展，约 41MB
- *  - full: 含全部 15 个内置扩展 + onnx/transformers 本地模型 + jimp/highlight 等依赖，约 81MB
- *
+ * 支持「精简版(slim)」与「完整版(full)」两种 runtime。
  * 版本由 getFilesDir()/runtime_variant.txt 决定（首页写 "full" 或 "slim"）。
  * 两版都落到固定的 runtime_downloaded.zip，MainActivity 解压逻辑无需改动。
  *
- * 【并发】同时下载 6 个分片；每片 12 个 Range 子线程分块，峰值 72 任务。
- * 【抗断流】全局闸门限制同时在飞连接数（MAX_ACTIVE_CONN），避免高并发触发源站限流/连接重置；
- *          每块 sidecar 记录已写字节实现断点续传；镜像轮换 + 指数退避应对瞬时故障。
- * 所有线程内 Throwable 转 IOException 收敛，防闪退。
+ * 【并发】同时下载 4 个分片；每片 8 个 Range 子线程分块，峰值 32 任务。
+ * 【抗断流】全局闸门限制在飞连接数；每块写独立文件、长度即断点（追加写），
+ *          杜绝"多块写同一文件 + sidecar 记录"的状态不同步（旧版 MD5 不符根因）；
+ *          镜像轮换 + 指数退避应对瞬时故障。所有线程内 Throwable 收敛为 IOException。
  */
 public final class RuntimeFetcher {
     private static final String GITEE_ROOT = "https://gitee.com/hotulpa/ST-jianjing/raw/master/packs/";
     private static final String GH_ROOT = "https://raw.githubusercontent.com/onoomo/sillybar/main/packs/";
     private static final int PART_COUNT = 49;
-    private static final int CONCURRENT_PARTS = 6;
-    private static final int CHUNKS_PER_PART = 12;
+    private static final int CONCURRENT_PARTS = 4;
+    private static final int CHUNKS_PER_PART = 8;
     private static final int CONNECT_TIMEOUT = 15000;
     private static final int READ_TIMEOUT = 30000;
-    /** 同时在飞的 HTTP 连接上限：72 任务经闸门排队，实际并发受控，防源站限流断流。 */
-    private static final int MAX_ACTIVE_CONN = 16;
+    /** 同时在飞的 HTTP 连接上限：32 任务经闸门排队，实际并发受控，防源站限流断流。 */
+    private static final int MAX_ACTIVE_CONN = 12;
     private static final Semaphore NET_GATE = new Semaphore(MAX_ACTIVE_CONN);
     /** 单块最大尝试轮数（每轮轮换一个镜像）。 */
     private static final int MAX_ATTEMPTS = 6;
@@ -137,8 +134,14 @@ public final class RuntimeFetcher {
         if (!partsDir.isDirectory() && !partsDir.mkdirs()) {
             throw new IOException("无法创建分片目录: " + partsDir);
         }
+        // 清理上一版遗留的 sidecar（.pos），避免新旧机制混用
+        File[] leftovers = partsDir.listFiles();
+        if (leftovers != null) for (File lf : leftovers) {
+            if (lf.isFile() && lf.getName().endsWith(".pos")) lf.delete();
+        }
 
         // 断点续传：逐片校验精确大小，正确的计入已完成字节，不符的删掉重下。
+        // 注意：块文件 partNNN.cK 独立于分片文件，此处删分片不删块文件，块仍可续传。
         int reused = 0;
         for (int i = 0; i < PART_COUNT; i++) {
             File pf = partFile(partsDir, i);
@@ -186,14 +189,20 @@ public final class RuntimeFetcher {
                     try {
                         futures.get(i).get();
                     } catch (Throwable e) {
-                        log("分块任务异常(已由分片级重试兜底): " + safeMsg(e));
+                        log("分块任务异常(交由拼接/单流兜底): " + safeMsg(e));
                     }
                 }
+                // 按序拼接块文件成分片；任何块不完整则清块走单流整片重下
                 for (Integer idx : batch) {
                     File pf = partFile(partsDir, idx);
                     long expect = expectedPartSize(idx);
-                    if (!pf.isFile() || pf.length() != expect) {
-                        log("分片 " + idx + " 分块下载不完整，改单流重下");
+                    if (pf.isFile() && pf.length() == expect) continue;
+                    try {
+                        assemblePart(idx, partsDir);
+                        log("分片 " + (idx + 1) + "/" + PART_COUNT + " 拼接完成");
+                    } catch (IOException ae) {
+                        log("分片 " + idx + " 拼接失败(" + safeMsg(ae) + ")，改单流重下");
+                        cleanBlockFiles(partsDir, String.format(partPrefix + "%03d", idx));
                         if (pf.isFile()) pf.delete();
                         downloadPartWhole(idx, partsDir);
                     }
@@ -261,9 +270,13 @@ public final class RuntimeFetcher {
         return base + (idx < remainder ? 1 : 0);
     }
 
+    /**
+     * 下载单个分块到独立块文件 partNNN.cK。
+     * 【抗断流核心】块文件长度天然就是断点（0..need），每次从 blockFile.length() 续传、追加写，
+     * 杜绝"多块并发写同一文件 + sidecar 记录"的状态不同步（旧版 MD5 不符根因）。
+     */
     private static void downloadChunk(int idx, int chunk, File partsDir) throws IOException {
         String name = String.format(partPrefix + "%03d", idx);
-        File dst = new File(partsDir, name);
         long expect = expectedPartSize(idx);
         long start = expect * chunk / CHUNKS_PER_PART;
         long end;
@@ -271,25 +284,23 @@ public final class RuntimeFetcher {
         else end = expect * (chunk + 1) / CHUNKS_PER_PART - 1;
         final long need = end - start + 1;
 
-        // 块级断点续传：sidecar 记录本块已成功写入的字节数，断流后从断点续传，不从头重下
-        File posFile = new File(partsDir, name + ".c" + chunk + ".pos");
-        long already = readPos(posFile);
-        if (already < 0 || already > need) already = 0;   // 越界保护
-        final long baseDone = already;
+        File blockFile = new File(partsDir, name + ".c" + chunk);
+        long baseDone = blockFile.isFile() ? blockFile.length() : 0;
+        if (baseDone < 0 || baseDone > need) { blockFile.delete(); baseDone = 0; }
 
         IOException last = null;
-        // 每轮轮换起始镜像：不同块(idx,chunk)起点不同，把连接打散到多源，避免全打 Gitee
         int mirrorCount = mirrors.length;
         int startMirror = (idx * CHUNKS_PER_PART + chunk) % mirrorCount;
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+            long have = blockFile.isFile() ? blockFile.length() : 0;
+            if (have > need) { blockFile.delete(); have = 0; }
+            if (have == need) { doneBytes.addAndGet(need - baseDone); return; } // 上次已下完
+            long curStart = start + have;
+            long remain = need - have;
             String mirror = mirrors[(startMirror + attempt) % mirrorCount];
             String url = mirror + name;
-            long written = readPos(posFile);   // 每轮重读断点（可能上一轮已写入部分）
-            if (written < 0 || written > need) written = 0;
-            long curStart = start + written;
-            long remain = need - written;
             HttpURLConnection c = null;
-            RandomAccessFile raf = null;
+            OutputStream out = null;
             boolean acquired = false;
             try {
                 NET_GATE.acquire();              // 闸门：限制在飞连接数，防源站限流断流
@@ -303,13 +314,8 @@ public final class RuntimeFetcher {
                 int code = c.getResponseCode();
                 if (code != 206 && code != 200) throw new IOException("HTTP " + code);
                 InputStream in = new BufferedInputStream(c.getInputStream(), 1 << 16);
-                raf = new RandomAccessFile(dst, "rw");
-                raf.seek(curStart);
-                byte[] buf = new byte[1 << 16];
-                int n;
-                long got = 0;
+                long skip = 0;
                 if (code == 206) {
-                    // 严格按 Content-Range 校验起点，防服务端忽略 Range 返回整包造成错位
                     String cr = c.getHeaderField("Content-Range");
                     if (cr != null && cr.startsWith("bytes ")) {
                         int dash = cr.indexOf('-');
@@ -317,31 +323,24 @@ public final class RuntimeFetcher {
                         try { s = Long.parseLong(cr.substring(6, dash).trim()); } catch (Throwable ignored) {}
                         if (s >= 0 && s != curStart) throw new IOException("断点校验失败: " + cr);
                     }
-                    while (got < remain && (n = in.read(buf)) > 0) {
-                        int take = (int) Math.min(n, remain - got);
-                        raf.write(buf, 0, take);
-                        got += take;
-                    }
                 } else {
-                    // 源站忽略 Range 返回 200 整包：丢弃前缀到本块起点
-                    long skip = curStart;
-                    while (skip > 0) {
-                        long s = in.skip(skip);
-                        if (s <= 0) { if (in.read() < 0) break; s = 1; }
-                        skip -= s;
-                    }
-                    while (got < remain && (n = in.read(buf)) > 0) {
-                        int take = (int) Math.min(n, remain - got);
-                        raf.write(buf, 0, take);
-                        got += take;
-                    }
+                    skip = curStart; // 源站忽略 Range 返回 200 整包：丢弃前缀到本块起点
                 }
-                if (got != remain) {
-                    writePos(posFile, written + got);   // 记录已写入字节，下次从断点续
-                    throw new IOException("分块连接中断 " + got + "/" + remain + "，已记录断点");
+                while (skip > 0) {
+                    long s = in.skip(skip);
+                    if (s <= 0) { if (in.read() < 0) break; s = 1; }
+                    skip -= s;
                 }
-                // 本块完成
-                if (posFile.isFile()) posFile.delete();
+                out = new BufferedOutputStream(new FileOutputStream(blockFile, true), 1 << 16); // 追加，保留断点
+                byte[] buf = new byte[1 << 16];
+                int n;
+                long got = 0;
+                while (got < remain && (n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    got += n;
+                }
+                out.flush();
+                if (got != remain) throw new IOException("分块连接中断 " + got + "/" + remain + "，已从断点续存");
                 doneBytes.addAndGet(need - baseDone);
                 publishProgress("下载运行环境" + variantLabel);
                 return;
@@ -350,43 +349,61 @@ public final class RuntimeFetcher {
             } catch (Throwable t) {
                 last = new IOException("分块异常: " + safeMsg(t), t);
             } finally {
-                if (raf != null) try { raf.close(); } catch (Throwable ignored) {}
+                if (out != null) try { out.close(); } catch (Throwable ignored) {}
                 if (c != null) c.disconnect();
                 if (acquired) NET_GATE.release();
             }
-            // 指数退避 + 抖动，失败后不立即重试，避免连续冲击源站
             if (attempt < MAX_ATTEMPTS - 1) {
                 long backoffMs = Math.min(150L * (1L << attempt), 2400L) + (long) (Math.random() * 120L);
                 try { Thread.sleep(backoffMs); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
             }
         }
         throw new IOException("分片 " + idx + " 块 " + chunk + " 下载失败(断点 " +
-            readPos(posFile) + "/" + need + "): " + (last == null ? "unknown" : last.getMessage()));
+            (blockFile.isFile() ? blockFile.length() : 0) + "/" + need + "): " +
+            (last == null ? "unknown" : last.getMessage()));
     }
 
-    /** 读取块断点 sidecar；不存在或非法返回 0。 */
-    private static long readPos(File f) {
-        if (!f.isFile()) return 0;
-        DataInputStream in = null;
-        try {
-            in = new DataInputStream(new BufferedInputStream(new FileInputStream(f)));
-            return in.readLong();
-        } catch (Throwable ignored) { return 0; }
-        finally { if (in != null) try { in.close(); } catch (Throwable ignored) {} }
+    /** 单块应有字节数。 */
+    private static long chunkNeed(long expect, int chunk) {
+        long start = expect * chunk / CHUNKS_PER_PART;
+        long end = (chunk == CHUNKS_PER_PART - 1) ? expect - 1 : expect * (chunk + 1) / CHUNKS_PER_PART - 1;
+        return end - start + 1;
     }
 
-    /** 写入块断点 sidecar（原子替换，防写一半损坏）。 */
-    private static void writePos(File f, long pos) {
-        File tmp = new File(f.getAbsolutePath() + ".tmp");
-        DataOutputStream out = null;
+    /** 清理某分片的所有块文件及旧版 sidecar 残留。 */
+    private static void cleanBlockFiles(File dir, String name) {
+        for (int c = 0; c < CHUNKS_PER_PART; c++) {
+            File bf = new File(dir, name + ".c" + c);
+            if (bf.isFile()) bf.delete();
+            File old = new File(dir, name + ".c" + c + ".pos"); // 旧版 sidecar，兼容清理
+            if (old.isFile()) old.delete();
+        }
+    }
+
+    /** 按序拼接块文件成分片文件，校验大小，成功后清理块文件。 */
+    private static void assemblePart(int idx, File partsDir) throws IOException {
+        String name = String.format(partPrefix + "%03d", idx);
+        File dst = new File(partsDir, name);
+        long expect = expectedPartSize(idx);
+        OutputStream out = new BufferedOutputStream(new FileOutputStream(dst), 1 << 16);
         try {
-            out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(tmp)));
-            out.writeLong(pos);
-            out.close(); out = null;
-            if (f.exists()) f.delete();
-            tmp.renameTo(f);
-        } catch (Throwable ignored) {}
-        finally { if (out != null) try { out.close(); } catch (Throwable ignored) {} }
+            byte[] buf = new byte[1 << 16];
+            for (int c = 0; c < CHUNKS_PER_PART; c++) {
+                File bf = new File(partsDir, name + ".c" + c);
+                long need = chunkNeed(expect, c);
+                if (!bf.isFile() || bf.length() != need) {
+                    throw new IOException("块 " + c + " 不完整(" +
+                        (bf.isFile() ? bf.length() : -1) + "!=" + need + ")");
+                }
+                InputStream in = new BufferedInputStream(new FileInputStream(bf), 1 << 16);
+                try { int n; while ((n = in.read(buf)) > 0) out.write(buf, 0, n); }
+                finally { in.close(); }
+            }
+        } finally { out.close(); }
+        if (dst.length() != expect) {
+            throw new IOException("分片拼接大小异常(" + dst.length() + "!=" + expect + ")");
+        }
+        cleanBlockFiles(partsDir, name);
     }
 
     private static void downloadPartWhole(int idx, File partsDir) throws IOException {
@@ -419,11 +436,7 @@ public final class RuntimeFetcher {
                     while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
                 } finally { in.close(); fo.close(); }
                 if (dst.length() != expect) throw new IOException("分片大小异常(" + dst.length() + "!=" + expect + ")");
-                // 单流整片重下成功：清除该片所有块断点 sidecar，避免残留
-                for (int c2 = 0; c2 < CHUNKS_PER_PART; c2++) {
-                    File pf = new File(partsDir, name + ".c" + c2 + ".pos");
-                    if (pf.isFile()) pf.delete();
-                }
+                cleanBlockFiles(partsDir, name);   // 单流整片重下成功：清除该片所有块文件
                 doneBytes.addAndGet(expect - before);
                 publishProgress("下载运行环境" + variantLabel);
                 log("分片 " + (idx + 1) + "/" + PART_COUNT + " 完成(单流)");

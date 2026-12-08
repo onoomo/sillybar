@@ -122,7 +122,7 @@ class HomeActivity : Activity() {
         sc.setBackgroundColor(BG)
         val root = LinearLayout(this)
         root.setOrientation(LinearLayout.VERTICAL)
-        root.setPadding(dp(20f), dp(28f), dp(20f), dp(40f))
+        root.setPadding(dp(20f), dp(14f), dp(20f), dp(40f))
         // 注意：真机 ScrollView 继承 FrameLayout，没有 ScrollView$LayoutParams 这个内部类，
         // 用编译 stub 里的它会生成运行时不存在的类引用导致启动即崩。统一用 ViewGroup.LayoutParams。
         sc.addView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -131,7 +131,7 @@ class HomeActivity : Activity() {
         // 窗口背景跟随首页明暗：消除 fullscreen + 挖孔区透出的黑色顶栏（主题默认 bg 为深色）
         SystemBridge.setWindowBgColor(this, BG)
         // 安卓13+挖孔屏：在沉浸背景之上，把内容顶边下移到挖孔安全区，logo/标题/状态卡不被摄像头遮挡
-        SystemBridge.applyCutoutInset(root, dp(28f))
+        SystemBridge.applyCutoutInset(root, dp(14f))
 
         // 首页是启动入口：把下载器用的 filesDir 版本标记同步到 runtimeBase，
         // 确保所有从 runtimeBase 派生路径的组件（MainActivity/备份桥/开关）选对独立目录。
@@ -668,7 +668,7 @@ class HomeActivity : Activity() {
                             statusDetail?.setText("即将启动酒馆服务")
                         } else {
                             statusTitle?.setText("首次启动 · 正在下载运行环境 " + pct + "%")
-                            statusDetail?.setText(String.format("%.1f / %.1f MB · 6分片×12线程·断点续传", mb, totalMb))
+                            statusDetail?.setText(String.format("%.1f / %.1f MB · 4分片×8线程·断点续传", mb, totalMb))
                         }
                         statusProgress?.setText(progressBar(pct) + "  " + pct + "%")
                         statusProgress?.setVisibility(View.VISIBLE)
