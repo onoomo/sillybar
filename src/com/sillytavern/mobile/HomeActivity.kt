@@ -211,8 +211,8 @@ class HomeActivity : Activity() {
     private var runtimeVariantText: TextView? = null   // 标题右侧「当前：xx版」
     private var slimStateText: TextView? = null        // 精简版条目状态
     private var fullStateText: TextView? = null        // 完整版条目状态
-    private var slimMultiBtn: Button? = null           // 使用中条目的「多开」按钮
-    private var fullMultiBtn: Button? = null
+    private var slimMultiBtn: View? = null           // 使用中条目的「多开」文字按钮（用 View 避免 Button 默认最小高度撑大）
+    private var fullMultiBtn: View? = null
 
     /** 读取已安装/目标版本：优先 runtime_variant_done.txt，其次两个位置的 runtime_variant.txt。 */
     private fun currentVariant(): String {
@@ -260,8 +260,8 @@ class HomeActivity : Activity() {
 
         divider(c)
 
-        slimStateText = addVariantOption(c, "精简版", "约 41MB · 核心功能 + 9 个扩展", "slim")
-        fullStateText = addVariantOption(c, "完整版", "约 81MB · 15 个扩展 + 本地模型 + 语音依赖", "full")
+        slimStateText = addVariantOption(c, "精简版", "约 41MB · 核心功能 + 8 个扩展", "slim")
+        fullStateText = addVariantOption(c, "完整版", "约 81MB · 14 个扩展 + 本地模型 + 语音依赖", "full")
 
         val d = label(c, 11f, MUTED, false)
         d.setText("点「多开」可新增多个自定名字的独立实例，各自角色卡/聊天记录互不干扰；切换后请完全退出应用再打开。")
@@ -297,16 +297,15 @@ class HomeActivity : Activity() {
         val s = label(left, 11f, MUTED, false)
         s.setText(desc)
 
-        // 「多开」按钮：紧凑文字按钮，跟状态放在右上角同一水平线，不额外下坠
-        val multi = Button(this)
+        // 「多开」：用 TextView 做纯文字按钮（Button 有系统默认最小高度≈48dp，撑得很大）
+        val multi = TextView(this)
         multi.setText("多开")
-        multi.setAllCaps(false)
-        multi.setStateListAnimator(null)
-        multi.setElevation(0f)
-        multi.setTextSize(11f)
+        multi.setTextSize(12f)
         multi.setTextColor(ACCENT)
-        multi.setBackground(pressable(CARD, HAIRLINE, 7f))
-        multi.setPadding(dp(8f), dp(1f), dp(8f), dp(1f))
+        multi.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        multi.setBackground(pressable(CARD, HAIRLINE, 6f))
+        multi.setPadding(dp(9f), dp(3f), dp(9f), dp(3f))
+        multi.setClickable(true)
         multi.setOnClickListener(View.OnClickListener { showInstanceManager() })
         if (key == "slim") slimMultiBtn = multi else fullMultiBtn = multi
 
@@ -425,7 +424,7 @@ class HomeActivity : Activity() {
             val existing = allInstances().any { it.name == name }
             if (existing) { toast("已有同名实例"); return@inputSheet }
             sheet("选择运行环境", "「" + name + "」基于哪个版本？\n精简约41MB，完整约81MB（含本地模型与语音）。",
-                arrayOf("精简版 · 核心+9扩展", "完整版 · 15扩展+本地模型+语音"), -1) { w ->
+                arrayOf("精简版 · 核心+8扩展", "完整版 · 14扩展+本地模型+语音"), -1) { w ->
                 val variant = if (w == 1) "full" else "slim"
                 val id = RuntimePaths.createInstance(runtimeBase, name, variant)
                 if (id == null) { toast("创建失败"); return@sheet }
@@ -455,8 +454,8 @@ class HomeActivity : Activity() {
         val slimTip = if (hasCachedVariant("slim")) "（已缓存·秒切）" else "（需下载）"
         val fullTip = if (hasCachedVariant("full")) "（已缓存·秒切）" else "（需下载）"
         val opts = arrayOf(
-            (if (now == "slim") "✓ " else "") + "精简版 · 核心+9扩展 " + slimTip,
-            (if (now == "full") "✓ " else "") + "完整版 · 15扩展+本地模型+语音 " + fullTip
+            (if (now == "slim") "✓ " else "") + "精简版 · 核心+8扩展 " + slimTip,
+            (if (now == "full") "✓ " else "") + "完整版 · 14扩展+本地模型+语音 " + fullTip
         )
         val msg = "切换后需完全退出应用再打开。已缓存的版本可直接使用；未缓存的版本会自动下载。\n角色卡、聊天记录等数据不会丢失。"
         sheet("切换运行环境", msg, opts, -1) { which ->
