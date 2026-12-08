@@ -200,30 +200,18 @@ class HomeActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT, 8))
     }
 
-    /**
-     * 打开 MainActivity。FLAG_ACTIVITY_REORDER_TO_FRONT 复用后台实例，不重启 Node。
-     * 「进入酒馆立刻就是主界面」关键：后端 HTTP 200（ready）时 WebView 首屏可能还没完成，
-     * 此时直接切过去会看到加载画面。这里以 uiReady（onPageFinished + setContentView）为准：
-     *  - 界面已就绪 → 立即切过去，直接看到酒馆主界面；
-     *  - 仅后端就绪 → 不立即切，显示「界面加载中」并轮询等待 uiReady 后自动进入；
-     *  - 尚未就绪（首次下载/启动中）→ 直接切过去看启动进度。
-     */
+    /** 打开 MainActivity：点击立即切到前台（复用后台实例），不做任何等待，避免进入慢。 */
+    private var lastEnterClick = 0L
     private fun openTavern() {
-        val st = readBootStatus()
-        val backendReady = st.optInt("ready", 0) == 1
-        val uiReady = st.optInt("uiReady", 0) == 1
-        if (backendReady && !uiReady) {
-            // 后端已起、界面未就绪：等首屏完成后再切，避免看到加载画面
-            enterBtn?.setText("界面加载中…")
-            statusTitle?.setText("酒馆界面加载中…")
-            statusDetail?.setText("服务已就绪，正在显示主界面，请稍候")
-            waitUiThenEnter()
-            return
-        }
+        val now = System.currentTimeMillis()
+        // 防连点：3 秒内只响应一次。MainActivity 在后台启动过程中被反复 REORDER_TO_FRONT，
+        // 会重复触发 onCreate / 抢端口，导致第二次点击闪退。
+        if (now - lastEnterClick < 3000) return
+        lastEnterClick = now
         doOpenTavern()
     }
 
-    /** 真正把 MainActivity 切到前台（复用后台实例）。 */
+    /** 真正把 MainActivity 切到前台（复用后台实例，不重启 Node）。 */
     private fun doOpenTavern() {
         try {
             val intent = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
@@ -232,25 +220,6 @@ class HomeActivity : Activity() {
         } catch (t: Throwable) {
             toast("启动失败：${t.message}")
         }
-    }
-
-    /** 轮询 boot_status.json 的 uiReady，首屏就绪后自动进入酒馆（最多等约 8 秒）。 */
-    private fun waitUiThenEnter() {
-        val begin = System.currentTimeMillis()
-        bootHandler.postDelayed(object : Runnable {
-            override fun run() {
-                val st = readBootStatus()
-                if (st.optInt("uiReady", 0) == 1) {
-                    doOpenTavern()
-                } else if (st.optInt("ready", 0) == 1 && System.currentTimeMillis() - begin < 8000) {
-                    // 后端就绪、界面仍未完成，继续等首屏
-                    bootHandler.postDelayed(this, 500)
-                } else {
-                    // 超时兜底 / 后端被重启：直接进入，避免卡住点击
-                    doOpenTavern()
-                }
-            }
-        }, 500)
     }
 
     // ================= 后台自动启动 =================
@@ -303,7 +272,13 @@ class HomeActivity : Activity() {
                 if (!bootPolling) return
                 bootAttempts++
                 val st = readBootStatus()
-                if (st.optInt("ready", 0) == 1 && st.optInt("uiReady", 0) == 1) {
+                val backendReady = st.optInt("ready", 0) == 1
+                val uiReady = st.optInt("uiReady", 0) == 1
+                val readyAt = st.optLong("at", 0)
+                // 超时兜底：后端就绪超过 5 秒仍未写 uiReady（如 onPageFinished 未触发），
+                // 也当界面就绪处理，避免状态永远卡在「界面加载中」
+                val uiTimedOut = readyAt > 0 && System.currentTimeMillis() - readyAt > 5000
+                if (backendReady && (uiReady || uiTimedOut)) {
                     // 后端 AND WebView 首屏都就绪（uiReady 由 onPageFinished 写入），
                     // 此时点「进入酒馆」才会立刻显示主界面，而不是加载画面。
                     bootPolling = false
@@ -313,7 +288,7 @@ class HomeActivity : Activity() {
                     statusDetail?.setText(runtimeDetail(st))
                     enterBtn?.setText("进入酒馆")
                     startRuntimeTicker(st)
-                } else if (st.optInt("ready", 0) == 1) {
+                } else if (backendReady) {
                     // 后端已起、界面首屏未完成：不显示「运行中」，继续轮询
                     statusDot?.setBackground(shape(WARN, 0, 5f))
                     statusTitle?.setText("酒馆界面加载中…")
