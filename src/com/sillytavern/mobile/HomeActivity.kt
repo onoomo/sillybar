@@ -58,6 +58,7 @@ class HomeActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashLogger()
         val base: File = try {
             getExternalFilesDir(null) ?: File("/sdcard/Android/data/com.sillytavern.mobile/files")
         } catch (t: Throwable) {
@@ -550,6 +551,33 @@ class HomeActivity : Activity() {
             b.setNegativeButton("取消", null)
             b.show()
         }
+    }
+
+    /** 首页阶段的自带崩溃捕获：把堆栈写到 Download，方便定位闪退。 */
+    private fun installCrashLogger() {
+        try {
+            val prev = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { t, e ->
+                try {
+                    val sw = java.io.StringWriter()
+                    val pw = java.io.PrintWriter(sw)
+                    e.printStackTrace(pw)
+                    pw.flush()
+                    val body = "Thread=" + t.name + "\n" + sw.toString()
+                    for (p in arrayOf(
+                        "/sdcard/Download/home_crash.txt",
+                        "/storage/emulated/0/Download/home_crash.txt")) {
+                        try {
+                            val f = File(p)
+                            f.parentFile?.mkdirs()
+                            f.writeText(body)
+                            break
+                        } catch (ignored: Throwable) {}
+                    }
+                } catch (ignored: Throwable) {}
+                try { prev?.uncaughtException(t, e) } catch (ignored: Throwable) {}
+            }
+        } catch (ignored: Throwable) {}
     }
 
     // ================= 界面开关 =================
