@@ -679,7 +679,7 @@ function inject(popup) {
     hint.style.cssText = 'font-size:11px;opacity:.65;margin-top:8px;line-height:1.4;';
     hint.textContent = '开关/账号/密码保存后即时生效，无需重启。端口改动需重启本应用后生效；若自定义端口被其他程序占用，将自动改用随机端口避免冲突。';
     lan.body.appendChild(hint);
-    root.appendChild(lan.wrap);
+    // [已移到原生首页] root.appendChild(lan.wrap);
 
     // ===== 分栏 4：导入与导出（整机数据备份 / 恢复）=====
     var bk = makeFold('__st_backup', '导入与导出', true);

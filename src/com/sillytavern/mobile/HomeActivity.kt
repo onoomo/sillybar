@@ -80,6 +80,7 @@ class HomeActivity : Activity() {
         buildStatus(root)
         buildEnter(root)
         buildDataSection(root)
+        buildLanSection(root)
         buildUiSection(root)
         buildOptimizeSection(root)
         buildFoxSection(root)
@@ -180,6 +181,113 @@ class HomeActivity : Activity() {
     }
 
     // ---------------- 界面开关 ----------------
+    // ---------------- 局域网访问 ----------------
+    private fun buildLanSection(root: LinearLayout) {
+        heading(root, "局域网访问 (LAN)")
+        val c = card(root, 0)
+        listRow(c, "局域网设置（开关 / 账号 / 端口）", INK) { openLanMenu() }
+    }
+
+    /** 读取 lan-access.json：{enabled,username,password} */
+    private fun readLanJson(): JSONObject {
+        try {
+            val f = File(runtimeBase, "lan-access.json")
+            if (f.isFile()) {
+                val txt = f.readText().trim()
+                if (!txt.isEmpty()) return JSONObject(txt)
+            }
+        } catch (t: Throwable) {}
+        return JSONObject()
+    }
+
+    /** 端口存在 MainActivity 的私有 prefs（getPreferences(0) → 文件名 "MainActivity"） */
+    private fun readLanPort(): Int {
+        return try {
+            getSharedPreferences("MainActivity", MODE_PRIVATE).getInt("customPort", 0)
+        } catch (t: Throwable) { 0 }
+    }
+
+    private fun openLanMenu() {
+        val j = readLanJson()
+        val enabled = j.optBoolean("enabled", false)
+        val user = j.optString("username", "admin")
+        val pass = j.optString("password", "")
+        val port = readLanPort()
+
+        val box = LinearLayout(this)
+        box.setOrientation(LinearLayout.VERTICAL)
+        box.setPadding(dp(6f), dp(6f), dp(6f), 0)
+
+        val sw = Switch(this)
+        sw.setText("开启局域网访问")
+        sw.setTextSize(16f)
+        sw.setTextColor(INK)
+        sw.setPadding(0, dp(8f), 0, dp(8f))
+        sw.setChecked(enabled)
+        box.addView(sw, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+
+        val etUser = EditText(this)
+        etUser.setHint("用户名（默认 admin）")
+        etUser.setText(user)
+        etUser.setTextSize(15f)
+        etUser.setTextColor(INK)
+        box.addView(etUser, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 4))
+
+        val etPass = EditText(this)
+        etPass.setHint("密码")
+        etPass.setText(pass)
+        etPass.setTextSize(15f)
+        etPass.setTextColor(INK)
+        box.addView(etPass, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 4))
+
+        val etPort = EditText(this)
+        etPort.setHint("端口 1-65535（0=自动随机）")
+        etPort.setText(if (port > 0) port.toString() else "")
+        etPort.setInputType(InputType.TYPE_CLASS_NUMBER)
+        etPort.setTextSize(15f)
+        etPort.setTextColor(INK)
+        box.addView(etPort, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 4))
+
+        val tip = label(box, 12f, MUTED, false)
+        tip.setText("账号/开关进入酒馆后即时生效；端口改动需重启应用生效。")
+        tip.setPadding(dp(2f), dp(6f), dp(2f), 0)
+
+        val b = AlertDialog.Builder(this)
+        b.setTitle("局域网访问 (LAN)")
+        b.setView(box)
+        b.setPositiveButton("保存", DialogInterface.OnClickListener { _, _ ->
+            try {
+                val en = sw.isChecked()
+                val u = etUser.getText().toString().trim()
+                val p = etPass.getText().toString()
+                val portRaw = etPort.getText().toString().trim()
+                val portNum = if (portRaw.isEmpty()) 0 else portRaw.toInt()
+                if (en && (u.isEmpty() || p.isEmpty())) {
+                    toast("开启局域网需填写用户名和密码")
+                    return@OnClickListener
+                }
+                if (portNum < 0 || portNum > 65535) {
+                    toast("端口须为 0-65535")
+                    return@OnClickListener
+                }
+                val json = "{\"enabled\":" + en + ",\"username\":\"" + esc(u) +
+                    "\",\"password\":\"" + esc(p) + "\"}"
+                File(runtimeBase, "lan-access.json").writeText(json)
+                getSharedPreferences("MainActivity", MODE_PRIVATE)
+                    .edit().putInt("customPort", portNum).apply()
+                toast("已保存，端口改动需重启应用生效")
+            } catch (t: Throwable) { toast("保存失败：${t.message}") }
+        })
+        b.setNegativeButton("取消", null)
+        b.show()
+    }
+
+    private fun esc(s: String): String = s.replace("\\", "\\\\").replace("\"", "\\\"")
+
     private fun buildUiSection(root: LinearLayout) {
         heading(root, "界面开关")
         val c = card(root, 0)
