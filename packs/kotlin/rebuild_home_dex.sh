@@ -50,8 +50,8 @@ echo "=== 3/3 校验并落盘 ==="
 if strings "$TMP/dex/classes.dex" | grep -q 'ScrollView\$LayoutParams'; then
   echo "ERROR: dex 仍引用不存在的 ScrollView\$LayoutParams，请检查源码"; exit 1
 fi
-for c in 'ViewGroup\$LayoutParams' 'CompoundButton\$OnCheckedChangeListener' 'StateListAnimator'; do
-  strings "$TMP/dex/classes.dex" | grep -q "$c" || { echo "WARN: 未找到预期引用 $c"; }
+for c in 'ViewGroup$LayoutParams' 'CompoundButton$OnCheckedChangeListener' 'StateListAnimator'; do
+  strings "$TMP/dex/classes.dex" | grep -Fq "$c" || { echo "WARN: 未找到预期引用 $c"; }
 done
 cp "$TMP/dex/classes.dex" "$OUT"
 echo "完成: $OUT ($(stat -c%s "$OUT") bytes, MD5 $(md5sum "$OUT" | awk '{print $1}'))"
