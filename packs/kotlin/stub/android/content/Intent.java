@@ -4,6 +4,7 @@ public class Intent {
   public Intent(Context c, Class<?> cls) {}
   public Intent(String action) {}
   public Intent setData(android.net.Uri data) { return this; }
+  public Intent setPackage(String pkg) { return this; }
   public Intent addFlags(int flags) { return this; }
   public static final String ACTION_VIEW = "android.intent.action.VIEW";
   public static final String ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS = "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS";

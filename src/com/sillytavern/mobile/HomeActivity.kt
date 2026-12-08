@@ -648,7 +648,32 @@ class HomeActivity : Activity() {
         val c = card(root, 0)
         listRow(c, "角色并发数", INK) { openConcurrencyMenu() }
         divider(c)
-        listRow(c, "外置浏览器启动", INK) { openExternalMenu() }
+        externalBrowserRow(c)
+    }
+
+    /** 外置浏览器启动：整行点击直接用系统浏览器打开酒馆；右侧 ⚙ 设置目标包名。 */
+    private fun externalBrowserRow(parent: LinearLayout) {
+        val r = row(parent, 0)
+        r.setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
+        r.setBackground(pressable(CARD, 0, 10f))
+        r.setClickable(true)
+        r.setOnClickListener(View.OnClickListener { launchExternalNow() })
+        val t = label(r, 15f, INK, false)
+        t.setText("外置浏览器启动（点击直接跳转）")
+        t.setLayoutParams(LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val gear = Button(this)
+        gear.setText("⚙ 设置包名")
+        gear.setAllCaps(false)
+        gear.setStateListAnimator(null)
+        gear.setElevation(0f)
+        gear.setTextSize(13f)
+        gear.setTextColor(ACCENT)
+        gear.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD))
+        gear.setBackground(pressable(CARD, HAIRLINE, 12f))
+        gear.setOnClickListener(View.OnClickListener { showBrowserPkgEditor() })
+        r.addView(gear, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            dp(44f)))
     }
 
     // ---------------- Foxium ----------------
@@ -839,26 +864,49 @@ class HomeActivity : Activity() {
     }
 
     // ================= 外置浏览器 =================
-    private fun openExternalMenu() {
+    /** 当前酒馆地址：从 boot_status.json 读端口，缺省 8190。 */
+    private fun currentTavernUrl(): String {
+        val port = try { readBootStatus().optInt("port", 8190) } catch (t: Throwable) { 8190 }
+        return "http://127.0.0.1:" + port + "/"
+    }
+
+    /** 整行点击：立即用系统浏览器打开酒馆（按已设置的包名定向）。 */
+    private fun launchExternalNow() {
         ui.post {
-            try {
-                val on = parse(bridge!!.getExternalBrowser()).optBoolean("on", false)
-                val opts = arrayOf(
-                    if (on) "关闭（恢复内置浏览器）" else "开启（启动用系统浏览器）",
-                    "立即用系统浏览器打开酒馆")
-                val b = AlertDialog.Builder(this)
-                b.setTitle("外置浏览器")
-                b.setMessage(if (on) "当前：已开启" else "当前：未开启")
-                b.setItems(opts, DialogInterface.OnClickListener { _, which ->
-                    try {
-                        val r = if (which == 0) parse(bridge!!.setExternalBrowser(!on))
-                                else parse(bridge!!.openExternalBrowserNow("http://127.0.0.1:8190/"))
-                        toast(r.optString("msg", ""))
-                    } catch (t: Throwable) { toast("操作失败：${t.message}") }
-                })
-                b.setNegativeButton("取消", null)
-                b.show()
-            } catch (t: Throwable) { toast("读取失败：${t.message}") }
+            try { bridge!!.setExternalBrowser(true) } catch (t: Throwable) {}
+            val pkg = try { parse(bridge!!.getBrowserPackage()).optString("pkg", "") } catch (t: Throwable) { "" }
+            val url = currentTavernUrl()
+            val result = try { parse(bridge!!.openExternalBrowserNow(url)) } catch (t: Throwable) { null }
+            val ok = result?.optBoolean("ok", false) ?: false
+            val msg = if (ok) "已用系统浏览器打开酒馆" + (if (pkg.isNotEmpty()) "\n包名：$pkg" else "\n（系统默认浏览器）")
+                      else "打开失败：" + (result?.optString("msg", "未知错误") ?: "桥调用异常")
+            sheet("外置浏览器", msg, arrayOf("知道了"), -1) { }
+        }
+    }
+
+    /** ⚙ 设置目标浏览器包名（默认空＝系统默认）。 */
+    private fun showBrowserPkgEditor() {
+        ui.post {
+            val cur = try { parse(bridge!!.getBrowserPackage()).optString("pkg", "") } catch (t: Throwable) { "" }
+            val et = EditText(this)
+            et.setHint("如 com.android.chrome（留空=系统默认）")
+            et.setInputType(InputType.TYPE_CLASS_TEXT)
+            et.setText(cur)
+            val b = AlertDialog.Builder(this)
+            b.setTitle("浏览器包名")
+            b.setMessage("填写目标浏览器包名后，点「外置浏览器启动」会定向打开它。留空则用系统默认浏览器。")
+            b.setView(et)
+            b.setPositiveButton("保存", DialogInterface.OnClickListener { _, _ ->
+                val pkg = et.getText().toString().trim()
+                try {
+                    val r = parse(bridge!!.setBrowserPackage(pkg))
+                    sheet("浏览器包名", r.optString("msg", "已保存"), arrayOf("知道了"), -1) { }
+                } catch (t: Throwable) {
+                    sheet("浏览器包名", "保存失败：${t.message}", arrayOf("知道了"), -1) { }
+                }
+            })
+            b.setNegativeButton("取消", null)
+            b.show()
         }
     }
 
