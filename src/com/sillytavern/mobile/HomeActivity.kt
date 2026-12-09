@@ -116,7 +116,6 @@ class HomeActivity : Activity() {
             File("/sdcard/Android/data/com.sillytavern.mobile/files")
         }
         runtimeBase = base
-        bridge = BackupBridge(base)
         prefs = getSharedPreferences("home", MODE_PRIVATE)
         // 首页明暗模式：建 UI 前按偏好选色板，所有颜色常量随之切换
         applyPalette(prefs?.getBoolean("home_dark", false) ?: false)
@@ -141,6 +140,10 @@ class HomeActivity : Activity() {
         syncVariantMark()
         // 多开：初始化实例注册表（默认精简/完整两条，复用现有目录，老数据不丢）
         RuntimePaths.ensureRegistry(runtimeBase)
+        // 关键：bridge 的 runtimeDir 在构造时按 active_instance.txt 一次性固定，
+        // 必须在标记同步与实例注册表就绪之后才构造，否则切换版本/实例后重启，
+        // 扩展面板/导入导出/开关会读到旧目录（扩展不跟着切的根因）。
+        bridge = BackupBridge(base)
 
         buildBrand(root)
         buildStatus(root)
@@ -1311,7 +1314,10 @@ class HomeActivity : Activity() {
         val t = label(box, 19f, INK, true)
         t.setText("扩展管理")
         val sub = label(box, 12f, MUTED, false)
-        sub.setText("点扩展可强制删除（重启生效）· 删除前自动备份。含无开关的内置功能扩展，故比酒馆面板所列更多。")
+        // 每个版本/实例是独立目录，扩展各自独立：切换后此处列的就是当前实例自己的扩展
+        val curId = RuntimePaths.activeId(runtimeBase)
+        val curName = if (curId != null && curId.isNotEmpty()) activeInstanceName(curId) else currentVariant()
+        sub.setText("当前：" + curName + "（独立目录）· 点扩展可强制删除（重启生效）· 删除前自动备份。含无开关的内置功能扩展，故比酒馆面板所列更多。")
         sub.setPadding(0, dp(6f), 0, dp(6f))
 
         val sv = ScrollView(this)
