@@ -6,6 +6,8 @@ public class Intent {
   public Intent setData(android.net.Uri data) { return this; }
   public Intent setPackage(String pkg) { return this; }
   public Intent addFlags(int flags) { return this; }
+  public Intent putExtra(String name, boolean value) { return this; }
+  public Intent putExtra(String name, String value) { return this; }
   public static final String ACTION_VIEW = "android.intent.action.VIEW";
   public static final String ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS = "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS";
   public static final String ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS";

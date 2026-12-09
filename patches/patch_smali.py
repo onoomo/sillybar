@@ -228,10 +228,19 @@ def main():
     invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
 '''
     oc_new = '''.method protected onCreate(Landroid/os/Bundle;)V
-    .locals 2
+    .locals 4
 
     .line 149
     invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
+
+    # [SILENT-BOOT] 读取后台静默启动标记：首页后台拉起只为跑 Node，不显示 logo/UI。
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getIntent()Landroid/content/Intent;
+    move-result-object v0
+    const-string v1, "silent_boot"
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->getBooleanExtra(Ljava/lang/String;Z)Z
+    move-result v0
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->silentBoot:Z
 
     # [FIX-A] install crash logger (writes stack trace to /sdcard/Download/sillybar_crash.txt)
     invoke-static {}, Lcom/sillytavern/mobile/CrashLogger;->install()V
@@ -244,6 +253,45 @@ def main():
     else:
         print("[warn] onCreate anchor not found for crash logger")
 
+    # 2.6) [SILENT-BOOT] 声明 silentBoot 字段：后台静默启动（跑 Node 不显示 UI）。
+    if '.field private silentBoot:Z' not in s:
+        FIELD_ANCHOR = '.field private volatile browserAttached:Z'
+        if FIELD_ANCHOR in s:
+            s = s.replace(FIELD_ANCHOR,
+                          FIELD_ANCHOR + '\n.field private silentBoot:Z', 1)
+            print("[ok] silentBoot field declared")
+        else:
+            print("[warn] silentBoot field anchor not found")
+    else:
+        print("[skip] silentBoot field already declared")
+
+    # 2.7) [SILENT-BOOT] Node 就绪、即将显示 WebView 时恢复窗口背景为不透明。
+    #   静默启动把窗口设成了透明（用户看不到它），但用户点「进入酒馆」复用同一
+    #   MainActivity 时必须恢复正常背景，否则 WebView 加载期间会透出桌面/首页。
+    SHOWBROWSER_HEAD = '''.method private showBrowser()V
+    .locals 7
+
+    .line 1177
+    new-instance v0, Landroid/webkit/WebView;'''
+    SHOWBROWSER_HEAD_NEW = '''.method private showBrowser()V
+    .locals 7
+
+    # [SILENT-BOOT] 显示 WebView 前恢复不透明窗口背景（撤销静默透明）。
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
+    move-result-object v5
+    const/4 v6, 0x0
+    invoke-virtual {v5, v6}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+
+    .line 1177
+    new-instance v0, Landroid/webkit/WebView;'''
+    if 'setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V' in s:
+        print("[skip] showBrowser window restore already injected")
+    elif s.count(SHOWBROWSER_HEAD) == 1:
+        s = s.replace(SHOWBROWSER_HEAD, SHOWBROWSER_HEAD_NEW, 1)
+        print("[ok] showBrowser window restore injected")
+    else:
+        print("[warn] showBrowser head anchor not found (count=%d)" % s.count(SHOWBROWSER_HEAD))
+
     # 3.8) [BOOT-STATUS] 首页后台自动启动状态桥：
     #      onCreate 里 showLoading 之后标记启动时刻；HTTP 200 就绪时标记就绪。
     #      首页读 boot_status.json 取代 socket 探测，并精确显示「启动用时」。
@@ -253,7 +301,21 @@ def main():
 '''
     BS_START_NEW = '''    const-string p1, "\\u6b63\\u5728\\u521d\\u59cb\\u5316..."
 
+    # [SILENT-BOOT] 后台静默启动：跳过 logo 闪屏，窗口设为透明，用户看不到 MainActivity。
+    #   仅当从首页 launchRuntimeBackground 拉起（带 silent_boot extra）时走这里。
+    #   用户主动点「进入酒馆」不带该 extra，仍正常显示 showLoading logo。
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->silentBoot:Z
+    if-eqz v0, :sb_not_silent
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
+    move-result-object v0
+    new-instance v1, Landroid/graphics/drawable/ColorDrawable;
+    const/4 v2, 0x0
+    invoke-direct {v1, v2}, Landroid/graphics/drawable/ColorDrawable;-><init>(I)V
+    invoke-virtual {v0, v1}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+    goto :sb_skip_loading
+    :sb_not_silent
     invoke-direct {p0, p1}, Lcom/sillytavern/mobile/MainActivity;->showLoading(Ljava/lang/String;)V
+    :sb_skip_loading
 
     # [BOOT-STATUS] 标记启动时刻（供首页计算启动用时）
     invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;

@@ -820,6 +820,10 @@ class HomeActivity : Activity() {
         try {
             val i = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
             i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            // [SILENT-BOOT] 后台拉起只为跑 Node，不做任何 UI：MainActivity 读到该标记后
+            //   跳过 logo 闪屏 + 透明窗口，杜绝"切版本/后台启动时 logo 闪一下"。
+            //   用户主动点「进入酒馆」走 doOpenTavern（不带此标记），仍正常显示 WebView。
+            i.putExtra("silent_boot", true)
             startActivity(i)
         } catch (t: Throwable) {
             // 启动失败则恢复常规状态，并允许下次重试拉起
