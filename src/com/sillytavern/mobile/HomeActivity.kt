@@ -181,8 +181,9 @@ class HomeActivity : Activity() {
         refreshStatus()
 
         // 首次进入首页：按开关决定「直接进入酒馆」还是「后台自动启动服务后停在首页」。
+        // [PERF-BOOT] 300ms→80ms：仅用于等首帧布局完成，80ms 足够，缩短冷启动预热总时长。
         if (savedInstanceState == null) {
-            ui.postDelayed({ maybeAutoStart() }, 300)
+            ui.postDelayed({ maybeAutoStart() }, 80)
         }
     }
 
@@ -1032,7 +1033,8 @@ class HomeActivity : Activity() {
         //   停止服务(stoppedMark) / 弹目录(dirMark) / 未下载 三个分支已在上方 return，
         //   不会走到这里，因此「停止服务不自动重启、不自动进前台」语义保持不变。
         if (!runtimeLaunched) {
-            ui.postDelayed({ try { launchRuntimeBackground() } catch (t: Throwable) {} }, 300)
+            // [PERF-BOOT] 300ms→60ms：这里的过渡状态无需长等，缩短进入后台预热的启动延迟。
+            ui.postDelayed({ try { launchRuntimeBackground() } catch (t: Throwable) {} }, 60)
         }
     }
 
@@ -1156,7 +1158,8 @@ class HomeActivity : Activity() {
                         statusTitle?.setText("正在启动酒馆")
                         statusDetail?.setText("前端正在预热，请稍候…")
                         enterBtn?.setText("进入酒馆（启动中…）")
-                        bootHandler.postDelayed(this, 600)   // 预热期加密轮询，uiReady 一到即切
+                        // [PERF-BOOT] 600ms→250ms：预热期加密轮询，uiReady 一到更快切"运行中"，减少感知等待。
+                        bootHandler.postDelayed(this, 250)
                     } else {
                         // 前端已真正预热完成（或超时兜底）：切「运行中」并回首页。
                         bootPolling = false

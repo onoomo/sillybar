@@ -520,6 +520,25 @@ def main():
     else:
         print("[warn] splash delay anchor not found")
 
+    # [PERF-BOOT] 缩短 Node HTTP 就绪轮询间隔：250ms(0xfa) -> 120ms(0x78)。
+    #   这是 lambda$onCreate$2 里 startNode 后等 HTTP 200 的 Thread.sleep，
+    #   锚点唯一（全文件仅 1 处 const-wide/16 v2, 0xfa）。缩短后 Node 一起来
+    #   更快探测到就绪、更早进入 WebView 前端加载，减少后台预热总时长约 0.1-0.2s。
+    #   幂等：0xfa/0x78 都归一到 0x78。
+    HTTP_SLEEP_OLD = '''    const-wide/16 v2, 0xfa
+
+    invoke-static {v2, v3}, Ljava/lang/Thread;->sleep(J)V'''
+    HTTP_SLEEP_NEW = '''    const-wide/16 v2, 0x78
+
+    invoke-static {v2, v3}, Ljava/lang/Thread;->sleep(J)V'''
+    if HTTP_SLEEP_OLD in s:
+        s = s.replace(HTTP_SLEEP_OLD, HTTP_SLEEP_NEW, 1)
+        print("[ok] node HTTP poll 250ms(0xfa) -> 120ms(0x78)")
+    elif HTTP_SLEEP_NEW in s:
+        print("[skip] node HTTP poll already 120ms")
+    else:
+        print("[warn] node HTTP poll anchor not found")
+
     # 4) [启动图动画] 恢复 showLoading 启动页（每次从原始 APK 反编译，调用天然存在），
     #    并在 logo ImageView addView 之后挂 SplashAnim.animate(v2)，让新启动图
     #    做呼吸+浮动+摆动动画。st_logo.png 由 build.sh 用 patches/启动图 覆盖。
