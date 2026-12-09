@@ -346,8 +346,10 @@ class HomeActivity : Activity() {
     private fun refreshVariantCard() {
         val now = variantActiveByCurrentInstance()
         val instName = RuntimePaths.activeId(runtimeBase)?.let { activeInstanceName(it) }
-        runtimeVariantText?.setText("当前：" + (if (now == "full") "完整版" else "精简版") +
-            if (instName != null && instName != "默认精简版" && instName != "默认完整版") " · $instName" else "")
+        val nowInstalled = isVariantInstalled(now) || hasCachedVariant(now)
+        val instanceSuffix = if (instName != null && instName != "默认精简版" && instName != "默认完整版") " · $instName" else ""
+        val notReadySuffix = if (!nowInstalled) "（未下载）" else ""
+        runtimeVariantText?.setText("当前：" + (if (now == "full") "完整版" else "精简版") + instanceSuffix + notReadySuffix)
         applyVariantState(slimStateText, now, "slim")
         applyVariantState(fullStateText, now, "full")
         // 「多开」按钮只挂在当前使用中的版本条目上
@@ -357,7 +359,10 @@ class HomeActivity : Activity() {
 
     private fun applyVariantState(view: TextView?, now: String, key: String) {
         if (view == null) return
-        if (now == key) {
+        // 「使用中」必须先真的装了（当前实例目录有 .ready）。
+        // 旧逻辑只要 now==key 就显示使用中，而默认激活版就是 slim，
+        // 导致两个版本都没下载时精简版仍显示绿色「使用中」——误导用户。
+        if (now == key && isVariantInstalled(key)) {
             view.setText("使用中")
             view.setTextColor(OK)
         } else if (isVariantInstalled(key)) {
@@ -557,10 +562,13 @@ class HomeActivity : Activity() {
     }
 
     /**
-     * 手动下载指定版本：切到该默认实例 + 写下载请求标志 + 重启。
-     * 重启后 maybeAutoStart 读到 pending_download.txt → 拉起 MainActivity →
-     * extractRuntime → RuntimeFetcher.ensureRuntime 下载（进度由首页轮询显示）。
-     * 与自动启动的区别：只有用户明确点了「下载」才会置这个标志。
+     * 手动下载指定版本：切到该默认实例 + 写版本标记 + 直接后台拉起 MainActivity 下载。
+     * 【不再杀进程】旧实现写 pending_download.txt 后 restartForSwitch() 杀进程，
+     *   靠 AlarmManager 重新拉起首页；Android 12+ 后台启动 Activity 受限，杀进程后
+     *   常常拉不回来 → App 直接消失，用户看到的就是"点下载闪退"。
+     *   首次下载时 MainActivity 从未启动过，直接 startActivity 必然新建它，
+     *   onCreate → extractRuntime → ensureRuntime 下载，无需杀进程、不会闪退。
+     *   进度由首页 startBootPolling 轮询 download_status.json 实时显示。
      */
     private fun startManualDownload(v: String) {
         val id = if (v == "full") "full" else "slim"
@@ -573,14 +581,13 @@ class HomeActivity : Activity() {
             File(filesDir, "runtime_downloaded.zip").delete()
             File(filesDir, "download_status.json").delete()
             File(filesDir, "runtime_variant_done.txt").delete()
-            // 下载请求标志：重启后首页据此拉起 MainActivity 触发下载
-            File(filesDir, "pending_download.txt").writeText(v)
         } catch (t: Throwable) {
             toast("准备下载失败：" + (t.message ?: "")); return
         }
         refreshVariantCard()
         toast("正在下载" + name + "，请稍候…")
-        restartForSwitch()
+        // 直接后台拉起 MainActivity 触发下载，不杀进程（避免闪退）。
+        launchRuntimeBackground()
     }
 
     /** 按 id 取实例显示名。 */
@@ -710,6 +717,15 @@ class HomeActivity : Activity() {
         if (pendingRequested) {
             try { pendingFile.delete() } catch (t: Throwable) {}
         }
+        launchRuntimeBackground()
+    }
+
+    /**
+     * 后台拉起 MainActivity（跑 Node / 触发下载），随后把首页切回栈顶，并开始轮询进度。
+     * 首次下载时 MainActivity 从未启动过，startActivity 必然新建它、onCreate 执行
+     * extractRuntime → ensureRuntime 下载，无需杀进程。
+     */
+    private fun launchRuntimeBackground() {
         // 后台启动：不删除 boot_status.json。
         // 原因：MainActivity 若在后台复用（进程未被杀），其 onCreate 不会重跑，
         //       删掉状态文件后没有任何一方会重新 markReady，首页会永远卡在「正在启动」——
