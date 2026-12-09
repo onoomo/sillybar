@@ -93,8 +93,6 @@ def patch_webviewclient(path):
     iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
     invoke-static {v0}, Lcom/sillytavern/mobile/MainActivity;->access$2000(Lcom/sillytavern/mobile/MainActivity;)Landroid/webkit/WebView;
     move-result-object v0
-    # [NULL-GUARD] webView 可能为 null（Activity 已销毁），跳过挂载防崩溃
-    if-eqz v0, :cond_early_done
     invoke-virtual {v1, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
     :cond_early_done
 '''
@@ -147,19 +145,18 @@ def patch_webviewclient(path):
         else:
             print("[warn] cond_early_done anchor not found for ui-ready")
 
-    # [SILENT-GATE] 统一静默闸门：这是 prev 版一直漏掉的两处 WebView 挂载入口。
+    # [SILENT-GATE] 统一静默闸门：这是前三版一直漏掉的两处 WebView 挂载入口。
     #   onPageFinished 里有【两处】setContentView(webView)：SPLASH-EARLY 一处、原生尾部一处。
     #   它们完全不看 silent_boot.flag，所以后台静默启动时 WebView 首次加载完成就直接把
     #   酒馆挂到前台（视频里的白屏/自动进酒馆就是这里）。
-    #   修复：在 onPageFinished 最开头读 silent_boot.flag——存在即后台静默模式，补写 uiReady
-    #   信号（首页据此实时结束"正在启动"）后立即 return-void，两处挂载与 CSS 注入一并跳过，
-    #   绝不在前台露出 WebView。用户主动点「进入酒馆」时 HomeActivity 删除该标记并 REORDER
-    #   MainActivity，由 onResume 的 SILENT-REVEAL 恢复显示（WebView 已在后台 loadUrl 完成）。
-    #   【FIX-GATE-DIR】原 if-nez 方向写反：silent(flag存在=1)时反而继续走挂载、非silent时
-    #   却 return——正好导致预热自动进酒馆。改为 if-eqz：silent 进入静默分支 return，
-    #   非silent(用户进入)跳到 pass 继续原逻辑。
+    #   修复：在 onPageFinished 最开头读 silent_boot.flag——存在即后台静默模式，直接
+    #   return-void，两处挂载连同 CSS 注入、uiReady 标记一并跳过，绝不在前台露出 WebView。
+    #   用户主动点「进入酒馆」时 HomeActivity 删除该标记并 REORDER MainActivity，
+    #   此时 onResume 的 SILENT-REVEAL 负责挂载（WebView 已在后台 loadUrl 完成）。
+    #   判定与 MainActivity.onCreate / lambda$showBrowser$10 / onResume 完全一致，
+    #   全链路只用 silent_boot.flag 这一个信号，不再引入第二套标记。
     gate = '''
-    # [SILENT-GATE] 后台静默模式：silent_boot.flag 存在 -> 补写 uiReady 后立即返回，绝不挂载 WebView。
+    # [SILENT-GATE] 后台静默模式：silent_boot.flag 存在 -> 不挂载 WebView，直接返回。
     new-instance v0, Ljava/io/File;
     iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
     invoke-virtual {v1}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
@@ -168,24 +165,7 @@ def patch_webviewclient(path):
     invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
     invoke-virtual {v0}, Ljava/io/File;->isFile()Z
     move-result v0
-    # [FIX-GATE-DIR] flag存在(silent=1) -> if-eqz 不满足 -> 进入静默分支；
-    #   flag不存在(用户进入=0) -> 跳到 pass 继续原挂载逻辑。
-    if-eqz v0, :cond_silent_gate_pass
-    # ---- 静默分支：写入 uiReady=1（主页 url 才写），让首页实时结束"正在启动" ----
-    if-eqz p2, :cond_silent_gate_ret
-    const-string v0, "http://127.0.0.1:"
-    invoke-virtual {p2, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-    move-result v0
-    if-nez v0, :cond_silent_gate_ret
-    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
-    const/4 v1, 0x0
-    invoke-virtual {v0, v1}, Landroid/content/Context;->getExternalFilesDir(Ljava/lang/String;)Ljava/io/File;
-    move-result-object v0
-    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
-    invoke-static {v1}, Lcom/sillytavern/mobile/MainActivity;->access$100(Lcom/sillytavern/mobile/MainActivity;)I
-    move-result v1
-    invoke-static {v0, v1}, Lcom/sillytavern/mobile/BootStatus;->markUiReady(Ljava/io/File;I)V
-    :cond_silent_gate_ret
+    if-nez v0, :cond_silent_gate_pass
     return-void
     :cond_silent_gate_pass
 '''
@@ -200,32 +180,6 @@ def patch_webviewclient(path):
         print("[ok] onPageFinished silent gate injected (covers both setContentView sites)")
     else:
         print("[warn] onPageFinished gate anchor not found")
-
-    # [NULL-GUARD-TAIL] 原生尾部 onPageFinished 的第二处 setContentView(webView)。
-    #   webView 来自 access$2000 取 MainActivity 字段；若期间 Activity 已 onDestroy
-    #   把字段置 null，这里同样会抛 "Cannot add a null child view" 崩溃。
-    TAIL_ANCHOR = '''    invoke-static {p2}, Lcom/sillytavern/mobile/MainActivity;->access$2000(Lcom/sillytavern/mobile/MainActivity;)Landroid/webkit/WebView;
-
-    move-result-object p2
-
-    invoke-virtual {p1, p2}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
-'''
-    TAIL_NEW = '''    invoke-static {p2}, Lcom/sillytavern/mobile/MainActivity;->access$2000(Lcom/sillytavern/mobile/MainActivity;)Landroid/webkit/WebView;
-
-    move-result-object p2
-
-    # [NULL-GUARD-TAIL] webView 可能为 null（Activity 已销毁），跳过挂载防崩溃
-    if-eqz p2, :cond_1
-    invoke-virtual {p1, p2}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
-'''
-    if '[NULL-GUARD-TAIL]' in wc:
-        print("[skip] onPageFinished tail null-guard already injected")
-    elif wc.count(TAIL_ANCHOR) == 1:
-        wc = wc.replace(TAIL_ANCHOR, TAIL_NEW, 1)
-        open(path, 'w', encoding='utf-8').write(wc)
-        print("[ok] onPageFinished tail null-guard injected")
-    else:
-        print("[warn] onPageFinished tail anchor count=%d" % wc.count(TAIL_ANCHOR))
 
 
 def main():
@@ -393,10 +347,12 @@ def main():
 '''
     BS_START_NEW = '''    const-string p1, "\\u6b63\\u5728\\u521d\\u59cb\\u5316..."
 
-    # [NO-SPLASH] 不显示原生 ST logo 启动页：用户要的是【前端 Web 的「正在初始化」splash】，
-    #   不是原生启动页。前端 splash(#preloader/.splash-screen/.splash-logo/.splash-message)
-    #   由 SillyTavern 前端 loader 自行控制，代码里没有任何隐藏它的逻辑，保持原样即可。
-    #   原生 showLoading 这里跳过（透明窗口透出首页），避免多显示一层原生画面。
+    # [NO-SPLASH] 无条件跳过 ST logo 启动页（图1）：任何进入路径都不显示。
+    #   原因：extra/flag 信号在"进程被杀后系统从任务栈恢复"时会丢失旧 Intent，不可靠；
+    #   靠 doOpenTavern 传 extra 无法根治"点进入还闪 logo"。
+    #   Node 在独立 ST-Bootstrap 线程启动，不依赖启动页 UI；透明主题下窗口透出首页，
+    #   用户点「进入酒馆」不再看到图1，直到 WebView 首屏就绪直接显示酒馆（图2）。
+    #   status 字段保持 null 安全：setStatusStatic 已判空，下载进度在首页完成。
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
     move-result-object v0
     new-instance v1, Landroid/graphics/drawable/ColorDrawable;
@@ -436,58 +392,6 @@ def main():
     else:
         print("[warn] boot-status markReady anchor count=%d" % s.count(BS_READY_ANCHOR))
 
-    # 3.9) [SILENT-BACKGROUND] 后台预热"无痕"：silent 时 MainActivity 退到后台。
-    #   现象：切换版本/冷启动后台预热时，silent MainActivity(:node 独立进程/独立 task)
-    #   被 REORDER_TO_FRONT 拉到前台，透明窗口下没有 HomeActivity(主进程另一 task)，
-    #   于是透出黑色 → 用户看到约 4 秒黑屏，误以为"自动进酒馆"。
-    #   正解：silent 时把 MainActivity 移到后台，让首页 task 露出；为确保 :node 进程
-    #   退后台后 Node 不被冻结，先把前台保活服务提前到此处(startKeepAliveServiceInternal)，
-    #   它 startForeground 后 :node 即前台服务进程，Node 照常启动。
-    #   非 silent(用户主动点进入)不注入退后台，正常显示酒馆。
-    SILENT_BG_ANCHOR = '''    invoke-virtual {p1}, Ljava/lang/Thread;->start()V
-
-    .line 261
-    return-void
-.end method
-'''
-    SILENT_BG_NEW = '''    invoke-virtual {p1}, Ljava/lang/Thread;->start()V
-
-    # [SILENT-HOME-FRONT] silent 预热：提前拉起前台保活服务撑住 :node，然后把【首页 Activity】
-    #   REORDER_TO_FRONT 提到栈顶盖住本 MainActivity —— 因为两者同 task(均无独立 taskAffinity)，
-    #   moveTaskToBack 会把首页一起退到后台反而露出桌面，故必须显式 REORDER 首页回栈顶。
-    #   MainActivity 留在 task 内后台：Node 线程照常跑、WebView 离屏 loadUrl 预热、
-    #   onPageFinished 照常写 uiReady；用户视觉上始终是首页，杜绝黑屏/自动进入酒馆。
-    #   判定必须用【纯 flag 文件】而非 silentBoot 字段：doOpenTavern 用户主动进入时
-    #   传 extra silent_boot=true（只为跳过 logo），但已删除 flag 文件；用 extra 会误判为
-    #   silent 而把用户进入也盖回首页。flag 存在=后台预热，flag 已删=用户主动进入。
-    new-instance v0, Ljava/io/File;
-    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
-    move-result-object v1
-    const-string v2, "silent_boot.flag"
-    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
-    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
-    move-result v0
-    if-eqz v0, :cond_silent_bg_done
-    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->startKeepAliveServiceInternal()V
-    new-instance v0, Landroid/content/Intent;
-    const-class v1, Lcom/sillytavern/mobile/HomeActivity;
-    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
-    const/high16 v1, 0x20000
-    invoke-virtual {v0, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
-    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->startActivity(Landroid/content/Intent;)V
-    :cond_silent_bg_done
-    .line 261
-    return-void
-.end method
-'''
-    if 'SILENT-HOME-FRONT' in s:
-        print("[skip] silent home-front already injected")
-    elif s.count(SILENT_BG_ANCHOR) == 1:
-        s = s.replace(SILENT_BG_ANCHOR, SILENT_BG_NEW, 1)
-        print("[ok] silent home-front (keepalive early + REORDER HomeActivity to top) injected in onCreate")
-    else:
-        print("[warn] silent home-front anchor count=%d" % s.count(SILENT_BG_ANCHOR))
-
     # 4) 缩短启动页停留：showBrowser() 中 loadUrl 后固定延时才把 WebView 切到
     #    前台（隐藏"正在初始化..."启动页）。该延时是纯死等（到期仅 setContentView），
     #    runtime 在此之前的 extractRuntime 阶段已就绪，因此可安全缩短。
@@ -517,25 +421,6 @@ def main():
         print("[skip] splash delay already 400ms")
     else:
         print("[warn] splash delay anchor not found")
-
-    # [PERF-BOOT] 缩短 Node HTTP 就绪轮询间隔：250ms(0xfa) -> 120ms(0x78)。
-    #   这是 lambda$onCreate$2 里 startNode 后等 HTTP 200 的 Thread.sleep，
-    #   锚点唯一（全文件仅 1 处 const-wide/16 v2, 0xfa）。缩短后 Node 一起来
-    #   更快探测到就绪、更早进入 WebView 前端加载，减少后台预热总时长约 0.1-0.2s。
-    #   幂等：0xfa/0x78 都归一到 0x78。
-    HTTP_SLEEP_OLD = '''    const-wide/16 v2, 0xfa
-
-    invoke-static {v2, v3}, Ljava/lang/Thread;->sleep(J)V'''
-    HTTP_SLEEP_NEW = '''    const-wide/16 v2, 0x78
-
-    invoke-static {v2, v3}, Ljava/lang/Thread;->sleep(J)V'''
-    if HTTP_SLEEP_OLD in s:
-        s = s.replace(HTTP_SLEEP_OLD, HTTP_SLEEP_NEW, 1)
-        print("[ok] node HTTP poll 250ms(0xfa) -> 120ms(0x78)")
-    elif HTTP_SLEEP_NEW in s:
-        print("[skip] node HTTP poll already 120ms")
-    else:
-        print("[warn] node HTTP poll anchor not found")
 
     # 4) [启动图动画] 恢复 showLoading 启动页（每次从原始 APK 反编译，调用天然存在），
     #    并在 logo ImageView addView 之后挂 SplashAnim.animate(v2)，让新启动图
@@ -571,16 +456,17 @@ def main():
     else:
         print("[warn] logo anim anchor not found (count=%d)" % s.count(LOGO_ANIM_ANCHOR))
 
-    # 4.1) [RESTORE-SPLASH] 恢复图1完整元素：齿轮 ImageView 与"正在初始化"文字。
-    #      用户要求"加回图1不去除了"——不再 nop 齿轮 addView，保留原生的
-    #      圆形 logo + 齿轮 + 正在初始化文字（图1原样）。每次从原始 APK 反编译，
-    #      齿轮 addView 天然存在，这里只做确认与幂等保护，不再移除。
+    # 4.1) [精简启动页] 去掉齿轮图片与"正在初始化"文字/方块进度条，只留圆形 logo。
+    #      nop 掉齿轮 ImageView 的 addView 与 status TextView 的 addView；
+    #      status 字段本身保留（setStatusStatic 已判空），但不再显示。
     GEAR_ADD = '''    .line 1019
     invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V'''
     if s.count(GEAR_ADD) == 1:
-        print("[ok] splash gear addView kept (图1 complete: logo+gear+text)")
+        s = s.replace(GEAR_ADD, '''    .line 1019
+    nop''', 1)
+        print("[ok] splash gear addView nop'd")
     else:
-        print("[warn] gear addView not found (count=%d) - 图1 may lack gear" % s.count(GEAR_ADD))
+        print("[skip/warn] gear addView count=%d" % s.count(GEAR_ADD))
 
     STATUS_ADD = '''    .line 1025
     iget-object p1, p0, Lcom/sillytavern/mobile/MainActivity;->status:Landroid/widget/TextView;
@@ -785,13 +671,10 @@ def main():
 .end method
 '''
     SB_ATTACH_METHOD_NEW = '''.method synthetic lambda$showBrowser$10$com-sillytavern-mobile-MainActivity()V
-    .locals 4
+    .locals 3
 
-    # [SILENT-HOLD-V2] silent 预热：silent_boot.flag 存在 = 后台跑 Node + WebView 离屏预热。
-    #   绝不把 WebView 挂到窗口——物理上杜绝"不点进入就自动露出酒馆"。
-    #   WebView 不 attach 到 View 层级时 loadUrl / 前端 JS 依然全速执行，
-    #   onPageFinished 照常触发并写 uiReady=1（见 MainActivity$2 的 SILENT-GATE 分支），
-    #   故后台预热效果保留；用户点「进入酒馆」删 flag 后由 onResume 挂载已渲染好的页面。
+    # [SILENT-HOLD] silent_boot.flag 存在 = 后台静默跑 Node，不把 WebView 挂到窗口，
+    #   否则 MainActivity 在前台会直接显示酒馆（用户"停止服务后还是进了酒馆"的根因）。
     new-instance v0, Ljava/io/File;
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
     move-result-object v1
@@ -799,18 +682,13 @@ def main():
     invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
     invoke-virtual {v0}, Ljava/io/File;->isFile()Z
     move-result v0
-    if-nez v0, :cond_mount        # flag 不存在(用户已点进入) -> 挂载 WebView
-    return-void                   # flag 存在(silent 预热) -> 不挂载，直接返回
-    :cond_mount
+    if-nez v0, :cond_hold_skip
 
     .line 1263
     iget-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
 
-    if-nez v0, :cond_do_mount
+    if-nez v0, :cond_0
 
-    return-void
-
-    :cond_do_mount
     .line 1264
     const/4 v0, 0x1
 
@@ -819,24 +697,19 @@ def main():
     .line 1265
     iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
 
-    # [NULL-GUARD] 400ms 到点时若 Activity 已 onDestroy（webView 被置 null），
-    #   setContentView(null) 会抛 "Cannot add a null child view" 崩溃。
-    if-eqz v0, :cond_null_skip
-
-    const/high16 v1, 0x3f800000
-    invoke-virtual {v0, v1}, Landroid/view/View;->setAlpha(F)V
     invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
 
-    :cond_null_skip
     .line 1267
+    :cond_0
+    :cond_hold_skip
     return-void
 .end method
 '''
-    if 'SILENT-HOLD-V2' in s:
-        print("[skip] showBrowser attach hold-v2 already injected")
+    if 'cond_hold_skip' in s:
+        print("[skip] showBrowser attach hold already injected")
     elif s.count(SB_ATTACH_METHOD) == 1:
         s = s.replace(SB_ATTACH_METHOD, SB_ATTACH_METHOD_NEW, 1)
-        print("[ok] showBrowser attach hold-v2 injected (silent never attaches WebView)")
+        print("[ok] showBrowser attach hold injected")
     else:
         print("[warn] lambda$showBrowser$10 anchor not found (count=%d)" % s.count(SB_ATTACH_METHOD))
 
@@ -854,7 +727,7 @@ def main():
     .line 1451
     invoke-super {p0}, Landroid/app/Activity;->onResume()V
 
-    # [SILENT-REVEAL] 用户主动进入：静默标记已删 → 显示已就绪的 WebView。
+    # [SILENT-REVEAL] 用户主动进入：静默标记已删、WebView 已就绪但未挂到窗口 → 显示酒馆。
     new-instance v0, Ljava/io/File;
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
     move-result-object v1
@@ -865,10 +738,6 @@ def main():
     if-nez v0, :cond_rv_skip
     iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
     if-eqz v0, :cond_rv_skip
-    # [SILENT-PRELOAD] 后台预热时 WebView 已挂载但 alpha=0，这里必须先恢复 alpha=1。
-    #   放在 browserAttached 判断之前，确保"已挂载"的情况也能恢复显示。
-    const/high16 v1, 0x3f800000
-    invoke-virtual {v0, v1}, Landroid/view/View;->setAlpha(F)V
     iget-boolean v1, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
     if-nez v1, :cond_rv_skip
     const/4 v1, 0x1

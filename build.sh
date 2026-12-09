@@ -119,11 +119,6 @@ SMALI="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity.smali
 SMALI_WC="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity\$2.smali"
 python3 "$ROOT/patches/patch_smali.py" "$SMALI" "$SMALI_WC"
 
-# ---- 3.1 保活通知点击目标改为 HomeActivity（点通知=回首页，绝不自动进酒馆）----
-echo "=== [3.1/8] 保活通知点击回首页 ==="
-SMALI_KA="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/KeepAliveService.smali"
-python3 "$ROOT/patches/patch_keepalive.py" "$SMALI_KA"
-
 # ---- 3.5 注入 NodeStopReceiver（manifest 已声明在 :node 进程，此前漏复制导致类缺失、
 #      STOP_NODE 广播无人接收只能走兜底）----
 echo "=== [3.5/8] 注入 NodeStopReceiver.smali 到 :node 进程 ==="

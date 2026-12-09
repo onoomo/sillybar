@@ -119,10 +119,6 @@ class HomeActivity : Activity() {
     // 重复调用（如 maybeAutoStart + 拉回首页新建实例后再 onCreate）导致 MainActivity 启动两次，
     // 表现为切换后"logo闪屏→初始化→首页→又logo闪屏→初始化"的两次进入。
     private var runtimeLaunched = false
-    // [UI-WARM] 后端首次就绪的时刻（首页本地计时）。用于前端预热等待的超时兜底，
-    // 不依赖 boot_status.json 的 at 字段——probe 兜底命中时该文件可能无 at。
-    private var backendReadySince = 0L
-    private val UI_WARM_TIMEOUT_MS = 8000L
     private val bootHandler = Handler(Looper.getMainLooper())
 
     // 「切换版本后自动加载完成」开关的偏好键（默认关）
@@ -181,9 +177,8 @@ class HomeActivity : Activity() {
         refreshStatus()
 
         // 首次进入首页：按开关决定「直接进入酒馆」还是「后台自动启动服务后停在首页」。
-        // [PERF-BOOT] 300ms→80ms：仅用于等首帧布局完成，80ms 足够，缩短冷启动预热总时长。
         if (savedInstanceState == null) {
-            ui.postDelayed({ maybeAutoStart() }, 80)
+            ui.postDelayed({ maybeAutoStart() }, 300)
         }
     }
 
@@ -1016,7 +1011,7 @@ class HomeActivity : Activity() {
             enterHint?.setVisibility(View.VISIBLE)
             return
         }
-        // 环境已就绪：停在首页，后台静默预热服务与前端（方案B）
+        // 环境已就绪：停在首页，等服务由用户点「进入酒馆」手动启动
         statusProgress?.setVisibility(View.GONE)
         statusDot?.setBackground(shape(OK, 0, 5f))
         statusTitle?.setText("已就绪 · 点进入启动")
@@ -1024,18 +1019,6 @@ class HomeActivity : Activity() {
         enterBtn?.setText("进入酒馆")
         enterHint?.setVisibility(View.GONE)
         refreshVariantCard()
-        // [WARM-COLD-START] 消除「第一次进入要等初始化、第二次秒进」：
-        //   根因——冷启动首次点「进入酒馆」时 MainActivity 全新启动，WebView 第一次 loadUrl
-        //   前端，ST 前端 splash（ST logo + 正在初始化）必然跑一遍；第二次因 :node 进程仍在、
-        //   WebView 已加载而秒进。修复——冷启动环境已就绪即在后台静默预热一次：写 silent_boot.flag、
-        //   透明 MainActivity + WebView alpha=0，前端 JS 在后台把 splash 跑完，视觉仍停在首页、
-        //   不弹酒馆；用户点「进入酒馆」删 flag 后 onResume 恢复 alpha=1，直接显示就绪页。
-        //   停止服务(stoppedMark) / 弹目录(dirMark) / 未下载 三个分支已在上方 return，
-        //   不会走到这里，因此「停止服务不自动重启、不自动进前台」语义保持不变。
-        if (!runtimeLaunched) {
-            // [PERF-BOOT] 300ms→60ms：这里的过渡状态无需长等，缩短进入后台预热的启动延迟。
-            ui.postDelayed({ try { launchRuntimeBackground() } catch (t: Throwable) {} }, 60)
-        }
     }
 
     /**
@@ -1080,7 +1063,6 @@ class HomeActivity : Activity() {
         }
         bootPolling = true
         bootAttempts = 0
-        backendReadySince = 0L   // [UI-WARM] 每次后台拉起重置预热等待计时
         // 【进程隔离·防冻结关键】绝不能让 MainActivity 启动后立刻退到后台：
         // MainActivity(:node) 的 Node 在 ST-Bootstrap 线程里启动（解压→startNode→HTTP 轮询），
         // 而保活前台服务要等 Node 就绪后才拉起。若此刻把首页 REORDER 回栈顶，:node 进程会在
@@ -1140,43 +1122,25 @@ class HomeActivity : Activity() {
                 // 覆盖掉正在下载的进度提示（表现为点下载后状态乱跳/卡住）。
                 val backendReady = !downloadInProgress &&
                     (st.optInt("ready", 0) == 1 || (bridge?.probeReady() == true))
-                // [UI-WARM] 把前端预热真正纳入图1「正在启动酒馆」：后端 HTTP 200 只代表 Node 起来，
-                //   前端 WebView(silent alpha=0 前台预热) 的 splash 要等 onPageFinished 写完 uiReady=1
-                //   才算真正预热完成。图1 状态持续到 uiReady 到达——这样用户看到「运行中」时点进入
-                //   必定是已就绪页，不再撞上「正在初始化」。
-                //   关键：等待期间绝不 bringHomeToFront——silent MainActivity 必须保持前台，
-                //   前端才能全速预热（一退后台 :node 被冻结、onPageFinished 不触发 → uiReady 永不写入）。
-                //   超时兜底 8 秒：极端情况（如前端异常未触发 onPageFinished）也放行，避免永久卡图1。
+                // [NO-UI-GATE] 后端 HTTP 200 就绪即可进入，不再等待 WebView 的 uiReady：
+                //   后台 Activity 不可见时 WebView 的 onPageFinished 会延迟/不触发，
+                //   导致 uiReady 长时间写不进去，首页卡在「酒馆界面加载中…」让人误以为
+                //   必须点进去才加载完。实际上 MainActivity 已在后台 loadUrl + attach，
+                //   点「进入酒馆」切到前台后会由 SPLASH-EARLY 立即显示主界面。
                 if (backendReady) {
-                    val uiReady = st.optInt("uiReady", 0) == 1
-                    if (backendReadySince == 0L) backendReadySince = System.currentTimeMillis()
-                    val uiTimedOut = System.currentTimeMillis() - backendReadySince > UI_WARM_TIMEOUT_MS
-                    if (!uiReady && !uiTimedOut) {
-                        // 后端已起、前端预热中：维持图1「正在启动酒馆」，让 silent MainActivity
-                        // 继续前台全速预热前端，首页不抢回、按钮保持「启动中…」。
-                        statusDot?.setBackground(shape(WARN, 0, 5f))
-                        statusTitle?.setText("正在启动酒馆")
-                        statusDetail?.setText("前端正在预热，请稍候…")
-                        enterBtn?.setText("进入酒馆（启动中…）")
-                        // [PERF-BOOT] 600ms→250ms：预热期加密轮询，uiReady 一到更快切"运行中"，减少感知等待。
-                        bootHandler.postDelayed(this, 250)
-                    } else {
-                        // 前端已真正预热完成（或超时兜底）：切「运行中」并回首页。
-                        bootPolling = false
-                        serverReady = true
-                        statusProgress?.setVisibility(View.GONE)
-                        enterHint?.setVisibility(View.GONE)
-                        statusDot?.setBackground(shape(OK, 0, 5f))
-                        val bootMs = st.optLong("bootMs", 0)
-                        statusTitle?.setText(if (bootMs > 0) "运行中（启动用时 " + bootMs + " ms）" else "运行中")
-                        statusDetail?.setText(runtimeDetail(st))
-                        enterBtn?.setText("进入酒馆")
-                        // 用户若在预热等待期已主动点「进入酒馆」(删了 flag 进前台)，不再抢回首页，
-                        // 否则把正在看的酒馆顶掉、无谓闪烁。
-                        val stillSilent = try { File(filesDir, "silent_boot.flag").isFile } catch (t: Throwable) { false }
-                        if (stillSilent) bringHomeToFront()
-                        startRuntimeTicker(st)
-                    }
+                    bootPolling = false
+                    serverReady = true
+                    statusProgress?.setVisibility(View.GONE)
+                    enterHint?.setVisibility(View.GONE)   // 下载完成/服务就绪后不再显示首次下载提示
+                    statusDot?.setBackground(shape(OK, 0, 5f))
+                    val bootMs = st.optLong("bootMs", 0)
+                    // probe 兜底命中但无状态文件时 bootMs=0，此时不显示误导性的"0 ms"
+                    statusTitle?.setText(if (bootMs > 0) "运行中（启动用时 " + bootMs + " ms）" else "运行中")
+                    statusDetail?.setText(runtimeDetail(st))
+                    enterBtn?.setText("进入酒馆")
+                    // Node 已就绪：结束 silent MainActivity 的前台占位，把首页切回，用户可正常操作
+                    bringHomeToFront()
+                    startRuntimeTicker(st)
                 } else {
                     // 后端未就绪：读下载器进度状态，实时显示首次下载百分比
                     val dl = readDownloadStatus()
