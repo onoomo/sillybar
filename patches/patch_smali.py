@@ -703,7 +703,11 @@ def main():
     invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
     invoke-virtual {v0}, Ljava/io/File;->isFile()Z
     move-result v0
-    if-nez v0, :cond_visible
+    # [FIX-ALPHA-DIR] isFile()=1 表示 silent 预热态：必须进入下面的 setAlpha(0) 把
+    #   WebView 透明化，绝不能让它在前台露出酒馆（用户诉求：预热中不自动进）。
+    #   原 if-nez 方向写反，silent 时反而跳过 alpha=0 → WebView alpha=1 挂着自动进酒馆。
+    #   改为 if-eqz：仅 flag 不存在（用户主动进入）时跳过；silent 时执行 setAlpha(0)。
+    if-eqz v0, :cond_visible
 
     const/4 v0, 0x0
     iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
