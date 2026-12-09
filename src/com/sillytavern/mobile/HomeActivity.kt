@@ -1011,7 +1011,7 @@ class HomeActivity : Activity() {
             enterHint?.setVisibility(View.VISIBLE)
             return
         }
-        // 环境已就绪：停在首页，等服务由用户点「进入酒馆」手动启动
+        // 环境已就绪：停在首页，后台静默预热服务与前端（方案B）
         statusProgress?.setVisibility(View.GONE)
         statusDot?.setBackground(shape(OK, 0, 5f))
         statusTitle?.setText("已就绪 · 点进入启动")
@@ -1019,6 +1019,17 @@ class HomeActivity : Activity() {
         enterBtn?.setText("进入酒馆")
         enterHint?.setVisibility(View.GONE)
         refreshVariantCard()
+        // [WARM-COLD-START] 消除「第一次进入要等初始化、第二次秒进」：
+        //   根因——冷启动首次点「进入酒馆」时 MainActivity 全新启动，WebView 第一次 loadUrl
+        //   前端，ST 前端 splash（ST logo + 正在初始化）必然跑一遍；第二次因 :node 进程仍在、
+        //   WebView 已加载而秒进。修复——冷启动环境已就绪即在后台静默预热一次：写 silent_boot.flag、
+        //   透明 MainActivity + WebView alpha=0，前端 JS 在后台把 splash 跑完，视觉仍停在首页、
+        //   不弹酒馆；用户点「进入酒馆」删 flag 后 onResume 恢复 alpha=1，直接显示就绪页。
+        //   停止服务(stoppedMark) / 弹目录(dirMark) / 未下载 三个分支已在上方 return，
+        //   不会走到这里，因此「停止服务不自动重启、不自动进前台」语义保持不变。
+        if (!runtimeLaunched) {
+            ui.postDelayed({ try { launchRuntimeBackground() } catch (t: Throwable) {} }, 300)
+        }
     }
 
     /**
