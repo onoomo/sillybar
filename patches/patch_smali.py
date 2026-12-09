@@ -393,18 +393,11 @@ def main():
 '''
     BS_START_NEW = '''    const-string p1, "\\u6b63\\u5728\\u521d\\u59cb\\u5316..."
 
-    # [NO-SPLASH] 无条件跳过 ST logo 启动页（图1）：任何进入路径都不显示。
-    #   原因：extra/flag 信号在"进程被杀后系统从任务栈恢复"时会丢失旧 Intent，不可靠；
-    #   靠 doOpenTavern 传 extra 无法根治"点进入还闪 logo"。
-    #   Node 在独立 ST-Bootstrap 线程启动，不依赖启动页 UI；透明主题下窗口透出首页，
-    #   用户点「进入酒馆」不再看到图1，直到 WebView 首屏就绪直接显示酒馆（图2）。
-    #   status 字段保持 null 安全：setStatusStatic 已判空，下载进度在首页完成。
-    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
-    move-result-object v0
-    new-instance v1, Landroid/graphics/drawable/ColorDrawable;
-    const/4 v2, 0x0
-    invoke-direct {v1, v2}, Landroid/graphics/drawable/ColorDrawable;-><init>(I)V
-    invoke-virtual {v0, v1}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+    # [RESTORE-SPLASH] 恢复原生 ST logo 启动页（图1）：用户要求把图1加回来、不再去除。
+    #   保留原生 showLoading("正在初始化...") 调用：显示 logo + 齿轮 + 正在初始化文字。
+    #   预热(silent)时 MainActivity 随即被 onCreate 末尾的置顶逻辑用 REORDER 把首页盖到栈顶，
+    #   图1只在 MainActivity 真正显示时可见（系统重建 / 用户点进入后），不影响后台预热秒进。
+    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/MainActivity;->showLoading(Ljava/lang/String;)V
 
     # [BOOT-STATUS] 标记启动时刻（供首页计算启动用时）
     invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
@@ -573,17 +566,16 @@ def main():
     else:
         print("[warn] logo anim anchor not found (count=%d)" % s.count(LOGO_ANIM_ANCHOR))
 
-    # 4.1) [精简启动页] 去掉齿轮图片与"正在初始化"文字/方块进度条，只留圆形 logo。
-    #      nop 掉齿轮 ImageView 的 addView 与 status TextView 的 addView；
-    #      status 字段本身保留（setStatusStatic 已判空），但不再显示。
+    # 4.1) [RESTORE-SPLASH] 恢复图1完整元素：齿轮 ImageView 与"正在初始化"文字。
+    #      用户要求"加回图1不去除了"——不再 nop 齿轮 addView，保留原生的
+    #      圆形 logo + 齿轮 + 正在初始化文字（图1原样）。每次从原始 APK 反编译，
+    #      齿轮 addView 天然存在，这里只做确认与幂等保护，不再移除。
     GEAR_ADD = '''    .line 1019
     invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V'''
     if s.count(GEAR_ADD) == 1:
-        s = s.replace(GEAR_ADD, '''    .line 1019
-    nop''', 1)
-        print("[ok] splash gear addView nop'd")
+        print("[ok] splash gear addView kept (图1 complete: logo+gear+text)")
     else:
-        print("[skip/warn] gear addView count=%d" % s.count(GEAR_ADD))
+        print("[warn] gear addView not found (count=%d) - 图1 may lack gear" % s.count(GEAR_ADD))
 
     STATUS_ADD = '''    .line 1025
     iget-object p1, p0, Lcom/sillytavern/mobile/MainActivity;->status:Landroid/widget/TextView;
