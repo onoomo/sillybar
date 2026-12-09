@@ -890,20 +890,10 @@ class HomeActivity : Activity() {
             toast("请先下载运行环境：在「运行环境」选版本并点下载")
             return
         }
-        // 兜底：若 boot_status.json 明显早于 active_instance.txt（>5秒），说明当前 Node
-        // 服务是在版本/实例切换之前启动的旧实例（进程未真正重启）。此时直接进会看到旧内容
-        // （如切到精简版却显示完整版扩展）。先自动重启，让服务按当前实例目录加载。
-        // 【关键】加 5 秒阈值：切换刚完成时 active_instance 刚写、boot_status 尚未被新服务
-        // 重写，两者时间差只有几百毫秒；若不设阈值会被误判为旧服务而二次重启，
-        // 表现为"切换要进两次"（logo闪屏→初始化→首页→又logo闪屏→初始化）。
-        val active = File(runtimeBase, "active_instance.txt")
-        val boot = File(runtimeBase, "boot_status.json")
-        if (active.isFile && boot.isFile &&
-            active.lastModified() - boot.lastModified() > 5000L) {
-            toast("运行环境已切换，正在重启以加载新版本…")
-            restartForSwitch()
-            return
-        }
+        // 【不再有基于文件时间差的兜底重启】服务不自动启动后，boot_status.json 是上次
+        // 的旧文件、active_instance.txt 总比它新，旧的 >5 秒判断会每次点进入都误触发
+        // restartForSwitch（杀进程重启），又回到前台酒馆老路，故彻底移除。
+        // 切换环境已由 activateInstance 自己在切换时重启进程，无需在进入时补刀。
         doOpenTavern()
     }
 
@@ -924,27 +914,13 @@ class HomeActivity : Activity() {
 
     // ================= 后台自动启动 =================
     /**
-     * App 打开首页后：
-     * - 开关「直接进入酒馆」开 → 直接 openTavern()；
-     * - 关（默认）→ 在后台拉起 MainActivity 跑 Node，首页用 REORDER_TO_FRONT 立即切回前台，
-     *   并轮询服务端口，把状态从「正在启动」刷新到「已就绪」。
+     * App 打开首页后：只显示状态，绝不自动启动服务。
+     * 【完全手动】用户要求"进入不自动启动"——打开 App 进首页时服务不启动，
+     * 只有主动点「进入酒馆」(doOpenTavern) 才拉起/显示服务。
+     * 下载已改为首页后台线程自行完成（startManualDownload），不依赖拉起 MainActivity，
+     * 因此这里可以安全地不再后台启动服务，从根上消除自动进酒馆/闪屏。
      */
     private fun maybeAutoStart() {
-        // ===== 重写：全链路只用 silent_boot.flag 一个信号，删除旧的一次性双信号 =====
-        // 语义（唯一真相来源）：
-        //   silent_boot.flag 存在 = 后台静默模式 → MainActivity 全程不显示 UI，Node 在后台跑
-        //   标记不存在       = 用户要进入     → 正常显示 WebView
-        // 写入点只有三处且生命周期闭环：launchRuntimeBackground 写、restartForSwitch 写、
-        // doOpenTavern（用户主动点进入）删。MainActivity 的 onCreate / lambda / onResume /
-        // onPageFinished 全部读这一个标记，判定完全一致，不再有第二套信号或 Intent extra 双判定。
-        //
-        // 为什么删掉 no_auto_enter.flag：
-        //   旧实现有个"读一次就删"的一次性信号。killProcess 后系统恢复 task 栈里的多个
-        //   HomeActivity 旧实例，maybeAutoStart 被调多次；第一个实例删掉它后，第二个实例发现
-        //   标记没了就落到 auto_enter_tavern 开关分支自动进酒馆。这就是前三版反复出现的
-        //   "停止服务/切换后仍进酒馆"。现在静默态由 silent_boot.flag 强持久承载，
-        //   任何一次调用看到的都是同一状态，无竞态。
-
         // 停服务后重启的一次性标记：本次不自动拉起服务，状态停在"已停止"，并自动弹出环境目录
         val dirMark = File(filesDir, "open_env_dir.txt")
         if (dirMark.isFile) {
@@ -971,19 +947,23 @@ class HomeActivity : Activity() {
             return
         }
 
-        // 【核心】判断是否处于静默态：标记存在，或本次是"打开应用直接进入酒馆"开关的冷启动。
-        // 冷启动（用户主动点桌面图标、无静默标记）且开关开 → 才允许自动进酒馆。
-        // 只要静默标记在（后台启动/切换/停止服务重启），一律后台启动、绝不自动进。
-        val silentFlag = File(filesDir, "silent_boot.flag")
-        val isSilent = silentFlag.isFile
-        val direct = !isSilent && (prefs?.getBoolean("auto_enter_tavern", false) ?: false)
+        // ===== 【完全手动】进首页不启动服务、不自动进酒馆 =====
+        // 用户明确要求"进入不自动启动"：打开 App / 切换 / 下载完成重启后，都只显示状态、
+        // 停在首页，绝不提前拉起 MainActivity 跑 Node，也绝不因"直接进入酒馆"开关自动进入。
+        // 服务只在用户主动点「进入酒馆」(doOpenTavern) 时才拉起并显示。
+        // 下载不依赖本方法：startManualDownload 由首页后台线程自行完成，不受影响。
+        // 消费掉一次性下载标记（残留会影响 openTavern 的未就绪拦截判断）。
+        try { File(filesDir, "pending_download.txt").delete() } catch (t: Throwable) {}
+        // 清掉上次运行残留的 boot_status.json，避免徽章/状态错显"运行中"（本次并未启动服务）。
+        // 同时重置本地运行态，refreshStatus 才会按"未启动"正常刷新。
+        try { File(runtimeBase, "boot_status.json").delete() } catch (t: Throwable) {}
+        bootPolling = false
+        bootTickerRunning = false
+        serverReady = false
 
-        // 手动下载模式：目标版本未安装/未缓存且非显式下载时，不拉起 MainActivity。
-        val pendingFile = File(filesDir, "pending_download.txt")
-        val pendingRequested = pendingFile.isFile
         val cur = variantActiveByCurrentInstance()
         val ready = isVariantInstalled(cur) || hasCachedVariant(cur)
-        if (!ready && !pendingRequested) {
+        if (!ready) {
             statusProgress?.setVisibility(View.GONE)
             statusDot?.setBackground(shape(WARN, 0, 5f))
             statusTitle?.setText("尚未下载运行环境")
@@ -992,17 +972,14 @@ class HomeActivity : Activity() {
             enterHint?.setVisibility(View.VISIBLE)
             return
         }
-        if (pendingRequested) {
-            try { pendingFile.delete() } catch (t: Throwable) {}
-        }
-        // 冷启动 + 开关开 + 环境就绪 → 直接进入（这是用户主动打开 App 的预期行为）
-        if (direct) {
-            openTavern()
-            return
-        }
-        // 其余全部后台静默启动：包括冷启动开关关、切换/停止服务重启、下载完成重启。
-        // launchRuntimeBackground 内部会写 silent_boot.flag，确保 MainActivity 全链路静默。
-        launchRuntimeBackground()
+        // 环境已就绪：停在首页，等服务由用户点「进入酒馆」手动启动
+        statusProgress?.setVisibility(View.GONE)
+        statusDot?.setBackground(shape(OK, 0, 5f))
+        statusTitle?.setText("已就绪 · 点进入启动")
+        statusDetail?.setText("服务未启动，点下方「进入酒馆」启动并打开")
+        enterBtn?.setText("进入酒馆")
+        enterHint?.setVisibility(View.GONE)
+        refreshVariantCard()
     }
 
     /**
@@ -1353,9 +1330,13 @@ class HomeActivity : Activity() {
         heading(root, "后台运行")
         val c = card(root, 0)
         c.setPadding(dp(16f), dp(2f), dp(16f), dp(12f))
-        toggleLaunchPref(c, "打开应用后直接进入酒馆", "auto_enter_tavern", false)
+        // 【完全手动模式】"打开应用后直接进入酒馆"开关已移除：进首页不自动启动服务，
+        // 一律由用户点「进入酒馆」手动启动。外置浏览器开关保留。
+        val manualHint = label(c, 12.5f, MUTED, false)
+        manualHint.setText("手动模式：打开应用停在首页，点「进入酒馆」才启动服务")
+        manualHint.setPadding(0, dp(10f), 0, dp(4f))
         divider(c)
-        toggleExternalBrowserPref(c, "启动后打开外置浏览器（与直接进入酒馆互斥）")
+        toggleExternalBrowserPref(c, "启动后打开外置浏览器")
         divider(c)
         toggleWakePref(c, "熄屏后保持运行（防止生成到一半卡住，略增耗电）", "wakelock", true)
         divider(c)
