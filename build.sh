@@ -119,6 +119,14 @@ SMALI="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity.smali
 SMALI_WC="$WORK/decompiled/smali_classes2/com/sillytavern/mobile/MainActivity\$2.smali"
 python3 "$ROOT/patches/patch_smali.py" "$SMALI" "$SMALI_WC"
 
+# ---- 3.5 注入 NodeStopReceiver（manifest 已声明在 :node 进程，此前漏复制导致类缺失、
+#      STOP_NODE 广播无人接收只能走兜底）----
+echo "=== [3.5/8] 注入 NodeStopReceiver.smali 到 :node 进程 ==="
+mkdir -p "$WORK/decompiled/smali_classes2/com/sillytavern/mobile"
+cp -f "$ROOT/patches/smali/NodeStopReceiver.smali" \
+  "$WORK/decompiled/smali_classes2/com/sillytavern/mobile/NodeStopReceiver.smali"
+echo "  NodeStopReceiver.smali 已注入"
+
 # ---- 4. 编译下载器 + 备份桥 Java → class → dex ----
 echo "=== [4/8] 编译 RuntimeFetcher + CrashLogger + BackupBridge → classes3.dex ==="
 rm -rf "$WORK/javac" "$WORK/d8out" "$WORK/javastub"
