@@ -105,6 +105,10 @@ class HomeActivity : Activity() {
     private var bootAttempts = 0
     private var bootTickerRunning = false
     private var serverReady = false   // 服务已确认就绪（状态文件或HTTP探测），供 refreshStatus 守卫
+    // 【切换不闪退】本进程内是否已经拉起过 MainActivity（Node 服务与它同进程）。
+    // 完全手动模式下打开 App 只停首页、不拉 MainActivity，此时点切换根本无需杀进程；
+    // 只有进过酒馆（MainActivity 起过、Node 在跑）才需要杀进程换环境。
+    private var tavernEverLaunched = false
     // 手动下载进行中：轮询只看 download_status.json，忽略后台仍在跑的旧 Node 的 HTTP 探活，
     // 否则旧服务返回 200 会让首页误判"已就绪"，下载态被覆盖、看起来像卡住。
     private var downloadInProgress = false
@@ -677,13 +681,30 @@ class HomeActivity : Activity() {
         val cached = hasCachedVariant(v)
         refreshVariantCard()
         val name = activeInstanceName(id)
+        // 【切换不闪退·按服务状态分流】
+        // 完全手动模式下，打开 App 只停首页、Node 从未启动、MainActivity 从未拉起。
+        // 此时切换只需改好标记文件，下次点「进入酒馆」MainActivity 自然按新目录启动，
+        // 根本无需杀进程。旧实现无条件 killProcess + 闹钟拉首页，而主动杀进程后系统
+        // 不会恢复 task 栈、全靠闹钟拉起；闹钟一旦被系统延迟/吞掉 App 就消失=闪退。
+        // 只有当本进程确实进过酒馆（Node 在跑，旧进程占着端口/旧目录）才必须杀进程换环境。
+        val serviceLive = tavernEverLaunched || serverReady || readBootStatus().optInt("ready", 0) == 1
+        if (!serviceLive) {
+            // 冷切换：不杀进程、不重启。标记已写好，停在首页等用户主动进入。
+            statusProgress?.setVisibility(View.GONE)
+            statusDot?.setBackground(shape(OK, 0, 5f))
+            statusTitle?.setText("已切换 · 点进入启动")
+            statusDetail?.setText("已切到「$name」，点「进入酒馆」启动" +
+                (if (installed || cached) "新环境" else "并联网下载"))
+            enterBtn?.setText("进入酒馆")
+            enterHint?.setVisibility(View.GONE)
+            toast("已切到「$name」" + if (installed || cached) "，点「进入酒馆」启动" else "，点「进入酒馆」下载并启动")
+            return
+        }
+        // 服务确实在运行：旧 Node 占着旧目录，必须杀进程换环境。
         val tip = name + if (installed) "：已安装，正在切换…"
             else if (cached) "：已有缓存，正在切换…"
             else "：正在重启并联网下载运行环境…"
         toast(tip)
-        // 切换后自动重启进程：MainActivity 在后台复用时 onCreate 不重跑，
-        // runtimeDir 不会更新、下载也不会触发；唯有杀进程重启才能让它按新实例目录
-        // 重新初始化（下载/解压/启动新 Node）。等价于旧的"退出重开"，但由 App 自动完成。
         restartForSwitch()
     }
 
@@ -714,7 +735,15 @@ class HomeActivity : Activity() {
                 val pi = PendingIntent.getActivity(this, 7919, i,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 val am = getSystemService(ALARM_SERVICE) as AlarmManager
-                am.set(AlarmManager.RTC, System.currentTimeMillis() + 700, pi)
+                // 【加固拉起】主动 killProcess 后系统不恢复 task 栈，全靠这个闹钟拉首页。
+                // 普通 set(RTC) 在省电/待机下会被系统批量延迟甚至吞掉 → App 消失=闪退。
+                // setExactAndAllowWhileIdle 可穿透低电耗，显著提高"杀进程后必回首页"的成功率。
+                val at = System.currentTimeMillis() + 700
+                try {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                } catch (t: Throwable) {
+                    am.set(AlarmManager.RTC, at, pi)
+                }
                 Process.killProcess(Process.myPid())
             } catch (t: Throwable) {
                 // 重启失败兜底：提示用户手动退出重开（旧行为），不致卡死
@@ -899,6 +928,8 @@ class HomeActivity : Activity() {
 
     /** 真正把 MainActivity 切到前台（复用后台实例，不重启 Node）。 */
     private fun doOpenTavern() {
+        // 标记本进程已拉起过 MainActivity：此后切环境必须杀进程换掉旧 Node。
+        tavernEverLaunched = true
         // 用户主动进入：清掉"已停止"标记 + 静默标记，MainActivity 要正常显示 WebView
         try { stoppedMark.delete() } catch (t: Throwable) {}
         try { File(filesDir, "silent_boot.flag").delete() } catch (t: Throwable) {}
