@@ -393,11 +393,16 @@ def main():
 '''
     BS_START_NEW = '''    const-string p1, "\\u6b63\\u5728\\u521d\\u59cb\\u5316..."
 
-    # [RESTORE-SPLASH] 恢复原生 ST logo 启动页（图1）：用户要求把图1加回来、不再去除。
-    #   保留原生 showLoading("正在初始化...") 调用：显示 logo + 齿轮 + 正在初始化文字。
-    #   预热(silent)时 MainActivity 随即被 onCreate 末尾的置顶逻辑用 REORDER 把首页盖到栈顶，
-    #   图1只在 MainActivity 真正显示时可见（系统重建 / 用户点进入后），不影响后台预热秒进。
-    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/MainActivity;->showLoading(Ljava/lang/String;)V
+    # [NO-SPLASH] 不显示原生 ST logo 启动页：用户要的是【前端 Web 的「正在初始化」splash】，
+    #   不是原生启动页。前端 splash(#preloader/.splash-screen/.splash-logo/.splash-message)
+    #   由 SillyTavern 前端 loader 自行控制，代码里没有任何隐藏它的逻辑，保持原样即可。
+    #   原生 showLoading 这里跳过（透明窗口透出首页），避免多显示一层原生画面。
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
+    move-result-object v0
+    new-instance v1, Landroid/graphics/drawable/ColorDrawable;
+    const/4 v2, 0x0
+    invoke-direct {v1, v2}, Landroid/graphics/drawable/ColorDrawable;-><init>(I)V
+    invoke-virtual {v0, v1}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
 
     # [BOOT-STATUS] 标记启动时刻（供首页计算启动用时）
     invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
