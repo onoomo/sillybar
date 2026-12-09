@@ -607,9 +607,125 @@ def main():
     else:
         print("[warn] removeObsoleteExtensions call anchor not found (count=%d)" % s.count(OC_CALL))
 
+    # 4.35) [SILENT-HOLD] 静默后台启动时不要把 WebView 挂到窗口（否则 MainActivity
+    #   在前台就直接看到酒馆 = 用户反馈"点停止服务后还是进了酒馆"）。
+    #   判定：silent_boot.flag 存在 → 本次是后台静默跑 Node，showBrowser 只建 WebView、
+    #   loadUrl 在后台加载，不 setContentView。用户点「进入酒馆」时 HomeActivity 删掉
+    #   silent_boot.flag 并再次拉起 MainActivity，onResume 检测到标记已删且 WebView 已就绪
+    #   但未挂载 → 此时才 setContentView 显示酒馆。
+    #   (A) showBrowser 末尾的 lambda$showBrowser$10（真正 setContentView 处）加标记判断。
+    SB_ATTACH_METHOD = '''.method synthetic lambda$showBrowser$10$com-sillytavern-mobile-MainActivity()V
+    .locals 1
+
+    .line 1263
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
+
+    if-nez v0, :cond_0
+
+    .line 1264
+    const/4 v0, 0x1
+
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
+
+    .line 1265
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
+
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+
+    .line 1267
+    :cond_0
+    return-void
+.end method
+'''
+    SB_ATTACH_METHOD_NEW = '''.method synthetic lambda$showBrowser$10$com-sillytavern-mobile-MainActivity()V
+    .locals 3
+
+    # [SILENT-HOLD] silent_boot.flag 存在 = 后台静默跑 Node，不把 WebView 挂到窗口，
+    #   否则 MainActivity 在前台会直接显示酒馆（用户"停止服务后还是进了酒馆"的根因）。
+    new-instance v0, Ljava/io/File;
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
+    move-result-object v1
+    const-string v2, "silent_boot.flag"
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
+    move-result v0
+    if-nez v0, :cond_hold_skip
+
+    .line 1263
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
+
+    if-nez v0, :cond_0
+
+    .line 1264
+    const/4 v0, 0x1
+
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
+
+    .line 1265
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
+
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+
+    .line 1267
+    :cond_0
+    :cond_hold_skip
+    return-void
+.end method
+'''
+    if 'cond_hold_skip' in s:
+        print("[skip] showBrowser attach hold already injected")
+    elif s.count(SB_ATTACH_METHOD) == 1:
+        s = s.replace(SB_ATTACH_METHOD, SB_ATTACH_METHOD_NEW, 1)
+        print("[ok] showBrowser attach hold injected")
+    else:
+        print("[warn] lambda$showBrowser$10 anchor not found (count=%d)" % s.count(SB_ATTACH_METHOD))
+
+    # (B) onResume：用户点「进入酒馆」删掉 silent_boot.flag 后重新拉起 MainActivity，
+    #   此时补一次挂载——若 WebView 已就绪、尚未挂到窗口、且静默标记已删，setContentView 显示。
+    ONRESUME_ANCHOR = '''.method protected onResume()V
+    .locals 3
+
+    .line 1451
+    invoke-super {p0}, Landroid/app/Activity;->onResume()V
+'''
+    ONRESUME_NEW = '''.method protected onResume()V
+    .locals 3
+
+    .line 1451
+    invoke-super {p0}, Landroid/app/Activity;->onResume()V
+
+    # [SILENT-REVEAL] 用户主动进入：静默标记已删、WebView 已就绪但未挂到窗口 → 显示酒馆。
+    new-instance v0, Ljava/io/File;
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
+    move-result-object v1
+    const-string v2, "silent_boot.flag"
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
+    move-result v0
+    if-nez v0, :cond_rv_skip
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
+    if-eqz v0, :cond_rv_skip
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
+    if-nez v1, :cond_rv_skip
+    const/4 v1, 0x1
+    iput-boolean v1, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
+    move-result-object v1
+    const/4 v2, 0x0
+    invoke-virtual {v1, v2}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+    :cond_rv_skip
+'''
+    if 'SILENT-REVEAL' in s:
+        print("[skip] onResume reveal already injected")
+    elif s.count(ONRESUME_ANCHOR) == 1:
+        s = s.replace(ONRESUME_ANCHOR, ONRESUME_NEW, 1)
+        print("[ok] onResume reveal injected")
+    else:
+        print("[warn] onResume anchor not found (count=%d)" % s.count(ONRESUME_ANCHOR))
+
     # 4.4) [NO-FINISH-BACK] 注入 onBackPressed：返回键切到首页，但不 finish MainActivity。
     #      根因：MainActivity 原本没有覆写 onBackPressed，用户从酒馆按系统返回键时
-    #      Activity 被 finish() 销毁；第二次点「进入酒馆」时 MainActivity 不在栈里，
     #      只能重新 onCreate -> 又显示启动 splash（用户反馈"第二次进入就加载"）。
     #      改为 REORDER_TO_FRONT 把 HomeActivity 切到前台，MainActivity 保留在栈中、
     #      WebView 存活，第二次进入直接复用，不再重新走 splash。

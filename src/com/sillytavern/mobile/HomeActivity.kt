@@ -698,6 +698,9 @@ class HomeActivity : Activity() {
         // 造成黑屏；MainActivity 改为同时读这个标记文件，恢复时也能静默。用户点
         // "进入酒馆"时删掉该标记（见 doOpenTavern），正常显示 WebView。
         try { File(filesDir, "silent_boot.flag").writeText("1") } catch (t: Throwable) {}
+        // 【不自动进酒馆】程序内重启（停止服务/切换/下载完成）一律停在首页，
+        //   绝不因"直接进入酒馆"开关自动跳进酒馆；用户须主动点「进入酒馆」。
+        try { File(filesDir, "no_auto_enter.flag").writeText("1") } catch (t: Throwable) {}
         ui.postDelayed({
             try {
                 val i = Intent(this, HomeActivity::class.java)
@@ -921,6 +924,30 @@ class HomeActivity : Activity() {
      *   并轮询服务端口，把状态从「正在启动」刷新到「已就绪」。
      */
     private fun maybeAutoStart() {
+        // 【重启不自动进酒馆】切换/停止服务重启前写的一次性标记：本次绝不自动进入酒馆，
+        //   即使「打开应用后直接进入酒馆」开关是开的，也只静默后台启动 Node、停在首页。
+        //   原因：该开关会让 openTavern → doOpenTavern 用非静默方式拉起 MainActivity 并
+        //   自动进入，正是"点停止服务后还是进了酒馆"的根因。用户必须点「进入酒馆」才进。
+        val noEnter = File(filesDir, "no_auto_enter.flag")
+        if (noEnter.isFile) {
+            try { noEnter.delete() } catch (t: Throwable) {}
+            val pendingF = File(filesDir, "pending_download.txt")
+            val curN = variantActiveByCurrentInstance()
+            val readyN = isVariantInstalled(curN) || hasCachedVariant(curN)
+            if (readyN || pendingF.isFile) {
+                if (pendingF.isFile) { try { pendingF.delete() } catch (t: Throwable) {} }
+                // 强制静默后台启动：把首页切回前台、Node 在后台跑，全程不显示酒馆
+                launchRuntimeBackground()
+            } else {
+                statusProgress?.setVisibility(View.GONE)
+                statusDot?.setBackground(shape(WARN, 0, 5f))
+                statusTitle?.setText("尚未下载运行环境")
+                statusDetail?.setText("请在下方「运行环境」选择版本并下载")
+                enterBtn?.setText("进入酒馆（未下载）")
+                enterHint?.setVisibility(View.VISIBLE)
+            }
+            return
+        }
         // 停服务后重启的一次性标记：本次不自动拉起服务，状态停在"已停止"，并自动弹出环境目录
         val dirMark = File(filesDir, "open_env_dir.txt")
         if (dirMark.isFile) {
