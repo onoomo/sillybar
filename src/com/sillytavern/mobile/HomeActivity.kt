@@ -121,6 +121,9 @@ class HomeActivity : Activity() {
     private var runtimeLaunched = false
     private val bootHandler = Handler(Looper.getMainLooper())
 
+    // 「切换版本后自动加载完成」开关的偏好键（默认关）
+    private val PREF_AUTO_LOAD_AFTER_SWITCH = "auto_load_after_switch"
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashLogger()
@@ -163,10 +166,11 @@ class HomeActivity : Activity() {
         buildStatus(root)
         buildRuntimeVariantCard(root)
         buildEnter(root)
+        // 【界面开关置顶】用户要求：界面开关放到"数据管理"上方（首页第一个板块）。
+        buildUiSection(root)
         buildDataSection(root)
         buildLanSection(root)
         buildBackgroundSection(root)
-        buildUiSection(root)
         buildOptimizeSection(root)
         buildFoxSection(root)
         buildAdvancedSection(root)
@@ -698,6 +702,8 @@ class HomeActivity : Activity() {
             enterBtn?.setText("进入酒馆")
             enterHint?.setVisibility(View.GONE)
             toast("已切到「$name」" + if (installed || cached) "，点「进入酒馆」启动" else "，点「进入酒馆」下载并启动")
+            // 【切换后自动加载】冷切换：无旧进程要杀，快速后台静默加载新环境（停首页、不弹酒馆）
+            maybeAutoLoadAfterSwitch(200)
             return
         }
         // 服务确实在运行：旧 Node 占着旧目录，必须杀进程换环境。
@@ -706,6 +712,8 @@ class HomeActivity : Activity() {
             else "：正在重启并联网下载运行环境…"
         toast(tip)
         restartForSwitch()
+        // 【切换后自动加载】热切换：等旧 :node 被 STOP_NODE 杀掉后再后台静默加载新环境
+        maybeAutoLoadAfterSwitch(900)
     }
 
     /**
@@ -824,6 +832,8 @@ class HomeActivity : Activity() {
                     statusDetail?.setText("正在启动酒馆…")
                     toast(name + "下载完成，正在启动")
                     restartForSwitch()
+                    // 【切换后自动加载】下载完成即切换：开关开启则后台静默加载新环境（停首页、不弹酒馆）
+                    maybeAutoLoadAfterSwitch(900)
                 }
             } catch (t: Throwable) {
                 val cause = if (t is java.lang.reflect.InvocationTargetException)
@@ -1057,6 +1067,26 @@ class HomeActivity : Activity() {
             } catch (t: Throwable) {}
         }
         startBootPolling()
+    }
+
+    /**
+     * 【切换后自动加载完成】开关开启时，在切换版本/实例完成后于后台静默拉起新环境。
+     * 复用 launchRuntimeBackground：写 silent_boot.flag → 后台起 Node + 加载 WebView →
+     * 首页切回栈顶 → 轮询就绪。全程停在首页、不自动弹出酒馆，点「进入酒馆」即秒进。
+     * @param delayMs 冷切换给 200ms（无旧进程要杀）；热切换/下载完成给 900ms
+     *   （等 restartForSwitch 的 STOP_NODE 广播杀掉旧 :node，避免 REORDER_TO_FRONT 复用旧进程加载旧环境）。
+     */
+    private fun maybeAutoLoadAfterSwitch(delayMs: Long) {
+        if (!(prefs?.getBoolean(PREF_AUTO_LOAD_AFTER_SWITCH, false) ?: false)) return
+        // 切换必然要加载新环境：重置守卫，允许本次后台拉起（即便此前已拉起过）。
+        runtimeLaunched = false
+        ui.postDelayed(object : Runnable {
+            override fun run() {
+                // 期间用户可能已关掉开关，再确认一次
+                if (!(prefs?.getBoolean(PREF_AUTO_LOAD_AFTER_SWITCH, false) ?: false)) return
+                try { launchRuntimeBackground() } catch (t: Throwable) {}
+            }
+        }, delayMs)
     }
 
     /** 每 1.5s 探测一次服务是否就绪；首次下载 runtime 可能很久，超时只提示、不误报失败。 */
@@ -1539,6 +1569,9 @@ class HomeActivity : Activity() {
     private fun buildUiSection(root: LinearLayout) {
         heading(root, "界面开关")
         val c = card(root, 0)
+        // 【切换后自动加载】开关：开启后切换版本/实例完成即在后台静默加载新环境，
+        //  但仍停在首页、不自动弹出酒馆；点「进入酒馆」秒进。默认关。
+        toggleAutoLoadSwitch(c)
         toggleHomeTheme(c)   // 控制首页本身明暗（下方 5 个控制酒馆 WebView）
         togglePref(c, "夜间模式（纯黑）", "night", false)
         togglePref(c, "图片懒加载", "img_lazy", true)
@@ -2102,6 +2135,30 @@ class HomeActivity : Activity() {
     }
 
     // ================= 界面开关 =================
+    /**
+     * 【切换后自动加载完成】开关：纯本地行为开关，不写 WebView flag。
+     * 开启后，切换版本/实例完成时会由 maybeAutoLoadAfterSwitch 在后台静默拉起
+     * 新环境（复用 launchRuntimeBackground），把 Node + WebView 加载就绪，
+     * 但全程停在首页、不自动弹出酒馆；用户点「进入酒馆」即秒进。
+     * 默认关闭，保持"切换后不自动启动服务"的既有手动习惯。
+     */
+    private fun toggleAutoLoadSwitch(parent: LinearLayout) {
+        val s = Switch(this)
+        s.setText("切换版本后自动加载完成")
+        s.setTextSize(15f)
+        s.setTextColor(INK)
+        s.setPadding(0, dp(10f), 0, dp(10f))
+        s.setChecked(prefs?.getBoolean(PREF_AUTO_LOAD_AFTER_SWITCH, false) ?: false)
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        s.setThumbTintList(android.content.res.ColorStateList(states, intArrayOf(ACCENT, 0xffffffff.toInt())))
+        s.setOnCheckedChangeListener { _, on ->
+            prefs?.edit()?.putBoolean(PREF_AUTO_LOAD_AFTER_SWITCH, on)?.apply()
+            toast(if (on) "已开启：切换后将在后台自动加载" else "已关闭：切换后需手动点进入")
+        }
+        parent.addView(s, lp(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
+    }
+
     /** 首页深色模式：只切首页本身的明暗，切换后重建 Activity 应用新色板。 */
     private fun toggleHomeTheme(parent: LinearLayout) {
         val s = Switch(this)
