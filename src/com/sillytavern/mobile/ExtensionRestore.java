@@ -32,6 +32,29 @@ public final class ExtensionRestore {
     public static void restore(File runtimeDir, File filesDir) {
         try {
             if (runtimeDir == null || filesDir == null) return;
+            // 【关键】只给"完整版实例"补这 6 个扩展。以前只判断 runtime_full.zip 缓存是否存在，
+            // 双版本用户缓存一直在，切到精简版后仍会从完整版缓存把这 6 个扩展塞进精简版目录，
+            // 导致精简版扩展面板出现完整版专属扩展（图像生成/TTS/翻译/向量存储等）。
+            // runtimeDir 的父目录即 runtimeBase，按当前激活实例解析版本，非 full 一律跳过。
+            File base = runtimeDir.getParentFile();
+            String variant = RuntimePaths.activeVariant(base);
+            if (!"full".equalsIgnoreCase(variant)) {
+                // 精简版实例：清掉历史上被本逻辑误补进来的 6 个完整版专属内置扩展。
+                // 这些是内置扩展（extensions/<name>/，非 third-party），由 zip 决定，用户不会手动装，
+                // 因此精简版目录里出现它们必是误补，删除安全。
+                File extRootSlim = new File(runtimeDir, "public/scripts/extensions");
+                if (extRootSlim.isDirectory()) {
+                    for (String e : EXTENSIONS) {
+                        File d = new File(extRootSlim, e);
+                        if (d.isDirectory()) {
+                            deleteQuiet(d);
+                            log("removed full-only extension from slim: " + e);
+                        }
+                    }
+                }
+                return;
+            }
+
             File cache = new File(filesDir, "runtime_full.zip");
             if (!cache.isFile()) return;              // 精简版用户没有完整版缓存 -> 跳过
             File extRoot = new File(runtimeDir, "public/scripts/extensions");
@@ -90,6 +113,19 @@ public final class ExtensionRestore {
         } catch (Throwable t) {
             log("restore failed: " + (t != null ? t.getMessage() : String.valueOf(t)));
         }
+    }
+
+    /** 递归静默删除目录/文件，失败不影响主流程。 */
+    private static void deleteQuiet(File f) {
+        try {
+            if (f.isDirectory()) {
+                File[] children = f.listFiles();
+                if (children != null) {
+                    for (File c : children) deleteQuiet(c);
+                }
+            }
+            f.delete();
+        } catch (Throwable ignored) {}
     }
 
     private static void log(String msg) {

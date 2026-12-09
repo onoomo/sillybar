@@ -111,6 +111,10 @@ class HomeActivity : Activity() {
     // 下载被"切换"取消：下载线程完成后据此跳过 UI 更新与 restartForSwitch，
     // 避免与切换流程的重启并发（两个 killProcess + AlarmManager 互相覆盖 → 进程被杀后拉不起 → 闪退）。
     @Volatile private var downloadCancelled = false
+    // 本 Activity 实例是否已拉起过后台 MainActivity。防止 launchRuntimeBackground 被
+    // 重复调用（如 maybeAutoStart + 拉回首页新建实例后再 onCreate）导致 MainActivity 启动两次，
+    // 表现为切换后"logo闪屏→初始化→首页→又logo闪屏→初始化"的两次进入。
+    private var runtimeLaunched = false
     private val bootHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -727,12 +731,16 @@ class HomeActivity : Activity() {
             toast("请先下载运行环境：在「运行环境」选版本并点下载")
             return
         }
-        // 兜底：若 boot_status.json 早于 active_instance.txt，说明当前 Node 服务是在
-        // 版本/实例切换之前启动的旧实例（进程未真正重启）。此时直接进会看到旧内容
-        // （如切到完整版却只显示精简版的扩展）。先自动重启，让服务按当前实例目录加载。
+        // 兜底：若 boot_status.json 明显早于 active_instance.txt（>5秒），说明当前 Node
+        // 服务是在版本/实例切换之前启动的旧实例（进程未真正重启）。此时直接进会看到旧内容
+        // （如切到精简版却显示完整版扩展）。先自动重启，让服务按当前实例目录加载。
+        // 【关键】加 5 秒阈值：切换刚完成时 active_instance 刚写、boot_status 尚未被新服务
+        // 重写，两者时间差只有几百毫秒；若不设阈值会被误判为旧服务而二次重启，
+        // 表现为"切换要进两次"（logo闪屏→初始化→首页→又logo闪屏→初始化）。
         val active = File(runtimeBase, "active_instance.txt")
         val boot = File(runtimeBase, "boot_status.json")
-        if (active.isFile && boot.isFile && boot.lastModified() < active.lastModified()) {
+        if (active.isFile && boot.isFile &&
+            active.lastModified() - boot.lastModified() > 5000L) {
             toast("运行环境已切换，正在重启以加载新版本…")
             restartForSwitch()
             return
@@ -795,6 +803,9 @@ class HomeActivity : Activity() {
      * extractRuntime → ensureRuntime 下载，无需杀进程。
      */
     private fun launchRuntimeBackground() {
+        // 同一 Activity 实例只拉起一次后台 MainActivity，杜绝重复启动（两次进入）
+        if (runtimeLaunched) return
+        runtimeLaunched = true
         // 后台启动：不删除 boot_status.json。
         // 原因：MainActivity 若在后台复用（进程未被杀），其 onCreate 不会重跑，
         //       删掉状态文件后没有任何一方会重新 markReady，首页会永远卡在「正在启动」——
@@ -811,7 +822,8 @@ class HomeActivity : Activity() {
             i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             startActivity(i)
         } catch (t: Throwable) {
-            // 启动失败则恢复常规状态
+            // 启动失败则恢复常规状态，并允许下次重试拉起
+            runtimeLaunched = false
             refreshStatus()
             return
         }
