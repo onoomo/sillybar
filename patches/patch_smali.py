@@ -694,7 +694,7 @@ def main():
     # [SILENT-PRELOAD] 后台预热：silent_boot.flag 存在时，WebView 已经挂到窗口，
     #   这里把它设为透明(alpha=0)，让它处于前台窗口、前端 JS 全速跑完初始化
     #   （ST 前端的 Initializing splash 在后台自行消失），而用户透过透明窗口仍看到首页。
-    #   用户点「进入酒馆」删掉 flag 后，onResume 的 SILENT-REVEAL 会把 alpha 恢复为 1，
+    #   用户点「进入酒馆」删掉 flag 后，onResume 里的恢复逻辑会把 alpha 设为 1，
     #   直接显示已就绪的酒馆页，不再出现 splash。
     new-instance v0, Ljava/io/File;
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
