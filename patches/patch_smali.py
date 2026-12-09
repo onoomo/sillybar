@@ -488,6 +488,53 @@ def main():
     else:
         print("[warn] external browser anchor not found (count=%d)" % s.count(EXT_ANCHOR))
 
+    # 4.3) [EXT-KEEP] 修复「完整版扩展少」：
+    #      上游 removeObsoleteExtensions 会无条件删除 6 个扩展目录
+    #      (stable-diffusion/caption/expressions/tts/vectors/translate)，恰是完整版独有扩展，
+    #      导致完整版启动后面板只剩精简版那几个。这里做两件事：
+    #      a) 在该方法开头强制 return-void，彻底禁用误删（精简版 zip 本就不含这6个，删了也无意义）；
+    #      b) 在调用点后调用 ExtensionRestore.restore(runtimeDir, filesDir)，
+    #         从 filesDir/runtime_full.zip 缓存把已中招用户被删的扩展补齐（不联网、不覆盖已有）。
+    REMOVE_HEAD = '''.method private removeObsoleteExtensions(Ljava/io/File;)V
+    .locals 8
+
+    .line 306
+    new-instance v0, Ljava/io/File;'''
+    REMOVE_HEAD_NEW = '''.method private removeObsoleteExtensions(Ljava/io/File;)V
+    .locals 8
+
+    # [EXT-KEEP] 禁用上游无条件删除6个扩展的逻辑（完整版独有扩展被误删）
+    return-void
+
+    .line 306
+    new-instance v0, Ljava/io/File;'''
+    if '# [EXT-KEEP] 禁用上游无条件删除' in s:
+        print("[skip] removeObsoleteExtensions already disabled")
+    elif s.count(REMOVE_HEAD) == 1:
+        s = s.replace(REMOVE_HEAD, REMOVE_HEAD_NEW, 1)
+        print("[ok] removeObsoleteExtensions disabled (return-void)")
+    else:
+        print("[warn] removeObsoleteExtensions head anchor not found (count=%d)" % s.count(REMOVE_HEAD))
+
+    OC_CALL = '''    .line 184
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->removeObsoleteExtensions(Ljava/io/File;)V
+'''
+    OC_CALL_NEW = '''    .line 184
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->removeObsoleteExtensions(Ljava/io/File;)V
+
+    # [EXT-KEEP] 完整版启动：从缓存 zip 补齐被误删的6个扩展（已装用户免重新下载）
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
+    move-result-object v5
+    invoke-static {v0, v5}, Lcom/sillytavern/mobile/ExtensionRestore;->restore(Ljava/io/File;Ljava/io/File;)V
+'''
+    if 'ExtensionRestore;->restore' in s:
+        print("[skip] ExtensionRestore call already injected")
+    elif s.count(OC_CALL) == 1:
+        s = s.replace(OC_CALL, OC_CALL_NEW, 1)
+        print("[ok] ExtensionRestore.restore injected after cleanup")
+    else:
+        print("[warn] removeObsoleteExtensions call anchor not found (count=%d)" % s.count(OC_CALL))
+
     # 4.4) [NO-FINISH-BACK] 注入 onBackPressed：返回键切到首页，但不 finish MainActivity。
     #      根因：MainActivity 原本没有覆写 onBackPressed，用户从酒馆按系统返回键时
     #      Activity 被 finish() 销毁；第二次点「进入酒馆」时 MainActivity 不在栈里，

@@ -503,7 +503,7 @@ public final class RuntimeFetcher {
         return m == null ? (t == null ? "unknown" : t.getClass().getSimpleName()) : m;
     }
 
-    private static void log(String msg) {
+    public static void log(String msg) {
         try {
             FileWriter fw = new FileWriter("/sdcard/Download/sillybar_download.log", true);
             fw.write(new java.util.Date().toString() + " " + msg + "\n");
