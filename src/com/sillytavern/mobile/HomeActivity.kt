@@ -1057,15 +1057,13 @@ class HomeActivity : Activity() {
         }
         bootPolling = true
         bootAttempts = 0
-        // 无界面后台启动：不等待，立刻把首页切回栈顶。MainActivity 在后台完成 Node 初始化，
-        // 用户全程停留在首页，看不到它的启动画面（真正无界面后台启动）。
-        ui.post {
-            try {
-                val back = Intent(this, HomeActivity::class.java)
-                back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                startActivity(back)
-            } catch (t: Throwable) {}
-        }
+        // 【进程隔离·防冻结关键】绝不能让 MainActivity 启动后立刻退到后台：
+        // MainActivity(:node) 的 Node 在 ST-Bootstrap 线程里启动（解压→startNode→HTTP 轮询），
+        // 而保活前台服务要等 Node 就绪后才拉起。若此刻把首页 REORDER 回栈顶，:node 进程会在
+        // Node 启动途中退到后台，被 Android 冻结 → Node 卡死 → 首页永远停在"正在启动"，
+        // 只有点"进入酒馆"把 MainActivity 切回前台才恢复——这正是用户反复遇到的现象。
+        // 修正：让 silent MainActivity 保持前台（窗口透明、不挂 WebView，用户视觉上仍在首页），
+        // 直到 startBootPolling 检测到就绪/超时/失败，再由 bringHomeToFront() 把首页切回。
         startBootPolling()
     }
 
@@ -1087,6 +1085,20 @@ class HomeActivity : Activity() {
                 try { launchRuntimeBackground() } catch (t: Throwable) {}
             }
         }, delayMs)
+    }
+
+    /**
+     * 把首页切回前台栈顶。用于后台加载结束（就绪/超时/失败）后，结束 silent MainActivity
+     * 的前台占位，让用户回到首页操作。此前它必须保持前台，否则 Node 启动途中进程被冻结。
+     */
+    private fun bringHomeToFront() {
+        ui.post {
+            try {
+                val back = Intent(this, HomeActivity::class.java)
+                back.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                startActivity(back)
+            } catch (t: Throwable) {}
+        }
     }
 
     /** 每 1.5s 探测一次服务是否就绪；首次下载 runtime 可能很久，超时只提示、不误报失败。 */
@@ -1120,6 +1132,8 @@ class HomeActivity : Activity() {
                     statusTitle?.setText(if (bootMs > 0) "运行中（启动用时 " + bootMs + " ms）" else "运行中")
                     statusDetail?.setText(runtimeDetail(st))
                     enterBtn?.setText("进入酒馆")
+                    // Node 已就绪：结束 silent MainActivity 的前台占位，把首页切回，用户可正常操作
+                    bringHomeToFront()
                     startRuntimeTicker(st)
                 } else {
                     // 后端未就绪：读下载器进度状态，实时显示首次下载百分比
@@ -1150,6 +1164,7 @@ class HomeActivity : Activity() {
                         statusDetail?.setText(dl.optString("label", "请检查网络后重试"))
                         enterBtn?.setText("进入酒馆")
                         bootPolling = false
+                        bringHomeToFront()
                     } else if (bootAttempts == 40) {
                         // 约 1 分钟仍未就绪且无下载状态：提示可点按钮查看进度
                         statusProgress?.setVisibility(View.GONE)
@@ -1157,6 +1172,8 @@ class HomeActivity : Activity() {
                         statusTitle?.setText("仍在后台启动")
                         statusDetail?.setText("首次需联网下载运行环境，可点「进入酒馆」查看进度")
                         enterBtn?.setText("进入酒馆")
+                        // 长时间未就绪：结束前台占位，把首页切回让用户可点按钮/重试
+                        bringHomeToFront()
                         bootHandler.postDelayed(this, 1500)
                     } else if (bootAttempts >= 400) {
                         // 约 10 分钟兜底停止轮询，避免长期耗电；按钮始终可点
