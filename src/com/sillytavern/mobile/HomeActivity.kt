@@ -697,10 +697,10 @@ class HomeActivity : Activity() {
         // MainActivity，用的是旧 Intent（不带 silent_boot extra），会显示 logo/初始化
         // 造成黑屏；MainActivity 改为同时读这个标记文件，恢复时也能静默。用户点
         // "进入酒馆"时删掉该标记（见 doOpenTavern），正常显示 WebView。
+        // 【静默态唯一写入点之一】重启保持后台静默：MainActivity 恢复时读此标记，
+        //   跳过 logo / onPageFinished 闸门 / WebView 挂载，全程不露出酒馆。
+        //   用户须主动点「进入酒馆」(doOpenTavern 删标记) 才显示。
         try { File(filesDir, "silent_boot.flag").writeText("1") } catch (t: Throwable) {}
-        // 【不自动进酒馆】程序内重启（停止服务/切换/下载完成）一律停在首页，
-        //   绝不因"直接进入酒馆"开关自动跳进酒馆；用户须主动点「进入酒馆」。
-        try { File(filesDir, "no_auto_enter.flag").writeText("1") } catch (t: Throwable) {}
         ui.postDelayed({
             try {
                 val i = Intent(this, HomeActivity::class.java)
@@ -924,42 +924,21 @@ class HomeActivity : Activity() {
      *   并轮询服务端口，把状态从「正在启动」刷新到「已就绪」。
      */
     private fun maybeAutoStart() {
-        // 【重启不自动进酒馆·强静默态】切换/停止服务/下载完成重启前写两个标记：
-        //   silent_boot.flag（强持久）+ no_auto_enter.flag（一次性）。
-        //   只要任一存在，本次就强制静默后台启动 Node、停在首页，绝不自动进酒馆。
+        // ===== 重写：全链路只用 silent_boot.flag 一个信号，删除旧的一次性双信号 =====
+        // 语义（唯一真相来源）：
+        //   silent_boot.flag 存在 = 后台静默模式 → MainActivity 全程不显示 UI，Node 在后台跑
+        //   标记不存在       = 用户要进入     → 正常显示 WebView
+        // 写入点只有三处且生命周期闭环：launchRuntimeBackground 写、restartForSwitch 写、
+        // doOpenTavern（用户主动点进入）删。MainActivity 的 onCreate / lambda / onResume /
+        // onPageFinished 全部读这一个标记，判定完全一致，不再有第二套信号或 Intent extra 双判定。
         //
-        //   为什么必须看 silent_boot.flag 且不在自动流程里删它：
-        //   killProcess 后 Android 会恢复 task 栈里【多个】HomeActivity 旧实例，
-        //   maybeAutoStart 会被调用多次。旧实现只在 no_auto_enter.flag 存在时静默，
-        //   且【第一次就把它删掉】；于是第二次调用发现标记没了，落到下面的
-        //   auto_enter_tavern 开关分支 → openTavern → doOpenTavern 删 silent_boot.flag
-        //   并以非静默方式 REORDER MainActivity → ST logo + WebView 全显示 = 自动进酒馆。
-        //   视频里"两次 logo + 白屏酒馆"正是这样来的。
-        //
-        //   现在：silent_boot.flag 一路保留，只有用户【主动点「进入酒馆」】(doOpenTavern)
-        //   才删除。无论 maybeAutoStart 被调几次、开关是否打开，都命中这里静默返回。
-        val silentFlag = File(filesDir, "silent_boot.flag")
-        val noEnter = File(filesDir, "no_auto_enter.flag")
-        if (silentFlag.isFile || noEnter.isFile) {
-            // 一次性信号 no_auto_enter 可清；silent_boot.flag 必须保留到用户主动进入。
-            try { noEnter.delete() } catch (t: Throwable) {}
-            val pendingF = File(filesDir, "pending_download.txt")
-            val curN = variantActiveByCurrentInstance()
-            val readyN = isVariantInstalled(curN) || hasCachedVariant(curN)
-            if (readyN || pendingF.isFile) {
-                if (pendingF.isFile) { try { pendingF.delete() } catch (t: Throwable) {} }
-                // 强制静默后台启动：把首页切回前台、Node 在后台跑，全程不显示酒馆
-                launchRuntimeBackground()
-            } else {
-                statusProgress?.setVisibility(View.GONE)
-                statusDot?.setBackground(shape(WARN, 0, 5f))
-                statusTitle?.setText("尚未下载运行环境")
-                statusDetail?.setText("请在下方「运行环境」选择版本并下载")
-                enterBtn?.setText("进入酒馆（未下载）")
-                enterHint?.setVisibility(View.VISIBLE)
-            }
-            return
-        }
+        // 为什么删掉 no_auto_enter.flag：
+        //   旧实现有个"读一次就删"的一次性信号。killProcess 后系统恢复 task 栈里的多个
+        //   HomeActivity 旧实例，maybeAutoStart 被调多次；第一个实例删掉它后，第二个实例发现
+        //   标记没了就落到 auto_enter_tavern 开关分支自动进酒馆。这就是前三版反复出现的
+        //   "停止服务/切换后仍进酒馆"。现在静默态由 silent_boot.flag 强持久承载，
+        //   任何一次调用看到的都是同一状态，无竞态。
+
         // 停服务后重启的一次性标记：本次不自动拉起服务，状态停在"已停止"，并自动弹出环境目录
         val dirMark = File(filesDir, "open_env_dir.txt")
         if (dirMark.isFile) {
@@ -985,10 +964,15 @@ class HomeActivity : Activity() {
             refreshVariantCard()
             return
         }
-        // 手动下载模式：首次启动不再自动下载。仅当目标版本已安装/已缓存，
-        // 或用户显式点了下载（pending_download.txt）时才拉起 MainActivity。
-        // 否则停在首页，等待用户在「运行环境」卡片选版本下载——MainActivity 一旦拉起
-        // 其 extractRuntime 就会触发 ensureRuntime 下载，所以未就绪时绝不主动拉起。
+
+        // 【核心】判断是否处于静默态：标记存在，或本次是"打开应用直接进入酒馆"开关的冷启动。
+        // 冷启动（用户主动点桌面图标、无静默标记）且开关开 → 才允许自动进酒馆。
+        // 只要静默标记在（后台启动/切换/停止服务重启），一律后台启动、绝不自动进。
+        val silentFlag = File(filesDir, "silent_boot.flag")
+        val isSilent = silentFlag.isFile
+        val direct = !isSilent && (prefs?.getBoolean("auto_enter_tavern", false) ?: false)
+
+        // 手动下载模式：目标版本未安装/未缓存且非显式下载时，不拉起 MainActivity。
         val pendingFile = File(filesDir, "pending_download.txt")
         val pendingRequested = pendingFile.isFile
         val cur = variantActiveByCurrentInstance()
@@ -1002,16 +986,16 @@ class HomeActivity : Activity() {
             enterHint?.setVisibility(View.VISIBLE)
             return
         }
-        // 下载场景必须走下面的后台拉起流程（让 MainActivity 触发 ensureRuntime 下载），
-        // 不能走 direct 的 openTavern()——那会因当前未就绪而被拦截，导致下载不触发。
-        val direct = prefs?.getBoolean("auto_enter_tavern", false) ?: false
-        if (direct && !pendingRequested) {
-            openTavern()
-            return
-        }
         if (pendingRequested) {
             try { pendingFile.delete() } catch (t: Throwable) {}
         }
+        // 冷启动 + 开关开 + 环境就绪 → 直接进入（这是用户主动打开 App 的预期行为）
+        if (direct) {
+            openTavern()
+            return
+        }
+        // 其余全部后台静默启动：包括冷启动开关关、切换/停止服务重启、下载完成重启。
+        // launchRuntimeBackground 内部会写 silent_boot.flag，确保 MainActivity 全链路静默。
         launchRuntimeBackground()
     }
 
@@ -1024,6 +1008,12 @@ class HomeActivity : Activity() {
         // 同一 Activity 实例只拉起一次后台 MainActivity，杜绝重复启动（两次进入）
         if (runtimeLaunched) return
         runtimeLaunched = true
+        // 【静默态唯一写入点之一】后台启动必须写 silent_boot.flag。
+        // 覆盖所有后台路径：冷启动（开关关）、切换/停止服务重启、下载完成重启。
+        // MainActivity 的 onCreate / lambda$showBrowser$10 / onResume / onPageFinished
+        // 全部读这一个标记决定"是否把 WebView 挂到前台"，写入后全链路一致静默。
+        // 只有用户主动点「进入酒馆」(doOpenTavern) 才删除它。
+        try { File(filesDir, "silent_boot.flag").writeText("1") } catch (t: Throwable) {}
         // 后台启动：不删除 boot_status.json。
         // 原因：MainActivity 若在后台复用（进程未被杀），其 onCreate 不会重跑，
         //       删掉状态文件后没有任何一方会重新 markReady，首页会永远卡在「正在启动」——

@@ -145,6 +145,42 @@ def patch_webviewclient(path):
         else:
             print("[warn] cond_early_done anchor not found for ui-ready")
 
+    # [SILENT-GATE] 统一静默闸门：这是前三版一直漏掉的两处 WebView 挂载入口。
+    #   onPageFinished 里有【两处】setContentView(webView)：SPLASH-EARLY 一处、原生尾部一处。
+    #   它们完全不看 silent_boot.flag，所以后台静默启动时 WebView 首次加载完成就直接把
+    #   酒馆挂到前台（视频里的白屏/自动进酒馆就是这里）。
+    #   修复：在 onPageFinished 最开头读 silent_boot.flag——存在即后台静默模式，直接
+    #   return-void，两处挂载连同 CSS 注入、uiReady 标记一并跳过，绝不在前台露出 WebView。
+    #   用户主动点「进入酒馆」时 HomeActivity 删除该标记并 REORDER MainActivity，
+    #   此时 onResume 的 SILENT-REVEAL 负责挂载（WebView 已在后台 loadUrl 完成）。
+    #   判定与 MainActivity.onCreate / lambda$showBrowser$10 / onResume 完全一致，
+    #   全链路只用 silent_boot.flag 这一个信号，不再引入第二套标记。
+    gate = '''
+    # [SILENT-GATE] 后台静默模式：silent_boot.flag 存在 -> 不挂载 WebView，直接返回。
+    new-instance v0, Ljava/io/File;
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    invoke-virtual {v1}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
+    move-result-object v1
+    const-string v2, "silent_boot.flag"
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
+    move-result v0
+    if-nez v0, :cond_silent_gate_pass
+    return-void
+    :cond_silent_gate_pass
+'''
+    gate_anchor = '''.method public onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V
+    .locals 3
+'''
+    if '[SILENT-GATE]' in wc:
+        print("[skip] onPageFinished silent gate already injected")
+    elif gate_anchor in wc:
+        wc = wc.replace(gate_anchor, gate_anchor + gate, 1)
+        open(path, 'w', encoding='utf-8').write(wc)
+        print("[ok] onPageFinished silent gate injected (covers both setContentView sites)")
+    else:
+        print("[warn] onPageFinished gate anchor not found")
+
 
 def main():
     if len(sys.argv) < 2:
