@@ -108,6 +108,9 @@ class HomeActivity : Activity() {
     // 手动下载进行中：轮询只看 download_status.json，忽略后台仍在跑的旧 Node 的 HTTP 探活，
     // 否则旧服务返回 200 会让首页误判"已就绪"，下载态被覆盖、看起来像卡住。
     private var downloadInProgress = false
+    // 下载被"切换"取消：下载线程完成后据此跳过 UI 更新与 restartForSwitch，
+    // 避免与切换流程的重启并发（两个 killProcess + AlarmManager 互相覆盖 → 进程被杀后拉不起 → 闪退）。
+    @Volatile private var downloadCancelled = false
     private val bootHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -501,6 +504,13 @@ class HomeActivity : Activity() {
     private fun activateInstance(id: String, variant: String) {
         val v = RuntimePaths.switchInstance(runtimeBase, id)
         if (v == null) { toast("切换失败：实例不存在"); return }
+        // 【关键】下载中点切换：先让后台下载线程的回调彻底失效。
+        // 否则下载完成后它的 ui.post 会再调一次 restartForSwitch，与本次切换的重启并发：
+        // 两个 killProcess + 两个 AlarmManager PendingIntent 互相覆盖 → 进程被杀后拉不起 → 闪退。
+        // 切换会 killProcess，下载线程随进程一同终止，无需给它加 cancel 开关。
+        downloadCancelled = true
+        downloadInProgress = false
+        bootPolling = false
         try { File(filesDir, "runtime_variant.txt").writeText(v) } catch (t: Throwable) {}
         // 重置全局启动/下载状态（切实例必然重启进程，安全）
         try { File(runtimeBase, "boot_status.json").delete() } catch (t: Throwable) {}
@@ -528,7 +538,12 @@ class HomeActivity : Activity() {
      * 重启后 HomeActivity.onCreate -> maybeAutoStart 后台拉起 MainActivity，
      * 其 onCreate 检查新目录 .ready，不存在即触发下载；存在则秒切。
      */
+    private var restartScheduled = false
     private fun restartForSwitch() {
+        // 防抖：切换/下载可能在极短时间内多次走到这里，只允许安排一次重启。
+        // 多次 killProcess + AlarmManager 是"下载中点切换闪退"的直接诱因。
+        if (restartScheduled) return
+        restartScheduled = true
         ui.postDelayed({
             try {
                 val i = Intent(this, HomeActivity::class.java)
@@ -540,6 +555,7 @@ class HomeActivity : Activity() {
                 Process.killProcess(Process.myPid())
             } catch (t: Throwable) {
                 // 重启失败兜底：提示用户手动退出重开（旧行为），不致卡死
+                restartScheduled = false
                 toast("切换已保存，请手动退出应用后重新打开")
             }
         }, 900)
@@ -577,6 +593,11 @@ class HomeActivity : Activity() {
      *   秒返回，不会重复下载。全程无杀进程触发下载，避免"点下载闪退"。
      */
     private fun startManualDownload(v: String) {
+        // 已有下载在跑：不再起第二个线程（ DOWNLOAD_LOCK 会让它排队，但会重置进度状态造成紊乱）
+        if (downloadInProgress) {
+            toast("正在下载中，请稍候…")
+            return
+        }
         val id = if (v == "full") "full" else "slim"
         val name = if (v == "full") "完整版" else "精简版"
         try {
@@ -593,6 +614,7 @@ class HomeActivity : Activity() {
         }
         refreshVariantCard()
         toast("正在下载" + name + "，请稍候…")
+        downloadCancelled = false
         downloadInProgress = true
         bootPolling = true
         bootAttempts = 0
@@ -608,6 +630,7 @@ class HomeActivity : Activity() {
                 fetcher.getMethod("ensureRuntime", File::class.java).invoke(null, target)
                 // 下载成功：停轮询，重启让 MainActivity 解压 + 启动 Node（zip 已就绪，秒过）
                 ui.post {
+                    if (downloadCancelled) return@post  // 已被切换接管：不覆盖状态、绝不再触发重启
                     bootPolling = false
                     downloadInProgress = false
                     statusTitle?.setText(name + "下载完成")
@@ -619,6 +642,7 @@ class HomeActivity : Activity() {
                 val cause = if (t is java.lang.reflect.InvocationTargetException)
                     (t.targetException ?: t) else t
                 ui.post {
+                    if (downloadCancelled) return@post  // 切换已接管，忽略被中断下载产生的异常
                     bootPolling = false
                     downloadInProgress = false
                     statusProgress?.setVisibility(View.GONE)
