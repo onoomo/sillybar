@@ -924,12 +924,24 @@ class HomeActivity : Activity() {
      *   并轮询服务端口，把状态从「正在启动」刷新到「已就绪」。
      */
     private fun maybeAutoStart() {
-        // 【重启不自动进酒馆】切换/停止服务重启前写的一次性标记：本次绝不自动进入酒馆，
-        //   即使「打开应用后直接进入酒馆」开关是开的，也只静默后台启动 Node、停在首页。
-        //   原因：该开关会让 openTavern → doOpenTavern 用非静默方式拉起 MainActivity 并
-        //   自动进入，正是"点停止服务后还是进了酒馆"的根因。用户必须点「进入酒馆」才进。
+        // 【重启不自动进酒馆·强静默态】切换/停止服务/下载完成重启前写两个标记：
+        //   silent_boot.flag（强持久）+ no_auto_enter.flag（一次性）。
+        //   只要任一存在，本次就强制静默后台启动 Node、停在首页，绝不自动进酒馆。
+        //
+        //   为什么必须看 silent_boot.flag 且不在自动流程里删它：
+        //   killProcess 后 Android 会恢复 task 栈里【多个】HomeActivity 旧实例，
+        //   maybeAutoStart 会被调用多次。旧实现只在 no_auto_enter.flag 存在时静默，
+        //   且【第一次就把它删掉】；于是第二次调用发现标记没了，落到下面的
+        //   auto_enter_tavern 开关分支 → openTavern → doOpenTavern 删 silent_boot.flag
+        //   并以非静默方式 REORDER MainActivity → ST logo + WebView 全显示 = 自动进酒馆。
+        //   视频里"两次 logo + 白屏酒馆"正是这样来的。
+        //
+        //   现在：silent_boot.flag 一路保留，只有用户【主动点「进入酒馆」】(doOpenTavern)
+        //   才删除。无论 maybeAutoStart 被调几次、开关是否打开，都命中这里静默返回。
+        val silentFlag = File(filesDir, "silent_boot.flag")
         val noEnter = File(filesDir, "no_auto_enter.flag")
-        if (noEnter.isFile) {
+        if (silentFlag.isFile || noEnter.isFile) {
+            // 一次性信号 no_auto_enter 可清；silent_boot.flag 必须保留到用户主动进入。
             try { noEnter.delete() } catch (t: Throwable) {}
             val pendingF = File(filesDir, "pending_download.txt")
             val curN = variantActiveByCurrentInstance()
