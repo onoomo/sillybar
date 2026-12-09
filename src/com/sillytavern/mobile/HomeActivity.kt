@@ -932,13 +932,19 @@ class HomeActivity : Activity() {
     private fun doOpenTavern() {
         // 标记本进程已拉起过 MainActivity：此后切环境必须杀进程换掉旧 Node。
         tavernEverLaunched = true
-        // 用户主动进入：清掉"已停止"标记 + 静默标记，MainActivity 要正常显示 WebView
+        // 用户主动进入：清掉"已停止"标记 + 静默标记文件。
+        // 删掉 silent_boot.flag 才是"显示酒馆"的真正信号——onResume 的 SILENT-REVEAL 与
+        // onPageFinished 的 SILENT-GATE 都读这个文件，删掉后 WebView 正常挂载到窗口。
         try { stoppedMark.delete() } catch (t: Throwable) {}
         try { File(filesDir, "silent_boot.flag").delete() } catch (t: Throwable) {}
         try {
             val intent = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
             intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-            intent.putExtra("silent_boot", false)
+            // [NO-SPLASH] extra 传 true：只让 onCreate 跳过 showLoading 的 ST logo 启动页（图1），
+            //   直接进入酒馆界面。它【不】影响 WebView 挂载——那由上面的 silent_boot.flag 文件
+            //   控制（已删除），因此点「进入酒馆」不再闪启动画面，直接看到酒馆主界面（图2）。
+            //   窗口在 silentBoot 下先透明，showBrowser 开头会恢复不透明，WebView 正常显示。
+            intent.putExtra("silent_boot", true)
             startActivity(intent)
         } catch (t: Throwable) {
             toast("启动失败：${t.message}")
