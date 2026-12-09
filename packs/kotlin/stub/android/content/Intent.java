@@ -11,4 +11,5 @@ public class Intent {
   public static final String ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS";
   public static final int FLAG_ACTIVITY_NEW_TASK = 0x10000000;
   public static final int FLAG_ACTIVITY_REORDER_TO_FRONT = 0x00020000;
+  public static final int FLAG_ACTIVITY_CLEAR_TASK = 0x00008000;
 }

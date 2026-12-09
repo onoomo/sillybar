@@ -1,8 +1,10 @@
 package com.sillytavern.mobile
 
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.AlertDialog
 import android.app.Dialog
+import android.app.PendingIntent
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.SharedPreferences
@@ -14,6 +16,7 @@ import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -489,9 +492,37 @@ class HomeActivity : Activity() {
         val cached = hasCachedVariant(v)
         refreshVariantCard()
         val name = activeInstanceName(id)
-        toast(name + if (installed) "：已安装，退出重开即可秒切（数据原样保留）"
-            else if (cached) "：已有缓存，退出重开即可进入"
-            else "：退出重开后联网下载运行环境")
+        val tip = name + if (installed) "：已安装，正在切换…"
+            else if (cached) "：已有缓存，正在切换…"
+            else "：正在重启并联网下载运行环境…"
+        toast(tip)
+        // 切换后自动重启进程：MainActivity 在后台复用时 onCreate 不重跑，
+        // runtimeDir 不会更新、下载也不会触发；唯有杀进程重启才能让它按新实例目录
+        // 重新初始化（下载/解压/启动新 Node）。等价于旧的"退出重开"，但由 App 自动完成。
+        restartForSwitch()
+    }
+
+    /**
+     * 切换版本/实例后自动重启到首页。用 AlarmManager 延迟拉起 + killProcess：
+     * 延迟期间 toast 与标记文件（runtime_variant.txt / active_instance.txt）完成落盘；
+     * 重启后 HomeActivity.onCreate -> maybeAutoStart 后台拉起 MainActivity，
+     * 其 onCreate 检查新目录 .ready，不存在即触发下载；存在则秒切。
+     */
+    private fun restartForSwitch() {
+        ui.postDelayed({
+            try {
+                val i = Intent(this, HomeActivity::class.java)
+                i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
+                val pi = PendingIntent.getActivity(this, 7919, i,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                val am = getSystemService(ALARM_SERVICE) as AlarmManager
+                am.set(AlarmManager.RTC, System.currentTimeMillis() + 700, pi)
+                Process.killProcess(Process.myPid())
+            } catch (t: Throwable) {
+                // 重启失败兜底：提示用户手动退出重开（旧行为），不致卡死
+                toast("切换已保存，请手动退出应用后重新打开")
+            }
+        }, 900)
     }
 
     /** 版本卡片点精简/完整条目：切到该版本的默认实例（保留老数据目录）。 */

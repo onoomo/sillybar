@@ -1,7 +1,7 @@
 // Mobile entry point: invoked by JNI node::Start with argv:
 //   node <bootstrap.cjs> <port> <session>
 // Bootstraps SillyTavern's ESM server.js with the correct argv.
-// ST-NOICU-2
+// ST-NOICU-3
 'use strict';
 const path = require('node:path');
 const fs = require('node:fs');
@@ -113,24 +113,45 @@ log('boot', 'rewritten argv=' + JSON.stringify(process.argv));
     '(n>=0x200B&&n<=0x200F)||(n>=0x202A&&n<=0x202E)||' +
     '(n>=0x2060&&n<=0x206F)||n===0xFEFF||' +
     '(n>=0xD800&&n<=0xDFFF)||(n>=0xE000&&n<=0xF8FF)}}';
+  // [ST-NOICU-3] 第二组：cl100k BPE 分词正则 /'s|...\p{L}+|\p{N}+.../gu。
+  // sillytavern-transformers 的 tokenizer 顶层 new RegExp 字面量含 \p{L}\p{N}，
+  // no-ICU 解析期即抛 SyntaxError(Invalid property name)，导致 server.js ESM 加载失败
+  // ->「酒馆服务已退出 code=0」。替换为显式 Unicode 范围的等价正则，语义一致。
+  // 同样用 bs 拼接，源码不出现 \p{} 字面量。
+  var BPE_OLD = '/' + "'s|'t|'re|'ve|'m|'ll|'d| ?" + bs + 'p{L}+| ?' + bs + 'p{N}+| ?[^' +
+    bs + 's' + bs + 'p{L}' + bs + 'p{N}]+|' + bs + 's+(?!' + bs + 'S)|' + bs + 's+/gu';
+  var LR = 'A-Za-z' + bs + 'u00C0-' + bs + 'u02FF' + bs + 'u0370-' + bs + 'u1FFF' +
+    bs + 'u2C00-' + bs + 'uD7FF' + bs + 'uF900-' + bs + 'uFDCF' + bs + 'uFDF0-' + bs + 'uFFFD';
+  var NR = '0-9' + bs + 'u0660-' + bs + 'u0669' + bs + 'u06F0-' + bs + 'u06F9' + bs + 'uFF10-' + bs + 'uFF19';
+  var BPE_NEW = '/' + "'s|'t|'re|'ve|'m|'ll|'d| ?[" + LR + ']+| ?[' + NR + ']+| ?[^' +
+    bs + 's' + LR + NR + ']+|' + bs + 's+(?!' + bs + 'S)|' + bs + 's+/gu';
+
   var changed = 0;
   files.forEach(function (rel) {
     try {
       var abs = path.join(__dirname, rel);
       if (!fs.existsSync(abs)) return;
       var src = fs.readFileSync(abs, 'utf8');
-      if (src.indexOf(OLD) < 0) return;
-      // 把 /^...$/u.test(char) 整段换成 isCntrl(char)：
-      // 先替换正则字面量为具名函数表达式，再去掉紧随其后的 .test
-      var patched = src.split(OLD + '.test').join('__ST_ISCNTRL__.test');
-      if (patched === src) patched = src.split(OLD).join('__ST_ISCNTRL__');
+      var patched = src;
+      // 组1：控制字符正则 /^\p{Cc}...$/u -> __ST_ISCNTRL__
+      if (patched.indexOf(OLD) >= 0) {
+        var p1 = patched.split(OLD + '.test').join('__ST_ISCNTRL__.test');
+        if (p1 === patched) p1 = patched.split(OLD).join('__ST_ISCNTRL__');
+        if (p1 !== patched) {
+          var fn = 'var __ST_ISCNTRL__=' + NEW + ';';
+          if (p1.indexOf('var __ST_ISCNTRL__=') < 0) p1 = fn + '\n' + p1;
+          patched = p1;
+          log('boot', 'patched control regex in ' + rel);
+        }
+      }
+      // 组2：cl100k BPE 正则 -> 显式 Unicode 范围（幂等：替换后不再含原串）
+      if (patched.indexOf(BPE_OLD) >= 0) {
+        patched = patched.split(BPE_OLD).join(BPE_NEW);
+        log('boot', 'patched BPE regex in ' + rel);
+      }
       if (patched === src) return;
-      // 注入函数定义（幂等）
-      var fn = 'var __ST_ISCNTRL__=' + NEW + ';';
-      if (patched.indexOf('var __ST_ISCNTRL__=') < 0) patched = fn + '\n' + patched;
       fs.writeFileSync(abs, patched, 'utf8');
       changed++;
-      log('boot', 'patched no-ICU regex in ' + rel);
     } catch (e) {
       log('WARN', 'no-ICU regex patch skipped for ' + rel + ': ' + (e && e.message ? e.message : String(e)));
     }
