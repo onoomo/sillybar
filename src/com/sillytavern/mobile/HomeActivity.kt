@@ -272,7 +272,7 @@ class HomeActivity : Activity() {
         fullStateText = addVariantOption(c, "完整版", "约 81MB · 14 个扩展 + 本地模型 + 语音依赖", "full")
 
         val d = label(c, 11f, MUTED, false)
-        d.setText("点「多开」可新增多个自定名字的独立实例，各自角色卡/聊天记录互不干扰；切换后请完全退出应用再打开。")
+        d.setText("首次启动不自动下载。点选版本即切换；未安装的再点一次开始下载，下载后可直接进入。点「多开」新增独立实例。")
         d.setPadding(0, dp(10f), 0, 0)
 
         refreshVariantCard()
@@ -287,10 +287,19 @@ class HomeActivity : Activity() {
         box.setBackground(pressable(CARD, HAIRLINE, 12f))
         box.setClickable(true)
         box.setOnClickListener(View.OnClickListener {
-            if (variantActiveByCurrentInstance() == key) {
+            val isCurrent = variantActiveByCurrentInstance() == key
+            val installedHere = try {
+                val d = RuntimePaths.activeDirName(runtimeBase) ?: RuntimePaths.dirNameFor(key)
+                File(File(runtimeBase, d), ".ready").isFile
+            } catch (t: Throwable) { false }
+            if (isCurrent && installedHere) {
                 toast("当前已经是" + (if (key == "full") "完整版" else "精简版"))
-            } else {
+            } else if (hasCachedVariant(key)) {
+                // 有缓存：切换（重启后从缓存秒解压，不联网）
                 switchDefaultInstance(key)
+            } else {
+                // 未安装且无缓存：走手动下载确认
+                promptDownloadVariant(key)
             }
         })
         parent.addView(box, lp(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -536,6 +545,44 @@ class HomeActivity : Activity() {
     /** 兼容旧调用点（showVariantPicker）。 */
     private fun switchRuntimeVariant(target: String) = switchDefaultInstance(target)
 
+    /** 手动下载确认：未安装/无缓存的版本点击后弹确认，避免误触消耗流量。 */
+    private fun promptDownloadVariant(v: String) {
+        val isFull = v == "full"
+        val name = if (isFull) "完整版" else "精简版"
+        val size = if (isFull) "约 81MB（14扩展+本地模型+语音）" else "约 41MB（8扩展）"
+        sheet("下载" + name, "将联网下载" + name + "运行环境，" + size + "。\n下载完成后可直接进入，数据独立保存。",
+            arrayOf("下载" + name, "取消"), -1) { w ->
+            if (w == 0) startManualDownload(v)
+        }
+    }
+
+    /**
+     * 手动下载指定版本：切到该默认实例 + 写下载请求标志 + 重启。
+     * 重启后 maybeAutoStart 读到 pending_download.txt → 拉起 MainActivity →
+     * extractRuntime → RuntimeFetcher.ensureRuntime 下载（进度由首页轮询显示）。
+     * 与自动启动的区别：只有用户明确点了「下载」才会置这个标志。
+     */
+    private fun startManualDownload(v: String) {
+        val id = if (v == "full") "full" else "slim"
+        val name = if (v == "full") "完整版" else "精简版"
+        try {
+            RuntimePaths.switchInstance(runtimeBase, id)
+            File(filesDir, "runtime_variant.txt").writeText(v)
+            File(runtimeBase, "runtime_variant.txt").writeText(v)
+            File(runtimeBase, "boot_status.json").delete()
+            File(filesDir, "runtime_downloaded.zip").delete()
+            File(filesDir, "download_status.json").delete()
+            File(filesDir, "runtime_variant_done.txt").delete()
+            // 下载请求标志：重启后首页据此拉起 MainActivity 触发下载
+            File(filesDir, "pending_download.txt").writeText(v)
+        } catch (t: Throwable) {
+            toast("准备下载失败：" + (t.message ?: "")); return
+        }
+        refreshVariantCard()
+        toast("正在下载" + name + "，请稍候…")
+        restartForSwitch()
+    }
+
     /** 按 id 取实例显示名。 */
     private fun activeInstanceName(id: String): String {
         val rows = RuntimePaths.listInstances(runtimeBase)
@@ -567,7 +614,7 @@ class HomeActivity : Activity() {
                 } else {
                     statusDot?.setBackground(shape(DANGER, 0, 5f))
                     statusTitle?.setText("尚未下载运行环境")
-                    statusDetail?.setText("进入酒馆后自动联网下载（约 49MB，仅一次）")
+                    statusDetail?.setText("请在下方「运行环境」选版本并点下载")
                 }
             } catch (t: Throwable) {
                 statusTitle?.setText("状态未知")
@@ -580,7 +627,7 @@ class HomeActivity : Activity() {
     private fun buildEnter(root: LinearLayout) {
         enterBtn = primary(root, "进入酒馆", View.OnClickListener { openTavern() })
         val hint = label(root, 12f, MUTED, false)
-        hint.setText("首次进入需联网下载运行环境，请耐心等待")
+        hint.setText("首次使用请先在上方「运行环境」选择版本并下载")
         hint.setGravity(Gravity.CENTER_HORIZONTAL)
         enterHint = hint
         // label() 已把 hint 加进 root，这里只改它的 LayoutParams，切勿再 addView（会触发 child already has a parent）。
@@ -596,6 +643,14 @@ class HomeActivity : Activity() {
         // 会重复触发 onCreate / 抢端口，导致第二次点击闪退。
         if (now - lastEnterClick < 3000) return
         lastEnterClick = now
+        // 手动下载模式：当前实例未安装且无缓存时，不拉起 MainActivity（那会触发自动下载），
+        // 引导用户先去「运行环境」卡片选版本下载。
+        val cur = variantActiveByCurrentInstance()
+        val curReady = isVariantInstalled(cur) || hasCachedVariant(cur)
+        if (!curReady && !File(filesDir, "pending_download.txt").isFile) {
+            toast("请先下载运行环境：在「运行环境」选版本并点下载")
+            return
+        }
         // 兜底：若 boot_status.json 早于 active_instance.txt，说明当前 Node 服务是在
         // 版本/实例切换之前启动的旧实例（进程未真正重启）。此时直接进会看到旧内容
         // （如切到完整版却只显示精简版的扩展）。先自动重启，让服务按当前实例目录加载。
@@ -628,10 +683,32 @@ class HomeActivity : Activity() {
      *   并轮询服务端口，把状态从「正在启动」刷新到「已就绪」。
      */
     private fun maybeAutoStart() {
+        // 手动下载模式：首次启动不再自动下载。仅当目标版本已安装/已缓存，
+        // 或用户显式点了下载（pending_download.txt）时才拉起 MainActivity。
+        // 否则停在首页，等待用户在「运行环境」卡片选版本下载——MainActivity 一旦拉起
+        // 其 extractRuntime 就会触发 ensureRuntime 下载，所以未就绪时绝不主动拉起。
+        val pendingFile = File(filesDir, "pending_download.txt")
+        val pendingRequested = pendingFile.isFile
+        val cur = variantActiveByCurrentInstance()
+        val ready = isVariantInstalled(cur) || hasCachedVariant(cur)
+        if (!ready && !pendingRequested) {
+            statusProgress?.setVisibility(View.GONE)
+            statusDot?.setBackground(shape(WARN, 0, 5f))
+            statusTitle?.setText("尚未下载运行环境")
+            statusDetail?.setText("请在下方「运行环境」选择版本并下载")
+            enterBtn?.setText("进入酒馆（未下载）")
+            enterHint?.setVisibility(View.VISIBLE)
+            return
+        }
+        // 下载场景必须走下面的后台拉起流程（让 MainActivity 触发 ensureRuntime 下载），
+        // 不能走 direct 的 openTavern()——那会因当前未就绪而被拦截，导致下载不触发。
         val direct = prefs?.getBoolean("auto_enter_tavern", false) ?: false
-        if (direct) {
+        if (direct && !pendingRequested) {
             openTavern()
             return
+        }
+        if (pendingRequested) {
+            try { pendingFile.delete() } catch (t: Throwable) {}
         }
         // 后台启动：不删除 boot_status.json。
         // 原因：MainActivity 若在后台复用（进程未被杀），其 onCreate 不会重跑，

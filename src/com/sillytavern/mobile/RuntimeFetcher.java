@@ -53,6 +53,9 @@ public final class RuntimeFetcher {
     private static final AtomicLong doneBytes = new AtomicLong(0);
     private static volatile File progressFile = null;
 
+    /** 串行化下载：同一进程的 static 版本参数/进度不可被两路并发踩踏。 */
+    private static final Object DOWNLOAD_LOCK = new Object();
+
     private RuntimeFetcher() {}
 
     /** 读取版本偏好并重置静态参数。 */
@@ -92,18 +95,26 @@ public final class RuntimeFetcher {
         };
     }
 
-    /** 确保 target 存在且 MD5 正确；否则并发下载 + 按序合并 + 校验。 */
+    /** 确保 target 存在且 MD5 正确；否则并发下载 + 按序合并 + 校验。
+     *  【串行】整个流程持 DOWNLOAD_LOCK：static 版本参数(doneBytes/totalSize/full/partPrefix)
+     *          只能被一路下载占用。历史 bug：首页后台拉起 MainActivity 触发下载 + 切换重启
+     *          再次触发，两路并发共享 static 状态 → 进度把两版字节累加(124.5/81.0)、
+     *          两路抢写同一 runtime_downloaded.zip → MD5 不符。加锁后并发调用排队，彻底根治。
+     *          另外：即便串行，doEnsureRuntime 开头会按目标 zip 的 MD5 判定版本是否已就绪，
+     *          已就绪直接返回，不会重复下载。 */
     public static void ensureRuntime(File target) throws IOException {
-        try {
-            applyVariant(target);
-            doEnsureRuntime(target);
-        } catch (IOException e) {
-            writeProgress("error", -1, "下载失败: " + safeMsg(e));
-            throw e;
-        } catch (Throwable t) {
-            log("致命错误: " + t);
-            writeProgress("error", -1, "下载失败: " + safeMsg(t));
-            throw new IOException("运行环境下载失败: " + safeMsg(t), t);
+        synchronized (DOWNLOAD_LOCK) {
+            try {
+                applyVariant(target);
+                doEnsureRuntime(target);
+            } catch (IOException e) {
+                writeProgress("error", -1, "下载失败: " + safeMsg(e));
+                throw e;
+            } catch (Throwable t) {
+                log("致命错误: " + t);
+                writeProgress("error", -1, "下载失败: " + safeMsg(t));
+                throw new IOException("运行环境下载失败: " + safeMsg(t), t);
+            }
         }
     }
 
