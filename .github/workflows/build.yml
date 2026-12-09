@@ -27,6 +27,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # 固定签名：用仓库 Secret 里的 keystore，保证每次构建签名一致，
+      # 可与正式版（SHA256 fc834ef2…9cf8）同签名覆盖安装，不丢角色卡数据。
+      - name: Restore signing keystore
+        env:
+          KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          set -e
+          mkdir -p signing
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > signing/test.jks
+            echo "签名证书已从 Secret 恢复"
+            keytool -list -keystore signing/test.jks -storepass 123456 2>/dev/null | grep -i 'SHA256' | head -1 || true
+          else
+            echo "WARNING: 未配置 SIGNING_KEYSTORE_B64，build.sh 将现场生成测试签名（与正式版不同，无法覆盖安装）"
+          fi
+
       - name: Read version
         id: ver
         run: |
@@ -85,19 +101,20 @@ jobs:
           tag_name: ${{ steps.ver.outputs.version }}
           name: SillyBar ${{ steps.ver.outputs.version }}
           body: |
-            ## SillyBar ${{ steps.ver.outputs.version }}（联网版）
+            ## 心梦酒馆 SillyBar ${{ steps.ver.outputs.version }}
 
-            由本仓库源码经 GitHub Actions 自动构建，首次启动联网下载 49 分片 runtime（约 49MB）。
+            由本仓库源码经 GitHub Actions 自动构建，本体约 50MB，首次启动联网下载 runtime。
 
-            ### 内置功能
+            ### 本次版本功能
+            - 进程隔离：主进程首页 + `:node` 进程运行 Node/WebView，切换版本干净、不闪退
+            - 首页顺序：进入酒馆 / 界面开关 / 数据管理 / 运行环境 / 后台设置 / 性能优化
+            - 界面开关「切换版本后自动加载完成」：后台预热前端，停首页不自动弹酒馆，点进入直接显示已就绪页面
+            - 停止服务不自动重启、不自动进前台；运行环境卡片只做目录切换 UI
             - 联网下载 runtime：Gitee → ghproxy → raw 多级镜像自动回退，断点续传
-            - 设置面板「最近聊天设置」分栏：存储瘦身、局域网访问、导入与导出、图片管理、性能优化
             - 界面优化：夜间模式 / 图片懒加载 / 长对话防卡顿 / 回车发送 / 后台省电 / 字号 / 动画 / 全面屏
-            - 后端优化：V8 堆上限、日志瘦身、启动自动清理旧日志
-            - 透明去白底图标（5 档密度）
 
             ### 安装注意
-            - 签名与旧版不同，请先卸载旧版再安装
+            - **同签名**：与 v1.0.1 正式版同一证书（SHA256 fc834ef2…9cf8），可直接覆盖安装，不丢角色卡数据
             - runtime 走远程下载，首次启动需联网；Gitee 仓库 ST-jianjing 需保持公开
 
             完整构建方法与源码见仓库 README。
