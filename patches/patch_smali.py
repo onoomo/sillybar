@@ -233,13 +233,23 @@ def main():
     .line 149
     invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
 
-    # [SILENT-BOOT] 读取后台静默启动标记：首页后台拉起只为跑 Node，不显示 logo/UI。
+    # [SILENT-BOOT] 静默判定：Intent extra 或标记文件任一为真即静默。
+    #   标记文件解决"杀进程后系统从任务栈恢复MainActivity用旧Intent(无extra)导致logo黑屏/两次初始化"：
+    #   切换/重启前由首页写 silent_boot.flag，系统恢复的MainActivity读到它也静默，不再显示logo。
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getIntent()Landroid/content/Intent;
     move-result-object v0
     const-string v1, "silent_boot"
     const/4 v2, 0x0
     invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->getBooleanExtra(Ljava/lang/String;Z)Z
     move-result v0
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
+    move-result-object v1
+    new-instance v2, Ljava/io/File;
+    const-string v3, "silent_boot.flag"
+    invoke-direct {v2, v1, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {v2}, Ljava/io/File;->isFile()Z
+    move-result v1
+    or-int v0, v0, v1
     iput-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->silentBoot:Z
 
     # [FIX-A] install crash logger (writes stack trace to /sdcard/Download/sillybar_crash.txt)

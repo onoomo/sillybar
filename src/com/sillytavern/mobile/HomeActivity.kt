@@ -523,11 +523,15 @@ class HomeActivity : Activity() {
         actions.add { promptNewInstance() }
 
         val running = serverReady || readBootStatus().optInt("ready", 0) == 1
+        if (running) {
+            labels.add("■ 停止服务（后台重启）")
+            actions.add { stopCurrentService() }
+        }
         labels.add("进入酒馆 ›")
         actions.add { doOpenTavern() }
 
         val msg = if (running)
-            "当前：服务运行中。选择其他环境会先停掉旧服务再重启加载，各环境数据互不干扰。"
+            "当前：服务运行中。停止服务会在后台静默重启（不闪屏），选择其他环境会停旧服务并加载新环境。各环境数据互不干扰。"
             else
             "当前：服务未运行。选择环境进入，或新建独立实例。各环境角色卡/聊天记录互不干扰。"
         sheet("运行环境目录", msg, labels.toTypedArray(), -1) { which ->
@@ -535,16 +539,22 @@ class HomeActivity : Activity() {
         }
     }
 
-    /** 目录里的「停止当前服务」：真停 Node（杀进程重启）、本次不自动启动，停在"已停止"。 */
+    /**
+     * 目录里的「停止服务（后台重启）」：停掉当前 Node 后在后台静默重启。
+     * 【不再写 stoppedMark】旧实现写它会导致本次不自动启动、黑屏停在"已停止"。
+     * 现在只清旧状态 + 走 restartForSwitch（其内部写 silent_boot.flag），
+     * 重启后系统恢复的 MainActivity 读标记静默跑 Node，全程无 logo/黑屏；
+     * 用户点「进入酒馆」时删标记并正常显示 WebView。
+     */
     private fun stopCurrentService() {
         try {
-            stoppedMark.writeText("1")
             File(runtimeBase, "boot_status.json").delete()
+            File(filesDir, "download_status.json").delete()
         } catch (t: Throwable) {}
         bootPolling = false
         bootTickerRunning = false
         serverReady = false
-        toast("正在停止服务…")
+        toast("正在后台重启服务…")
         restartForSwitch()
     }
 
@@ -683,6 +693,11 @@ class HomeActivity : Activity() {
         // 多次 killProcess + AlarmManager 是"下载中点切换闪退"的直接诱因。
         if (restartScheduled) return
         restartScheduled = true
+        // 【防黑屏/闪退关键】杀进程前写静默标记：进程被杀后 Android 会从任务栈恢复
+        // MainActivity，用的是旧 Intent（不带 silent_boot extra），会显示 logo/初始化
+        // 造成黑屏；MainActivity 改为同时读这个标记文件，恢复时也能静默。用户点
+        // "进入酒馆"时删掉该标记（见 doOpenTavern），正常显示 WebView。
+        try { File(filesDir, "silent_boot.flag").writeText("1") } catch (t: Throwable) {}
         ui.postDelayed({
             try {
                 val i = Intent(this, HomeActivity::class.java)
@@ -885,11 +900,13 @@ class HomeActivity : Activity() {
 
     /** 真正把 MainActivity 切到前台（复用后台实例，不重启 Node）。 */
     private fun doOpenTavern() {
-        // 用户主动进入：清掉"已停止"标记，本次进入要真正拉起服务
+        // 用户主动进入：清掉"已停止"标记 + 静默标记，MainActivity 要正常显示 WebView
         try { stoppedMark.delete() } catch (t: Throwable) {}
+        try { File(filesDir, "silent_boot.flag").delete() } catch (t: Throwable) {}
         try {
             val intent = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
             intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            intent.putExtra("silent_boot", false)
             startActivity(intent)
         } catch (t: Throwable) {
             toast("启动失败：${t.message}")
