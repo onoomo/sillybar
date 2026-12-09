@@ -98,6 +98,18 @@ if 'android:process=":node"' not in s:
         print('[ok] NodeStopReceiver declared in :node')
     else:
         print('[warn] service anchor not found for receiver')
+
+    # 【关键修复】KeepAliveService 是前台服务(startForeground)，必须与 Node 同在 :node 进程。
+    # 否则 MainActivity silent 后台启动后首页立刻 REORDER 回栈顶，:node 退到后台且无前台
+    # 服务保活 → Android 12+ 冻结该后台进程 → Node 线程停摆 → 首页永远卡在"正在启动"，
+    # 只有点「进入酒馆」把 MainActivity 切回前台才恢复（用户反馈的现象）。
+    old_svc = '<service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.sillytavern.mobile.KeepAliveService">'
+    new_svc = '<service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.sillytavern.mobile.KeepAliveService" android:process=":node">'
+    if old_svc in s:
+        s = s.replace(old_svc, new_svc, 1)
+        print('[ok] KeepAliveService -> :node process (foregound keeps Node alive in background)')
+    else:
+        print('[warn] KeepAliveService anchor not found for :node')
 else:
     print('[skip] :node process already declared')
 
