@@ -145,18 +145,19 @@ def patch_webviewclient(path):
         else:
             print("[warn] cond_early_done anchor not found for ui-ready")
 
-    # [SILENT-GATE] 统一静默闸门：这是前三版一直漏掉的两处 WebView 挂载入口。
+    # [SILENT-GATE] 统一静默闸门：这是 prev 版一直漏掉的两处 WebView 挂载入口。
     #   onPageFinished 里有【两处】setContentView(webView)：SPLASH-EARLY 一处、原生尾部一处。
     #   它们完全不看 silent_boot.flag，所以后台静默启动时 WebView 首次加载完成就直接把
     #   酒馆挂到前台（视频里的白屏/自动进酒馆就是这里）。
-    #   修复：在 onPageFinished 最开头读 silent_boot.flag——存在即后台静默模式，直接
-    #   return-void，两处挂载连同 CSS 注入、uiReady 标记一并跳过，绝不在前台露出 WebView。
-    #   用户主动点「进入酒馆」时 HomeActivity 删除该标记并 REORDER MainActivity，
-    #   此时 onResume 的 SILENT-REVEAL 负责挂载（WebView 已在后台 loadUrl 完成）。
-    #   判定与 MainActivity.onCreate / lambda$showBrowser$10 / onResume 完全一致，
-    #   全链路只用 silent_boot.flag 这一个信号，不再引入第二套标记。
+    #   修复：在 onPageFinished 最开头读 silent_boot.flag——存在即后台静默模式，补写 uiReady
+    #   信号（首页据此实时结束"正在启动"）后立即 return-void，两处挂载与 CSS 注入一并跳过，
+    #   绝不在前台露出 WebView。用户主动点「进入酒馆」时 HomeActivity 删除该标记并 REORDER
+    #   MainActivity，由 onResume 的 SILENT-REVEAL 恢复显示（WebView 已在后台 loadUrl 完成）。
+    #   【FIX-GATE-DIR】原 if-nez 方向写反：silent(flag存在=1)时反而继续走挂载、非silent时
+    #   却 return——正好导致预热自动进酒馆。改为 if-eqz：silent 进入静默分支 return，
+    #   非silent(用户进入)跳到 pass 继续原逻辑。
     gate = '''
-    # [SILENT-GATE] 后台静默模式：silent_boot.flag 存在 -> 不挂载 WebView，直接返回。
+    # [SILENT-GATE] 后台静默模式：silent_boot.flag 存在 -> 补写 uiReady 后立即返回，绝不挂载 WebView。
     new-instance v0, Ljava/io/File;
     iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
     invoke-virtual {v1}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
@@ -165,7 +166,24 @@ def patch_webviewclient(path):
     invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
     invoke-virtual {v0}, Ljava/io/File;->isFile()Z
     move-result v0
-    if-nez v0, :cond_silent_gate_pass
+    # [FIX-GATE-DIR] flag存在(silent=1) -> if-eqz 不满足 -> 进入静默分支；
+    #   flag不存在(用户进入=0) -> 跳到 pass 继续原挂载逻辑。
+    if-eqz v0, :cond_silent_gate_pass
+    # ---- 静默分支：写入 uiReady=1（主页 url 才写），让首页实时结束"正在启动" ----
+    if-eqz p2, :cond_silent_gate_ret
+    const-string v0, "http://127.0.0.1:"
+    invoke-virtual {p2, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v0
+    if-nez v0, :cond_silent_gate_ret
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/content/Context;->getExternalFilesDir(Ljava/lang/String;)Ljava/io/File;
+    move-result-object v0
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    invoke-static {v1}, Lcom/sillytavern/mobile/MainActivity;->access$100(Lcom/sillytavern/mobile/MainActivity;)I
+    move-result v1
+    invoke-static {v0, v1}, Lcom/sillytavern/mobile/BootStatus;->markUiReady(Ljava/io/File;I)V
+    :cond_silent_gate_ret
     return-void
     :cond_silent_gate_pass
 '''
