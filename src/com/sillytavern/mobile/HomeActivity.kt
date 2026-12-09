@@ -105,6 +105,9 @@ class HomeActivity : Activity() {
     private var bootAttempts = 0
     private var bootTickerRunning = false
     private var serverReady = false   // 服务已确认就绪（状态文件或HTTP探测），供 refreshStatus 守卫
+    // 手动下载进行中：轮询只看 download_status.json，忽略后台仍在跑的旧 Node 的 HTTP 探活，
+    // 否则旧服务返回 200 会让首页误判"已就绪"，下载态被覆盖、看起来像卡住。
+    private var downloadInProgress = false
     private val bootHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -562,13 +565,16 @@ class HomeActivity : Activity() {
     }
 
     /**
-     * 手动下载指定版本：切到该默认实例 + 写版本标记 + 直接后台拉起 MainActivity 下载。
-     * 【不再杀进程】旧实现写 pending_download.txt 后 restartForSwitch() 杀进程，
-     *   靠 AlarmManager 重新拉起首页；Android 12+ 后台启动 Activity 受限，杀进程后
-     *   常常拉不回来 → App 直接消失，用户看到的就是"点下载闪退"。
-     *   首次下载时 MainActivity 从未启动过，直接 startActivity 必然新建它，
-     *   onCreate → extractRuntime → ensureRuntime 下载，无需杀进程、不会闪退。
-     *   进度由首页 startBootPolling 轮询 download_status.json 实时显示。
+     * 手动下载指定版本：切到该默认实例 + 写版本标记 + 首页后台线程直接下载。
+     * 【为什么不再 startActivity(MainActivity) 触发下载】
+     *   旧实现把下载全押在 MainActivity.onCreate 的 extractRuntime→ensureRuntime 上。
+     *   当酒馆服务已在后台运行时，startActivity 走 REORDER_TO_FRONT 只复用旧 Activity，
+     *   onCreate 根本不重跑 → 下载永不启动；而状态文件又被删掉 → 首页轮询既读不到
+     *   "就绪"也读不到"进度"，永远卡在"正在启动"——这正是视频里的现象。
+     * 【新实现】首页自己起后台线程调 RuntimeFetcher.ensureRuntime（反射跨 dex），
+     *   进度写 download_status.json，由首页轮询实时显示；下载完成后再重启一次，
+     *   MainActivity 解压 zip 到独立目录并启动 Node。此时 zip 已就绪，ensureRuntime
+     *   秒返回，不会重复下载。全程无杀进程触发下载，避免"点下载闪退"。
      */
     private fun startManualDownload(v: String) {
         val id = if (v == "full") "full" else "slim"
@@ -577,7 +583,8 @@ class HomeActivity : Activity() {
             RuntimePaths.switchInstance(runtimeBase, id)
             File(filesDir, "runtime_variant.txt").writeText(v)
             File(runtimeBase, "runtime_variant.txt").writeText(v)
-            File(runtimeBase, "boot_status.json").delete()
+            // boot_status.json 不删：后台旧服务仍在跑，删了反而让首页读不到就绪状态；
+            // 下载期间用 downloadInProgress 守卫忽略它的 HTTP 200，避免误判覆盖进度。
             File(filesDir, "runtime_downloaded.zip").delete()
             File(filesDir, "download_status.json").delete()
             File(filesDir, "runtime_variant_done.txt").delete()
@@ -586,8 +593,43 @@ class HomeActivity : Activity() {
         }
         refreshVariantCard()
         toast("正在下载" + name + "，请稍候…")
-        // 直接后台拉起 MainActivity 触发下载，不杀进程（避免闪退）。
-        launchRuntimeBackground()
+        downloadInProgress = true
+        bootPolling = true
+        bootAttempts = 0
+        statusDot?.setBackground(shape(WARN, 0, 5f))
+        statusTitle?.setText("正在下载" + name + "运行环境")
+        statusDetail?.setText("后台下载中，可留在首页查看进度")
+        statusProgress?.setVisibility(View.VISIBLE)
+        enterBtn?.setText("进入酒馆（下载中…）")
+        Thread {
+            try {
+                val target = File(filesDir, "runtime_downloaded.zip")
+                val fetcher = Class.forName("com.sillytavern.mobile.RuntimeFetcher")
+                fetcher.getMethod("ensureRuntime", File::class.java).invoke(null, target)
+                // 下载成功：停轮询，重启让 MainActivity 解压 + 启动 Node（zip 已就绪，秒过）
+                ui.post {
+                    bootPolling = false
+                    downloadInProgress = false
+                    statusTitle?.setText(name + "下载完成")
+                    statusDetail?.setText("正在启动酒馆…")
+                    toast(name + "下载完成，正在启动")
+                    restartForSwitch()
+                }
+            } catch (t: Throwable) {
+                val cause = if (t is java.lang.reflect.InvocationTargetException)
+                    (t.targetException ?: t) else t
+                ui.post {
+                    bootPolling = false
+                    downloadInProgress = false
+                    statusProgress?.setVisibility(View.GONE)
+                    statusDot?.setBackground(shape(DANGER, 0, 5f))
+                    statusTitle?.setText("下载失败")
+                    statusDetail?.setText(cause.message ?: "请检查网络后重试")
+                    enterBtn?.setText("进入酒馆")
+                }
+            }
+        }.start()
+        startBootPolling()
     }
 
     /** 按 id 取实例显示名。 */
@@ -771,7 +813,10 @@ class HomeActivity : Activity() {
                 // 仅靠 boot_status.json 会漏判。每轮触发异步探测，读到 200 即视为服务在跑。
                 val probePort = st.optInt("port", 8190)
                 bridge?.probeAsync(probePort)
-                val backendReady = st.optInt("ready", 0) == 1 || (bridge?.probeReady() == true)
+                // 下载期间忽略后台仍在跑的旧酒馆服务的就绪信号，否则会被误判为"运行中"，
+                // 覆盖掉正在下载的进度提示（表现为点下载后状态乱跳/卡住）。
+                val backendReady = !downloadInProgress &&
+                    (st.optInt("ready", 0) == 1 || (bridge?.probeReady() == true))
                 // [NO-UI-GATE] 后端 HTTP 200 就绪即可进入，不再等待 WebView 的 uiReady：
                 //   后台 Activity 不可见时 WebView 的 onPageFinished 会延迟/不触发，
                 //   导致 uiReady 长时间写不进去，首页卡在「酒馆界面加载中…」让人误以为
