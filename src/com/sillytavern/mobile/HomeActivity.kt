@@ -616,6 +616,9 @@ class HomeActivity : Activity() {
         toast("正在下载" + name + "，请稍候…")
         downloadCancelled = false
         downloadInProgress = true
+        // 停掉「已运行X分钟·内存XXX」ticker：旧酒馆服务在后台就绪时它会每秒写副标题，
+        // 与本下载的进度刷新抢同一行 → 文案来回跳（用户看到的"一直跳"）。
+        bootTickerRunning = false
         bootPolling = true
         bootAttempts = 0
         statusDot?.setBackground(shape(WARN, 0, 5f))
@@ -985,7 +988,8 @@ class HomeActivity : Activity() {
         bootTickerRunning = true
         bootHandler.postDelayed(object : Runnable {
             override fun run() {
-                if (!bootTickerRunning) return
+                // 下载期间、或轮询正在跑时都不写副标题，避免与下载进度互相覆盖导致文字跳变
+                if (!bootTickerRunning || downloadInProgress || bootPolling) return
                 try { statusDetail?.setText(runtimeDetail(st)) } catch (t: Throwable) {}
                 bootHandler.postDelayed(this, 1000)
             }
