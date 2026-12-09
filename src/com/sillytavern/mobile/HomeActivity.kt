@@ -524,14 +524,14 @@ class HomeActivity : Activity() {
 
         val running = serverReady || readBootStatus().optInt("ready", 0) == 1
         if (running) {
-            labels.add("■ 停止服务（后台重启）")
+            labels.add("■ 返回首页（服务后台继续）")
             actions.add { stopCurrentService() }
         }
         labels.add("进入酒馆 ›")
         actions.add { doOpenTavern() }
 
         val msg = if (running)
-            "当前：服务运行中。停止服务会在后台静默重启（不闪屏），选择其他环境会停旧服务并加载新环境。各环境数据互不干扰。"
+            "当前：服务在后台运行中。返回首页不会停止服务，Node 继续在后台跑，点「进入酒馆」可立即打开。选择其他环境会加载新环境。各环境数据互不干扰。"
             else
             "当前：服务未运行。选择环境进入，或新建独立实例。各环境角色卡/聊天记录互不干扰。"
         sheet("运行环境目录", msg, labels.toTypedArray(), -1) { which ->
@@ -540,22 +540,28 @@ class HomeActivity : Activity() {
     }
 
     /**
-     * 目录里的「停止服务（后台重启）」：停掉当前 Node 后在后台静默重启。
-     * 【不再写 stoppedMark】旧实现写它会导致本次不自动启动、黑屏停在"已停止"。
-     * 现在只清旧状态 + 走 restartForSwitch（其内部写 silent_boot.flag），
-     * 重启后系统恢复的 MainActivity 读标记静默跑 Node，全程无 logo/黑屏；
-     * 用户点「进入酒馆」时删标记并正常显示 WebView。
+     * 目录里的「返回首页（服务后台继续）」——纯 UI 操作，不动进程。
+     *
+     * 【为什么要重写】Node 与首页同进程、native startNode 阻塞且无独立 stop 接口，
+     * 真正停服务只能杀进程；而杀进程 + 重启正是反复出现「前台酒馆 / 闪屏」的根源：
+     * 进程被杀后系统自动恢复 task 栈里的 MainActivity（旧 Intent），且重启链路上的
+     * maybeAutoStart 又会后台拉起服务，一路竞态防不胜防（前三版一直在打补丁）。
+     *
+     * 【现在的行为】用户要的只是「退出酒馆界面、停在首页」。既然 MainActivity 本就
+     * 在后台静默跑 Node，这里什么都不必重启——只需把首页保持在栈顶并刷新状态即可。
+     * 服务继续在后台运行，点「进入酒馆」(doOpenTavern) 秒进。全程不杀进程、不重启，
+     * 从根本上消除前台酒馆的可能。
      */
     private fun stopCurrentService() {
+        // 只做纯 UI：把首页切回栈顶（若 MainActivity 在前台则被压回后台），刷新状态。
+        // 不删 boot_status.json / 不重置 serverReady —— 服务确实还在后台跑，状态应保持"运行中"。
         try {
-            File(runtimeBase, "boot_status.json").delete()
-            File(filesDir, "download_status.json").delete()
+            val i = Intent(this, HomeActivity::class.java)
+            i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            startActivity(i)
         } catch (t: Throwable) {}
-        bootPolling = false
-        bootTickerRunning = false
-        serverReady = false
-        toast("正在后台重启服务…")
-        restartForSwitch()
+        toast("已返回首页，服务在后台继续运行")
+        refreshStatus()
     }
 
     /** 多开入口：列出所有具名实例 + 新增/删除，点选即切换。 */
