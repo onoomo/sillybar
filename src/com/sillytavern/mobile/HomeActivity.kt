@@ -596,6 +596,16 @@ class HomeActivity : Activity() {
         // 会重复触发 onCreate / 抢端口，导致第二次点击闪退。
         if (now - lastEnterClick < 3000) return
         lastEnterClick = now
+        // 兜底：若 boot_status.json 早于 active_instance.txt，说明当前 Node 服务是在
+        // 版本/实例切换之前启动的旧实例（进程未真正重启）。此时直接进会看到旧内容
+        // （如切到完整版却只显示精简版的扩展）。先自动重启，让服务按当前实例目录加载。
+        val active = File(runtimeBase, "active_instance.txt")
+        val boot = File(runtimeBase, "boot_status.json")
+        if (active.isFile && boot.isFile && boot.lastModified() < active.lastModified()) {
+            toast("运行环境已切换，正在重启以加载新版本…")
+            restartForSwitch()
+            return
+        }
         doOpenTavern()
     }
 
