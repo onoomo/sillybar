@@ -232,6 +232,15 @@ class HomeActivity : Activity() {
     private var slimMultiBtn: View? = null           // 使用中条目的「多开」文字按钮（用 View 避免 Button 默认最小高度撑大）
     private var fullMultiBtn: View? = null
 
+    // 新版「运行环境」管理入口卡片：状态徽章 + 当前环境大标题 + 描述，整卡可点弹目录
+    private var envStateText: TextView? = null       // 右上状态徽章（运行中/已停止/未下载/就绪）
+    private var envStateBadge: LinearLayout? = null  // 徽章容器（换新底色）
+    private var envStateDot: View? = null             // 徽章圆点（换新色）
+    private var envCurrentText: TextView? = null     // 当前环境大标题
+    private var envDescText: TextView? = null        // 当前环境描述
+    // 「已停止」持久标记：用户主动停止服务后，重启不再自动拉起 Node，停在首页"已停止"
+    private val stoppedMark: File get() = File(filesDir, "runtime_stopped.txt")
+
     /** 读取已安装/目标版本：优先 runtime_variant_done.txt，其次两个位置的 runtime_variant.txt。 */
     private fun currentVariant(): String {
         try {
@@ -268,22 +277,47 @@ class HomeActivity : Activity() {
      */
     private fun buildRuntimeVariantCard(root: LinearLayout) {
         val c = card(root, 12)
+        // 整张卡片作为「环境管理」入口：点击 → 停止服务 → 弹出目录 → 切换/新建 → 进入
+        c.setBackground(pressable(CARD, ACCENT, 16f))
+        c.setClickable(true)
+        c.setOnClickListener(View.OnClickListener { openEnvManager() })
 
+        // 顶部：标题 + 状态徽章（圆点 + 文字，随状态变色）
         val head = row(c, 0)
         val title = label(head, 15f, INK, true)
         title.setText("运行环境")
         title.setLayoutParams(LinearLayout.LayoutParams(0,
             ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        runtimeVariantText = label(head, 12f, ACCENT, true)
+        val badge = LinearLayout(this)
+        badge.setOrientation(LinearLayout.HORIZONTAL)
+        badge.setGravity(Gravity.CENTER_VERTICAL)
+        badge.setBackground(shape(blend(OK, CARD, 0.86f), 0, 20f))
+        badge.setPadding(dp(9f), dp(3f), dp(9f), dp(3f))
+        val dot = View(this)
+        dot.setBackground(shape(OK, 0, 4f))
+        badge.addView(dot, LinearLayout.LayoutParams(dp(8f), dp(8f)))
+        val badgeText = label(badge, 11f, OK, true)
+        badgeText.setText("运行中")
+        badgeText.setPadding(dp(6f), 0, 0, 0)
+        envStateText = badgeText
+        envStateBadge = badge
+        envStateDot = dot
+        head.addView(badge, lp(ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 0))
 
         divider(c)
 
-        slimStateText = addVariantOption(c, "精简版", "约 41MB · 核心功能 + 8 个扩展", "slim")
-        fullStateText = addVariantOption(c, "完整版", "约 81MB · 14 个扩展 + 本地模型 + 语音依赖", "full")
+        // 当前环境大标题 + 描述
+        envCurrentText = label(c, 19f, INK, true)
+        envCurrentText?.setText("精简版")
+        envDescText = label(c, 12f, MUTED, false)
+        envDescText?.setText("约 41MB · 核心功能 + 8 个扩展")
+        envDescText?.setPadding(0, dp(4f), 0, 0)
 
-        val d = label(c, 11f, MUTED, false)
-        d.setText("首次启动不自动下载。点选版本即切换；未安装的再点一次开始下载，下载后可直接进入。点「多开」新增独立实例。")
-        d.setPadding(0, dp(10f), 0, 0)
+        // 操作指引
+        val hint = label(c, 11f, ACCENT, false)
+        hint.setText("点击进入环境目录 · 停止服务 / 切换 / 新建 ›")
+        hint.setPadding(0, dp(12f), 0, 0)
 
         refreshVariantCard()
     }
@@ -355,14 +389,40 @@ class HomeActivity : Activity() {
     /** 刷新标题与两个条目的状态文案/颜色。 */
     private fun refreshVariantCard() {
         val now = variantActiveByCurrentInstance()
-        val instName = RuntimePaths.activeId(runtimeBase)?.let { activeInstanceName(it) }
+        val activeId = RuntimePaths.activeId(runtimeBase)
+        val instName = activeId?.let { activeInstanceName(it) }
         val nowInstalled = isVariantInstalled(now) || hasCachedVariant(now)
-        val instanceSuffix = if (instName != null && instName != "默认精简版" && instName != "默认完整版") " · $instName" else ""
-        val notReadySuffix = if (!nowInstalled) "（未下载）" else ""
-        runtimeVariantText?.setText("当前：" + (if (now == "full") "完整版" else "精简版") + instanceSuffix + notReadySuffix)
+        val isDefault = activeId == "slim" || activeId == "full"
+        val displayName = if (isDefault) (if (now == "full") "完整版" else "精简版")
+            else (instName ?: (if (now == "full") "完整版" else "精简版")) +
+                " · " + (if (now == "full") "完整版" else "精简版")
+
+        // 大标题 + 描述
+        envCurrentText?.setText(displayName)
+        envDescText?.setText((if (now == "full")
+            "约 81MB · 14 个扩展 + 本地模型 + 语音依赖"
+            else "约 41MB · 核心功能 + 8 个扩展") +
+            (if (!nowInstalled) " · 未下载" else ""))
+
+        // 状态徽章：已停止 / 未下载 / 运行中 / 已就绪
+        val stopped = stoppedMark.isFile
+        val ready = serverReady || readBootStatus().optInt("ready", 0) == 1
+        val (badgeColor, badgeText, badgeBg) = when {
+            stopped -> Triple(MUTED, "已停止", blend(MUTED, CARD, 0.86f))
+            !nowInstalled -> Triple(WARN, "未下载", blend(WARN, CARD, 0.86f))
+            ready -> Triple(OK, "运行中", blend(OK, CARD, 0.86f))
+            else -> Triple(ACCENT, "已就绪", blend(ACCENT, CARD, 0.86f))
+        }
+        envStateText?.setText(badgeText)
+        envStateText?.setTextColor(badgeColor)
+        // 徽章容器底色 + 圆点色一起换
+        envStateBadge?.setBackground(shape(badgeBg, 0, 20f))
+        envStateDot?.setBackground(shape(badgeColor, 0, 4f))
+
+        // 兼容旧字段（布局里已无这些条目，均为 null，applyVariantState 内部判空）
+        runtimeVariantText?.setText("当前：" + (if (now == "full") "完整版" else "精简版"))
         applyVariantState(slimStateText, now, "slim")
         applyVariantState(fullStateText, now, "full")
-        // 「多开」按钮只挂在当前使用中的版本条目上
         slimMultiBtn?.setVisibility(if (now == "slim") View.VISIBLE else View.GONE)
         fullMultiBtn?.setVisibility(if (now == "full") View.VISIBLE else View.GONE)
     }
@@ -413,6 +473,94 @@ class HomeActivity : Activity() {
             if (p.size >= 4) out.add(Inst(p[0], p[1], p[2], p[3]))
         }
         return out
+    }
+
+    // ---------------- 运行环境目录：点击卡片 → 停服务 → 弹目录 → 切换/新建 → 进入 ----------------
+
+    /**
+     * 点击「运行环境」卡片入口：先停止当前正在运行的服务，再弹出环境目录。
+     * Node 与首页同进程、native startNode 无独立停止接口——真正停服务 = 杀进程重启，
+     * 且本次重启不自动拉起 MainActivity（stoppedMark 标记），从而使状态停在"已停止"。
+     * 停服务期间用一个一次性的 open_env_dir 标记：重启后首页自动弹出目录，衔接流程。
+     */
+    private fun openEnvManager() {
+        val running = serverReady || readBootStatus().optInt("ready", 0) == 1
+        if (running) {
+            // 真正停止服务：写标记 → 杀进程重启；重启后自动弹目录且不再自动启动 Node
+            try {
+                stoppedMark.writeText("1")
+                File(filesDir, "open_env_dir.txt").writeText("1")
+                File(runtimeBase, "boot_status.json").delete()
+            } catch (t: Throwable) {}
+            bootPolling = false
+            bootTickerRunning = false
+            serverReady = false
+            envStateText?.setText("已停止")
+            toast("正在停止服务…")
+            restartForSwitch()
+        } else {
+            // 服务本就没在跑：直接弹目录
+            showEnvDirectory()
+        }
+    }
+
+    /**
+     * 环境目录面板：列出全部实例供切换，外加新建、停止服务、进入。
+     * 每项右侧标注版本与安装状态；当前实例标记 ●。
+     */
+    private fun showEnvDirectory() {
+        val list = allInstances()
+        val activeId = RuntimePaths.activeId(runtimeBase)
+        val labels = ArrayList<String>()
+        val actions = ArrayList<() -> Unit>()
+
+        for (ins in list) {
+            val dir = File(runtimeBase, ins.dir)
+            val ready = File(dir, ".ready").isFile
+            val state = if (ready) "已装·秒切" else if (hasCachedVariant(ins.variant)) "已缓存" else "需下载"
+            val ver = if (ins.variant == "full") "完整版" else "精简版"
+            val mark = if (ins.id == activeId) "● " else "○ "
+            labels.add(mark + ins.name + " · " + ver + "（" + state + "）")
+            val target = ins
+            actions.add {
+                if (target.id == activeId) {
+                    toast("当前已是「" + target.name + "」")
+                } else {
+                    activateInstance(target.id, target.variant)
+                }
+            }
+        }
+        labels.add("＋ 新建独立实例（独立数据）")
+        actions.add { promptNewInstance() }
+
+        val running = serverReady || readBootStatus().optInt("ready", 0) == 1
+        if (running) {
+            labels.add("■ 停止当前服务")
+            actions.add { stopCurrentService() }
+        }
+        labels.add("进入酒馆 ›")
+        actions.add { doOpenTavern() }
+
+        val msg = if (running)
+            "当前：服务运行中。选择环境切换（会停旧服务并重启加载），或先停止服务 / 新建独立实例。各环境数据互不干扰。"
+            else
+            "当前：服务已停止。选择环境进入，或新建独立实例。各环境角色卡/聊天记录互不干扰。"
+        sheet("运行环境目录", msg, labels.toTypedArray(), -1) { which ->
+            actions.getOrNull(which)?.invoke()
+        }
+    }
+
+    /** 目录里的「停止当前服务」：真停 Node（杀进程重启）、本次不自动启动，停在"已停止"。 */
+    private fun stopCurrentService() {
+        try {
+            stoppedMark.writeText("1")
+            File(runtimeBase, "boot_status.json").delete()
+        } catch (t: Throwable) {}
+        bootPolling = false
+        bootTickerRunning = false
+        serverReady = false
+        toast("正在停止服务…")
+        restartForSwitch()
     }
 
     /** 多开入口：列出所有具名实例 + 新增/删除，点选即切换。 */
@@ -521,6 +669,8 @@ class HomeActivity : Activity() {
         try { File(filesDir, "runtime_downloaded.zip").delete() } catch (t: Throwable) {}
         try { File(filesDir, "download_status.json").delete() } catch (t: Throwable) {}
         try { File(filesDir, "runtime_variant_done.txt").delete() } catch (t: Throwable) {}
+        // 切换会重启并启动新环境：清掉"已停止"标记，避免重启后被拦在停止态
+        try { stoppedMark.delete() } catch (t: Throwable) {}
         val dir = File(runtimeBase, RuntimePaths.activeDirName(runtimeBase) ?: RuntimePaths.dirNameFor(v))
         val installed = File(dir, ".ready").isFile
         val cached = hasCachedVariant(v)
@@ -750,6 +900,8 @@ class HomeActivity : Activity() {
 
     /** 真正把 MainActivity 切到前台（复用后台实例，不重启 Node）。 */
     private fun doOpenTavern() {
+        // 用户主动进入：清掉"已停止"标记，本次进入要真正拉起服务
+        try { stoppedMark.delete() } catch (t: Throwable) {}
         try {
             val intent = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
             intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
@@ -767,6 +919,31 @@ class HomeActivity : Activity() {
      *   并轮询服务端口，把状态从「正在启动」刷新到「已就绪」。
      */
     private fun maybeAutoStart() {
+        // 停服务后重启的一次性标记：本次不自动拉起服务，状态停在"已停止"，并自动弹出环境目录
+        val dirMark = File(filesDir, "open_env_dir.txt")
+        if (dirMark.isFile) {
+            try { dirMark.delete() } catch (t: Throwable) {}
+            statusProgress?.setVisibility(View.GONE)
+            statusDot?.setBackground(shape(MUTED, 0, 5f))
+            statusTitle?.setText("服务已停止")
+            statusDetail?.setText("点下方卡片选择环境或进入酒馆")
+            enterBtn?.setText("进入酒馆")
+            enterHint?.setVisibility(View.GONE)
+            refreshVariantCard()
+            ui.postDelayed({ showEnvDirectory() }, 350)
+            return
+        }
+        // 用户主动停止过服务：本次启动不自动拉起 Node，停在"已停止"
+        if (stoppedMark.isFile) {
+            statusProgress?.setVisibility(View.GONE)
+            statusDot?.setBackground(shape(MUTED, 0, 5f))
+            statusTitle?.setText("服务已停止")
+            statusDetail?.setText("点下方「运行环境」选环境，或点进入酒馆重新启动")
+            enterBtn?.setText("进入酒馆")
+            enterHint?.setVisibility(View.GONE)
+            refreshVariantCard()
+            return
+        }
         // 手动下载模式：首次启动不再自动下载。仅当目标版本已安装/已缓存，
         // 或用户显式点了下载（pending_download.txt）时才拉起 MainActivity。
         // 否则停在首页，等待用户在「运行环境」卡片选版本下载——MainActivity 一旦拉起
