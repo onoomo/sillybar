@@ -709,48 +709,40 @@ class HomeActivity : Activity() {
     }
 
     /**
-     * 切换版本/实例后自动重启到首页。用 AlarmManager 延迟拉起 + killProcess：
-     * 延迟期间 toast 与标记文件（runtime_variant.txt / active_instance.txt）完成落盘；
-     * 重启后 HomeActivity.onCreate -> maybeAutoStart 后台拉起 MainActivity，
-     * 其 onCreate 检查新目录 .ready，不存在即触发下载；存在则秒切。
+     * 【进程隔离版】切换版本/实例后，只让 :node 进程（MainActivity + Node）自杀。
+     *
+     * MainActivity 已在 Manifest 声明 android:process=":node"，与本首页（主进程）隔离。
+     * 因此这里只需发一个 STOP_NODE 广播给 :node 进程的 NodeStopReceiver，它收到后
+     * killProcess(:node 自己的 pid) → 旧 Node + 旧 WebView 一起停掉。
+     * 主进程首页全程存活、不杀进程、不闹钟拉起、不恢复 task 栈——
+     * 彻底告别过去"杀主进程 → 系统恢复 task 栈 → 前台酒馆/闪退/静默标记竞态"。
+     *
+     * 用户下次点「进入酒馆」时 doOpenTavern startActivity(MainActivity)，
+     * 系统会新建 :node 进程，MainActivity.onCreate 按新 active_instance 目录
+     * 检查 .ready（不存在即下载）、启动新 Node、加载 WebView。
      */
     private var restartScheduled = false
     private fun restartForSwitch() {
-        // 防抖：切换/下载可能在极短时间内多次走到这里，只允许安排一次重启。
-        // 多次 killProcess + AlarmManager 是"下载中点切换闪退"的直接诱因。
+        // 防抖：切换/下载可能在极短时间内多次走到这里，只允许安排一次。
         if (restartScheduled) return
         restartScheduled = true
-        // 【防黑屏/闪退关键】杀进程前写静默标记：进程被杀后 Android 会从任务栈恢复
-        // MainActivity，用的是旧 Intent（不带 silent_boot extra），会显示 logo/初始化
-        // 造成黑屏；MainActivity 改为同时读这个标记文件，恢复时也能静默。用户点
-        // "进入酒馆"时删掉该标记（见 doOpenTavern），正常显示 WebView。
-        // 【静默态唯一写入点之一】重启保持后台静默：MainActivity 恢复时读此标记，
-        //   跳过 logo / onPageFinished 闸门 / WebView 挂载，全程不露出酒馆。
-        //   用户须主动点「进入酒馆」(doOpenTavern 删标记) 才显示。
-        try { File(filesDir, "silent_boot.flag").writeText("1") } catch (t: Throwable) {}
         ui.postDelayed({
             try {
-                val i = Intent(this, HomeActivity::class.java)
-                i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
-                val pi = PendingIntent.getActivity(this, 7919, i,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-                val am = getSystemService(ALARM_SERVICE) as AlarmManager
-                // 【加固拉起】主动 killProcess 后系统不恢复 task 栈，全靠这个闹钟拉首页。
-                // 普通 set(RTC) 在省电/待机下会被系统批量延迟甚至吞掉 → App 消失=闪退。
-                // setExactAndAllowWhileIdle 可穿透低电耗，显著提高"杀进程后必回首页"的成功率。
-                val at = System.currentTimeMillis() + 700
-                try {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-                } catch (t: Throwable) {
-                    am.set(AlarmManager.RTC, at, pi)
-                }
-                Process.killProcess(Process.myPid())
+                val i = Intent("com.sillytavern.mobile.STOP_NODE")
+                i.setPackage(getPackageName())
+                sendBroadcast(i)
             } catch (t: Throwable) {
-                // 重启失败兜底：提示用户手动退出重开（旧行为），不致卡死
-                restartScheduled = false
-                toast("切换已保存，请手动退出应用后重新打开")
+                // 广播失败兜底：让 :node 进程里的 MainActivity 自行 finish
+                try {
+                    val i = Intent(this, Class.forName("com.sillytavern.mobile.MainActivity"))
+                    i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    i.putExtra("finish_self", true)
+                    startActivity(i)
+                } catch (t2: Throwable) {}
             }
-        }, 900)
+            // :node 进程自杀后立即解锁防抖（本地状态，无需等进程重启）
+            ui.postDelayed({ restartScheduled = false }, 600)
+        }, 250)
     }
 
     /** 版本卡片点精简/完整条目：切到该版本的默认实例（保留老数据目录）。 */

@@ -5,6 +5,10 @@ public class Intent {
   public Intent(String action) {}
   public Intent setData(android.net.Uri data) { return this; }
   public Intent setPackage(String pkg) { return this; }
+  public Intent setAction(String action) { return this; }
+  public String getAction() { return null; }
+  public String getStringExtra(String name) { return null; }
+  public Intent putExtra(String name, int value) { return this; }
   public Intent addFlags(int flags) { return this; }
   public Intent putExtra(String name, boolean value) { return this; }
   public Intent putExtra(String name, String value) { return this; }

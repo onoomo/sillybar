@@ -8,6 +8,7 @@ public class Context {
   public File getFilesDir() { return null; }
   public android.content.res.Resources getResources() { return null; }
   public void startActivity(Intent i) {}
+  public void sendBroadcast(Intent i) {}
   public Object getSystemService(String name) { return null; }
   public String getPackageName() { return ""; }
   public android.content.res.AssetManager getAssets() { return null; }
