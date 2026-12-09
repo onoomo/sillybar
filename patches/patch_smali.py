@@ -93,6 +93,8 @@ def patch_webviewclient(path):
     iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
     invoke-static {v0}, Lcom/sillytavern/mobile/MainActivity;->access$2000(Lcom/sillytavern/mobile/MainActivity;)Landroid/webkit/WebView;
     move-result-object v0
+    # [NULL-GUARD] webView 可能为 null（Activity 已销毁），跳过挂载防崩溃
+    if-eqz v0, :cond_early_done
     invoke-virtual {v1, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
     :cond_early_done
 '''
@@ -198,6 +200,32 @@ def patch_webviewclient(path):
         print("[ok] onPageFinished silent gate injected (covers both setContentView sites)")
     else:
         print("[warn] onPageFinished gate anchor not found")
+
+    # [NULL-GUARD-TAIL] 原生尾部 onPageFinished 的第二处 setContentView(webView)。
+    #   webView 来自 access$2000 取 MainActivity 字段；若期间 Activity 已 onDestroy
+    #   把字段置 null，这里同样会抛 "Cannot add a null child view" 崩溃。
+    TAIL_ANCHOR = '''    invoke-static {p2}, Lcom/sillytavern/mobile/MainActivity;->access$2000(Lcom/sillytavern/mobile/MainActivity;)Landroid/webkit/WebView;
+
+    move-result-object p2
+
+    invoke-virtual {p1, p2}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+'''
+    TAIL_NEW = '''    invoke-static {p2}, Lcom/sillytavern/mobile/MainActivity;->access$2000(Lcom/sillytavern/mobile/MainActivity;)Landroid/webkit/WebView;
+
+    move-result-object p2
+
+    # [NULL-GUARD-TAIL] webView 可能为 null（Activity 已销毁），跳过挂载防崩溃
+    if-eqz p2, :cond_1
+    invoke-virtual {p1, p2}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+'''
+    if '[NULL-GUARD-TAIL]' in wc:
+        print("[skip] onPageFinished tail null-guard already injected")
+    elif wc.count(TAIL_ANCHOR) == 1:
+        wc = wc.replace(TAIL_ANCHOR, TAIL_NEW, 1)
+        open(path, 'w', encoding='utf-8').write(wc)
+        print("[ok] onPageFinished tail null-guard injected")
+    else:
+        print("[warn] onPageFinished tail anchor count=%d" % wc.count(TAIL_ANCHOR))
 
 
 def main():
@@ -751,6 +779,12 @@ def main():
     .line 1265
     iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
 
+    # [NULL-GUARD] 本 lambda 由 showBrowser 400ms 后 postDelayed 触发；若期间 Activity
+    #   已 onDestroy（webView 被 destroy 并置 null），setContentView(null) 会抛
+    #   "Cannot add a null child view to a ViewGroup" 崩溃。null 时直接跳到方法末尾，
+    #   同时跳过下方对 webView 的 setAlpha，杜绝竞态崩溃。
+    if-eqz v0, :cond_null_skip
+
     invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
 
     # [SILENT-PRELOAD] 后台预热：silent_boot.flag 存在时，WebView 已经挂到窗口，
@@ -776,6 +810,7 @@ def main():
     invoke-virtual {v1, v0}, Landroid/view/View;->setAlpha(F)V
 
     :cond_visible
+    :cond_null_skip
     .line 1267
     return-void
 .end method
