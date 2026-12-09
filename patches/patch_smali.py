@@ -410,6 +410,50 @@ def main():
     else:
         print("[warn] boot-status markReady anchor count=%d" % s.count(BS_READY_ANCHOR))
 
+    # 3.9) [SILENT-BACKGROUND] 后台预热"无痕"：silent 时 MainActivity 退到后台。
+    #   现象：切换版本/冷启动后台预热时，silent MainActivity(:node 独立进程/独立 task)
+    #   被 REORDER_TO_FRONT 拉到前台，透明窗口下没有 HomeActivity(主进程另一 task)，
+    #   于是透出黑色 → 用户看到约 4 秒黑屏，误以为"自动进酒馆"。
+    #   正解：silent 时把 MainActivity 移到后台，让首页 task 露出；为确保 :node 进程
+    #   退后台后 Node 不被冻结，先把前台保活服务提前到此处(startKeepAliveServiceInternal)，
+    #   它 startForeground 后 :node 即前台服务进程，Node 照常启动。
+    #   非 silent(用户主动点进入)不注入退后台，正常显示酒馆。
+    SILENT_BG_ANCHOR = '''    invoke-virtual {p1}, Ljava/lang/Thread;->start()V
+
+    .line 261
+    return-void
+.end method
+'''
+    SILENT_BG_NEW = '''    invoke-virtual {p1}, Ljava/lang/Thread;->start()V
+
+    # [SILENT-BACKGROUND] silent 预热：提前拉起前台保活服务撑住 :node，随后退到后台露出首页。
+    #   判定必须用【纯 flag 文件】而非 silentBoot 字段：doOpenTavern 用户主动进入时
+    #   传 extra silent_boot=true（只为跳过 logo），但已删除 flag 文件；用 extra 会误判为
+    #   silent 而把用户进入也退后台。flag 存在=后台预热，flag 已删=用户主动进入。
+    new-instance v0, Ljava/io/File;
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
+    move-result-object v1
+    const-string v2, "silent_boot.flag"
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
+    move-result v0
+    if-nez v0, :cond_silent_bg_done
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->startKeepAliveServiceInternal()V
+    const/4 v0, 0x1
+    invoke-virtual {p0, v0}, Landroid/app/Activity;->moveTaskToBack(Z)Z
+    :cond_silent_bg_done
+    .line 261
+    return-void
+.end method
+'''
+    if 'SILENT-BACKGROUND' in s:
+        print("[skip] silent background moveTaskToBack already injected")
+    elif s.count(SILENT_BG_ANCHOR) == 1:
+        s = s.replace(SILENT_BG_ANCHOR, SILENT_BG_NEW, 1)
+        print("[ok] silent background (keepalive early + moveTaskToBack) injected in onCreate")
+    else:
+        print("[warn] silent background anchor count=%d" % s.count(SILENT_BG_ANCHOR))
+
     # 4) 缩短启动页停留：showBrowser() 中 loadUrl 后固定延时才把 WebView 切到
     #    前台（隐藏"正在初始化..."启动页）。该延时是纯死等（到期仅 setContentView），
     #    runtime 在此之前的 extractRuntime 阶段已就绪，因此可安全缩短。
