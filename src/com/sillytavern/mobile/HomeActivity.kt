@@ -316,7 +316,7 @@ class HomeActivity : Activity() {
 
         // 操作指引
         val hint = label(c, 11f, ACCENT, false)
-        hint.setText("点击进入环境目录 · 停止服务 / 切换 / 新建 ›")
+        hint.setText("点击进入环境目录 · 切换 / 新建 / 进入 ›")
         hint.setPadding(0, dp(12f), 0, 0)
 
         refreshVariantCard()
@@ -484,24 +484,13 @@ class HomeActivity : Activity() {
      * 停服务期间用一个一次性的 open_env_dir 标记：重启后首页自动弹出目录，衔接流程。
      */
     private fun openEnvManager() {
-        val running = serverReady || readBootStatus().optInt("ready", 0) == 1
-        if (running) {
-            // 真正停止服务：写标记 → 杀进程重启；重启后自动弹目录且不再自动启动 Node
-            try {
-                stoppedMark.writeText("1")
-                File(filesDir, "open_env_dir.txt").writeText("1")
-                File(runtimeBase, "boot_status.json").delete()
-            } catch (t: Throwable) {}
-            bootPolling = false
-            bootTickerRunning = false
-            serverReady = false
-            envStateText?.setText("已停止")
-            toast("正在停止服务…")
-            restartForSwitch()
-        } else {
-            // 服务本就没在跑：直接弹目录
-            showEnvDirectory()
-        }
+        // 【不再杀进程】此前服务运行中点卡片会 killProcess 重启来"停服务"，但进程被
+        // 主动杀掉后系统会自动恢复 task 栈：栈顶若是 MainActivity 就表现为"点卡片进了
+        // 酒馆"，alarm 未能及时拉起首页时则表现为"闪退"。这正是"进酒馆或闪退"的根因。
+        // 点卡片只做纯 UI：弹出环境目录。切换/新建在目录点选时走 activateInstance——
+        // 其重启后会立即拉起服务并 REORDER 回首页，栈被主动理顺，稳定；且切换本身
+        // 就会停掉旧服务，无需在点击时额外杀进程。
+        showEnvDirectory()
     }
 
     /**
@@ -534,17 +523,13 @@ class HomeActivity : Activity() {
         actions.add { promptNewInstance() }
 
         val running = serverReady || readBootStatus().optInt("ready", 0) == 1
-        if (running) {
-            labels.add("■ 停止当前服务")
-            actions.add { stopCurrentService() }
-        }
         labels.add("进入酒馆 ›")
         actions.add { doOpenTavern() }
 
         val msg = if (running)
-            "当前：服务运行中。选择环境切换（会停旧服务并重启加载），或先停止服务 / 新建独立实例。各环境数据互不干扰。"
+            "当前：服务运行中。选择其他环境会先停掉旧服务再重启加载，各环境数据互不干扰。"
             else
-            "当前：服务已停止。选择环境进入，或新建独立实例。各环境角色卡/聊天记录互不干扰。"
+            "当前：服务未运行。选择环境进入，或新建独立实例。各环境角色卡/聊天记录互不干扰。"
         sheet("运行环境目录", msg, labels.toTypedArray(), -1) { which ->
             actions.getOrNull(which)?.invoke()
         }
