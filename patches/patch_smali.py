@@ -454,10 +454,14 @@ def main():
 '''
     SILENT_BG_NEW = '''    invoke-virtual {p1}, Ljava/lang/Thread;->start()V
 
-    # [SILENT-BACKGROUND] silent 预热：提前拉起前台保活服务撑住 :node，随后退到后台露出首页。
+    # [SILENT-HOME-FRONT] silent 预热：提前拉起前台保活服务撑住 :node，然后把【首页 Activity】
+    #   REORDER_TO_FRONT 提到栈顶盖住本 MainActivity —— 因为两者同 task(均无独立 taskAffinity)，
+    #   moveTaskToBack 会把首页一起退到后台反而露出桌面，故必须显式 REORDER 首页回栈顶。
+    #   MainActivity 留在 task 内后台：Node 线程照常跑、WebView 离屏 loadUrl 预热、
+    #   onPageFinished 照常写 uiReady；用户视觉上始终是首页，杜绝黑屏/自动进入酒馆。
     #   判定必须用【纯 flag 文件】而非 silentBoot 字段：doOpenTavern 用户主动进入时
     #   传 extra silent_boot=true（只为跳过 logo），但已删除 flag 文件；用 extra 会误判为
-    #   silent 而把用户进入也退后台。flag 存在=后台预热，flag 已删=用户主动进入。
+    #   silent 而把用户进入也盖回首页。flag 存在=后台预热，flag 已删=用户主动进入。
     new-instance v0, Ljava/io/File;
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
     move-result-object v1
@@ -465,22 +469,26 @@ def main():
     invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
     invoke-virtual {v0}, Ljava/io/File;->isFile()Z
     move-result v0
-    if-nez v0, :cond_silent_bg_done
+    if-eqz v0, :cond_silent_bg_done
     invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->startKeepAliveServiceInternal()V
-    const/4 v0, 0x1
-    invoke-virtual {p0, v0}, Landroid/app/Activity;->moveTaskToBack(Z)Z
+    new-instance v0, Landroid/content/Intent;
+    const-class v1, Lcom/sillytavern/mobile/HomeActivity;
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+    const/high16 v1, 0x20000
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->startActivity(Landroid/content/Intent;)V
     :cond_silent_bg_done
     .line 261
     return-void
 .end method
 '''
-    if 'SILENT-BACKGROUND' in s:
-        print("[skip] silent background moveTaskToBack already injected")
+    if 'SILENT-HOME-FRONT' in s:
+        print("[skip] silent home-front already injected")
     elif s.count(SILENT_BG_ANCHOR) == 1:
         s = s.replace(SILENT_BG_ANCHOR, SILENT_BG_NEW, 1)
-        print("[ok] silent background (keepalive early + moveTaskToBack) injected in onCreate")
+        print("[ok] silent home-front (keepalive early + REORDER HomeActivity to top) injected in onCreate")
     else:
-        print("[warn] silent background anchor count=%d" % s.count(SILENT_BG_ANCHOR))
+        print("[warn] silent home-front anchor count=%d" % s.count(SILENT_BG_ANCHOR))
 
     # 4) 缩短启动页停留：showBrowser() 中 loadUrl 后固定延时才把 WebView 切到
     #    前台（隐藏"正在初始化..."启动页）。该延时是纯死等（到期仅 setContentView），
