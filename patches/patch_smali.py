@@ -347,21 +347,18 @@ def main():
 '''
     BS_START_NEW = '''    const-string p1, "\\u6b63\\u5728\\u521d\\u59cb\\u5316..."
 
-    # [SILENT-BOOT] 后台静默启动：跳过 logo 闪屏，窗口设为透明，用户看不到 MainActivity。
-    #   仅当从首页 launchRuntimeBackground 拉起（带 silent_boot extra）时走这里。
-    #   用户主动点「进入酒馆」不带该 extra，仍正常显示 showLoading logo。
-    iget-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->silentBoot:Z
-    if-eqz v0, :sb_not_silent
+    # [NO-SPLASH] 无条件跳过 ST logo 启动页（图1）：任何进入路径都不显示。
+    #   原因：extra/flag 信号在"进程被杀后系统从任务栈恢复"时会丢失旧 Intent，不可靠；
+    #   靠 doOpenTavern 传 extra 无法根治"点进入还闪 logo"。
+    #   Node 在独立 ST-Bootstrap 线程启动，不依赖启动页 UI；透明主题下窗口透出首页，
+    #   用户点「进入酒馆」不再看到图1，直到 WebView 首屏就绪直接显示酒馆（图2）。
+    #   status 字段保持 null 安全：setStatusStatic 已判空，下载进度在首页完成。
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
     move-result-object v0
     new-instance v1, Landroid/graphics/drawable/ColorDrawable;
     const/4 v2, 0x0
     invoke-direct {v1, v2}, Landroid/graphics/drawable/ColorDrawable;-><init>(I)V
     invoke-virtual {v0, v1}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
-    goto :sb_skip_loading
-    :sb_not_silent
-    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/MainActivity;->showLoading(Ljava/lang/String;)V
-    :sb_skip_loading
 
     # [BOOT-STATUS] 标记启动时刻（供首页计算启动用时）
     invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
