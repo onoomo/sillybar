@@ -79,10 +79,12 @@ if '<queries>' not in s:
 # task 栈恢复 / 闪退 / 前台酒馆。
 if 'android:process=":node"' not in s:
     old_ma = '<activity android:configChanges="keyboardHidden|orientation|screenSize" android:exported="true" android:name="com.sillytavern.mobile.MainActivity" android:windowSoftInputMode="adjustResize"/>'
-    new_ma = '<activity android:configChanges="keyboardHidden|orientation|screenSize" android:exported="true" android:name="com.sillytavern.mobile.MainActivity" android:process=":node" android:windowSoftInputMode="adjustResize"/>'
+    # 透明主题：MainActivity 保持前台直到 Node 就绪（防 :node 进程启动途中被冻结），
+    # 用透明窗口让用户从第一帧就透过它看到首页，消除切换版本时的白屏/黑屏闪现。
+    new_ma = '<activity android:configChanges="keyboardHidden|orientation|screenSize" android:exported="true" android:name="com.sillytavern.mobile.MainActivity" android:process=":node" android:theme="@style/TransparentTheme" android:windowSoftInputMode="adjustResize"/>'
     if old_ma in s:
         s = s.replace(old_ma, new_ma, 1)
-        print('[ok] MainActivity -> :node process')
+        print('[ok] MainActivity -> :node process + TransparentTheme')
     else:
         print('[warn] MainActivity anchor not found for :node')
     # 自杀接收器：声明在 :node 进程，收到 STOP_NODE 广播只杀 :node 自己

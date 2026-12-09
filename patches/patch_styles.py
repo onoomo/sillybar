@@ -41,6 +41,25 @@ def main():
         s = s[:idx] + '        ' + line + '\n    ' + s[idx:]
         added.append(key)
 
+    # 透明主题：MainActivity 为防冻结需保持前台直到 Node 就绪，但若用 AppTheme 的米白
+    # windowBackground，启动第一帧会露出白屏、随后透出黑底，形成切换版本时"闪一下"。
+    # 给 MainActivity 单独用透明主题：窗口从创建第一帧就完全透明，用户透过它始终看到
+    # 下面的首页，既保持前台防冻结、又杜绝白屏/黑屏闪现。继承 AppTheme 的全屏/挖孔设置。
+    if 'name="TransparentTheme"' not in s:
+        transparent = '''    <style name="TransparentTheme" parent="AppTheme">
+        <item name="android:windowBackground">@null</item>
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+'''
+        idx = s.rfind('</resources>')
+        if idx >= 0:
+            s = s[:idx] + transparent + s[idx:]
+            print('[ok] TransparentTheme added')
+        else:
+            print('[warn] no </resources> for TransparentTheme')
+    else:
+        print('[skip] TransparentTheme already present')
+
     with open(path, 'w', encoding='utf-8') as f:
         f.write(s)
     print('[ok] styles.xml fullscreen/cutout injected' if added
