@@ -763,14 +763,30 @@ def main():
     SB_ATTACH_METHOD_NEW = '''.method synthetic lambda$showBrowser$10$com-sillytavern-mobile-MainActivity()V
     .locals 4
 
+    # [SILENT-HOLD-V2] silent 预热：silent_boot.flag 存在 = 后台跑 Node + WebView 离屏预热。
+    #   绝不把 WebView 挂到窗口——物理上杜绝"不点进入就自动露出酒馆"。
+    #   WebView 不 attach 到 View 层级时 loadUrl / 前端 JS 依然全速执行，
+    #   onPageFinished 照常触发并写 uiReady=1（见 MainActivity$2 的 SILENT-GATE 分支），
+    #   故后台预热效果保留；用户点「进入酒馆」删 flag 后由 onResume 挂载已渲染好的页面。
+    new-instance v0, Ljava/io/File;
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
+    move-result-object v1
+    const-string v2, "silent_boot.flag"
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
+    move-result v0
+    if-nez v0, :cond_mount        # flag 不存在(用户已点进入) -> 挂载 WebView
+    return-void                   # flag 存在(silent 预热) -> 不挂载，直接返回
+    :cond_mount
+
     .line 1263
     iget-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
 
-    if-nez v0, :cond_mount
+    if-nez v0, :cond_do_mount
 
     return-void
 
-    :cond_mount
+    :cond_do_mount
     .line 1264
     const/4 v0, 0x1
 
@@ -779,47 +795,24 @@ def main():
     .line 1265
     iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
 
-    # [NULL-GUARD] 本 lambda 由 showBrowser 400ms 后 postDelayed 触发；若期间 Activity
-    #   已 onDestroy（webView 被 destroy 并置 null），setContentView(null) 会抛
-    #   "Cannot add a null child view to a ViewGroup" 崩溃。null 时直接跳到方法末尾，
-    #   同时跳过下方对 webView 的 setAlpha，杜绝竞态崩溃。
+    # [NULL-GUARD] 400ms 到点时若 Activity 已 onDestroy（webView 被置 null），
+    #   setContentView(null) 会抛 "Cannot add a null child view" 崩溃。
     if-eqz v0, :cond_null_skip
 
+    const/high16 v1, 0x3f800000
+    invoke-virtual {v0, v1}, Landroid/view/View;->setAlpha(F)V
     invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
 
-    # [SILENT-PRELOAD] 后台预热：silent_boot.flag 存在时，WebView 已经挂到窗口，
-    #   这里把它设为透明(alpha=0)，让它处于前台窗口、前端 JS 全速跑完初始化
-    #   （ST 前端的 Initializing splash 在后台自行消失），而用户透过透明窗口仍看到首页。
-    #   用户点「进入酒馆」删掉 flag 后，onResume 里的恢复逻辑会把 alpha 设为 1，
-    #   直接显示已就绪的酒馆页，不再出现 splash。
-    new-instance v0, Ljava/io/File;
-    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
-    move-result-object v1
-    const-string v2, "silent_boot.flag"
-    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
-    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
-    move-result v0
-    # [FIX-ALPHA-DIR] isFile()=1 表示 silent 预热态：必须进入下面的 setAlpha(0) 把
-    #   WebView 透明化，绝不能让它在前台露出酒馆（用户诉求：预热中不自动进）。
-    #   原 if-nez 方向写反，silent 时反而跳过 alpha=0 → WebView alpha=1 挂着自动进酒馆。
-    #   改为 if-eqz：仅 flag 不存在（用户主动进入）时跳过；silent 时执行 setAlpha(0)。
-    if-eqz v0, :cond_visible
-
-    const/4 v0, 0x0
-    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
-    invoke-virtual {v1, v0}, Landroid/view/View;->setAlpha(F)V
-
-    :cond_visible
     :cond_null_skip
     .line 1267
     return-void
 .end method
 '''
-    if 'SILENT-PRELOAD' in s:
-        print("[skip] showBrowser attach preload already injected")
+    if 'SILENT-HOLD-V2' in s:
+        print("[skip] showBrowser attach hold-v2 already injected")
     elif s.count(SB_ATTACH_METHOD) == 1:
         s = s.replace(SB_ATTACH_METHOD, SB_ATTACH_METHOD_NEW, 1)
-        print("[ok] showBrowser attach preload injected")
+        print("[ok] showBrowser attach hold-v2 injected (silent never attaches WebView)")
     else:
         print("[warn] lambda$showBrowser$10 anchor not found (count=%d)" % s.count(SB_ATTACH_METHOD))
 
