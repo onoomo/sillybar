@@ -1,0 +1,357 @@
+.class public Lcom/sillytavern/mobile/KeepAliveService;
+.super Landroid/app/Service;
+.source "KeepAliveService.java"
+
+
+# static fields
+.field private static final CHANNEL_ID:Ljava/lang/String; = "st_lan_keepalive"
+
+.field private static final NOTIFY_ID:I = 0x3e9
+
+
+# instance fields
+.field private wakeLock:Landroid/os/PowerManager$WakeLock;
+
+
+# direct methods
+.method public constructor <init>()V
+    .locals 0
+
+    .line 22
+    invoke-direct {p0}, Landroid/app/Service;-><init>()V
+
+    return-void
+.end method
+
+.method private buildNotification()Landroid/app/Notification;
+    .locals 4
+
+    .line 55
+    new-instance v0, Landroid/content/Intent;
+
+    const-class v1, Lcom/sillytavern/mobile/MainActivity;
+
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+
+    .line 56
+    const/high16 v1, 0x24000000
+
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->setFlags(I)Landroid/content/Intent;
+
+    .line 57
+    nop
+
+    .line 58
+    nop
+
+    .line 59
+    const/4 v1, 0x0
+
+    const/high16 v2, 0xc000000
+
+    invoke-static {p0, v1, v0, v2}, Landroid/app/PendingIntent;->getActivity(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;
+
+    move-result-object v0
+
+    .line 62
+    sget v1, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v2, 0x1a
+
+    if-lt v1, v2, :cond_0
+
+    .line 63
+    new-instance v1, Landroid/app/Notification$Builder;
+
+    const-string v2, "st_lan_keepalive"
+
+    invoke-direct {v1, p0, v2}, Landroid/app/Notification$Builder;-><init>(Landroid/content/Context;Ljava/lang/String;)V
+
+    goto :goto_0
+
+    .line 65
+    :cond_0
+    new-instance v1, Landroid/app/Notification$Builder;
+
+    invoke-direct {v1, p0}, Landroid/app/Notification$Builder;-><init>(Landroid/content/Context;)V
+
+    .line 67
+    :goto_0
+    const-string v2, "SillyTavern \u5c40\u57df\u7f51\u670d\u52a1"
+
+    invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setContentTitle(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
+
+    move-result-object v2
+
+    .line 68
+    const-string v3, "\u7535\u8111\u53ef\u8bbf\u95ee\u9152\u9986 \u00b7 \u70b9\u6b64\u8fd4\u56de"
+
+    invoke-virtual {v2, v3}, Landroid/app/Notification$Builder;->setContentText(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
+
+    move-result-object v2
+
+    .line 69
+    const v3, 0x108009b
+
+    invoke-virtual {v2, v3}, Landroid/app/Notification$Builder;->setSmallIcon(I)Landroid/app/Notification$Builder;
+
+    move-result-object v2
+
+    .line 70
+    invoke-virtual {v2, v0}, Landroid/app/Notification$Builder;->setContentIntent(Landroid/app/PendingIntent;)Landroid/app/Notification$Builder;
+
+    move-result-object v0
+
+    .line 71
+    const/4 v2, 0x1
+
+    invoke-virtual {v0, v2}, Landroid/app/Notification$Builder;->setOngoing(Z)Landroid/app/Notification$Builder;
+
+    .line 72
+    invoke-virtual {v1}, Landroid/app/Notification$Builder;->build()Landroid/app/Notification;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+.method private createChannel()V
+    .locals 4
+
+    .line 43
+    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v1, 0x1a
+
+    if-lt v0, v1, :cond_1
+
+    .line 45
+    :try_start_0
+    new-instance v0, Landroid/app/NotificationChannel;
+
+    const-string v1, "st_lan_keepalive"
+
+    const-string v2, "\u5c40\u57df\u7f51\u4fdd\u6d3b"
+
+    const/4 v3, 0x2
+
+    invoke-direct {v0, v1, v2, v3}, Landroid/app/NotificationChannel;-><init>(Ljava/lang/String;Ljava/lang/CharSequence;I)V
+
+    .line 47
+    const-string v1, "\u5f00\u542f\u5c40\u57df\u7f51\u8bbf\u95ee\u65f6\u5e38\u9a7b\uff0c\u4fdd\u8bc1\u7535\u8111\u53ef\u6301\u7eed\u8fde\u63a5\u9152\u9986"
+
+    invoke-virtual {v0, v1}, Landroid/app/NotificationChannel;->setDescription(Ljava/lang/String;)V
+
+    .line 48
+    const-string v1, "notification"
+
+    invoke-virtual {p0, v1}, Lcom/sillytavern/mobile/KeepAliveService;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v1
+
+    check-cast v1, Landroid/app/NotificationManager;
+
+    .line 49
+    if-eqz v1, :cond_0
+
+    invoke-virtual {v1, v0}, Landroid/app/NotificationManager;->createNotificationChannel(Landroid/app/NotificationChannel;)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    goto :goto_0
+
+    .line 50
+    :catchall_0
+    move-exception v0
+
+    :cond_0
+    :goto_0
+    nop
+
+    .line 52
+    :cond_1
+    return-void
+.end method
+
+
+# virtual methods
+.method public onBind(Landroid/content/Intent;)Landroid/os/IBinder;
+    .locals 0
+
+    .line 103
+    const/4 p1, 0x0
+
+    return-object p1
+.end method
+
+.method public onCreate()V
+    .locals 3
+
+    .line 29
+    invoke-super {p0}, Landroid/app/Service;->onCreate()V
+
+    .line 30
+    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->createChannel()V
+
+    .line 33
+    :try_start_0
+    const-string v0, "power"
+
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/KeepAliveService;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/os/PowerManager;
+
+    .line 34
+    if-eqz v0, :cond_0
+
+    .line 35
+    const-string v1, "SillyTavern::LanKeepAlive"
+
+    const/4 v2, 0x1
+
+    invoke-virtual {v0, v2, v1}, Landroid/os/PowerManager;->newWakeLock(ILjava/lang/String;)Landroid/os/PowerManager$WakeLock;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wakeLock:Landroid/os/PowerManager$WakeLock;
+
+    .line 36
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wakeLock:Landroid/os/PowerManager$WakeLock;
+
+    const/4 v1, 0x0
+
+    invoke-virtual {v0, v1}, Landroid/os/PowerManager$WakeLock;->setReferenceCounted(Z)V
+
+    .line 37
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wakeLock:Landroid/os/PowerManager$WakeLock;
+
+    invoke-virtual {v0}, Landroid/os/PowerManager$WakeLock;->acquire()V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    goto :goto_0
+
+    .line 39
+    :catchall_0
+    move-exception v0
+
+    :cond_0
+    :goto_0
+    nop
+
+    .line 40
+    return-void
+.end method
+
+.method public onDestroy()V
+    .locals 1
+
+    .line 95
+    :try_start_0
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wakeLock:Landroid/os/PowerManager$WakeLock;
+
+    if-eqz v0, :cond_0
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wakeLock:Landroid/os/PowerManager$WakeLock;
+
+    invoke-virtual {v0}, Landroid/os/PowerManager$WakeLock;->isHeld()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_0
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wakeLock:Landroid/os/PowerManager$WakeLock;
+
+    invoke-virtual {v0}, Landroid/os/PowerManager$WakeLock;->release()V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    goto :goto_0
+
+    .line 96
+    :catchall_0
+    move-exception v0
+
+    :cond_0
+    :goto_0
+    nop
+
+    .line 97
+    const/4 v0, 0x1
+
+    :try_start_1
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/KeepAliveService;->stopForeground(I)V
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_1
+
+    goto :goto_1
+
+    :catchall_1
+    move-exception v0
+
+    .line 98
+    :goto_1
+    invoke-super {p0}, Landroid/app/Service;->onDestroy()V
+
+    .line 99
+    return-void
+.end method
+
+.method public onStartCommand(Landroid/content/Intent;II)I
+    .locals 1
+
+    .line 77
+    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->buildNotification()Landroid/app/Notification;
+
+    move-result-object p1
+
+    .line 79
+    const/16 p2, 0x3e9
+
+    :try_start_0
+    sget p3, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v0, 0x22
+
+    if-lt p3, v0, :cond_0
+
+    .line 81
+    const/high16 p3, 0x40000000    # 2.0f
+
+    invoke-virtual {p0, p2, p1, p3}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;I)V
+
+    goto :goto_0
+
+    .line 83
+    :cond_0
+    invoke-virtual {p0, p2, p1}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    .line 88
+    :goto_0
+    goto :goto_1
+
+    .line 85
+    :catchall_0
+    move-exception p3
+
+    .line 87
+    :try_start_1
+    invoke-virtual {p0, p2, p1}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;)V
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_1
+
+    goto :goto_1
+
+    :catchall_1
+    move-exception p1
+
+    .line 89
+    :goto_1
+    const/4 p1, 0x1
+
+    return p1
+.end method

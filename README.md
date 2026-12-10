@@ -4,12 +4,19 @@
 
 ## ★ 带首页版自构建（当前主用）
 
-本仓库提供两套构建体系，**带首页版为当前主用**：
+本仓库提供三套构建体系：
 
-| 构建 | 源码 | 脚本 | CI workflow | 产物 |
-|---|---|---|---|---|
-| **带首页 · 优先 Gitee**（主用） | `home-edition/`（完整反编译工程） | `build-home.sh` | `build-home.yml` | `out/SillyBar-home.apk` |
-| 无首页官方联网版（保留） | `src/` + `patches/` | `build.sh` | `build.yml`（仅手动触发） | `out/SillyTavern-v1.6-online.apk` |
+| 构建 | 源码 | 脚本 | CI workflow | 产物 | Release |
+|---|---|---|---|---|---|
+| **带首页 · 多下载源可切换** | `home-srcpick/`（完整反编译工程） | `build-srcpick.sh` | `build-srcpick.yml` | `out/SillyBar-srcpick.apk` | `srcpick-latest` |
+| 带首页 · 优先 Gitee（无下载源菜单） | `home-edition/`（完整反编译工程） | `build-home.sh` | `build-home.yml` | `out/SillyBar-home.apk` | `home-latest` |
+| 无首页官方联网版（保留） | `src/` + `patches/` | `build.sh` | `build.yml`（仅手动触发） | `out/SillyTavern-v1.6-online.apk` | 版本号标签 |
+
+**多下载源版说明**（`home-srcpick/`）：源码来自一份已验证可正常启动的成品 APK 反编译，从它重汇编出的 4 个 dex 与原成品字节级完全一致（已校验），因此能稳定启动。首页「界面开关」上方提供「下载源（下次下载生效）」一行，点击弹出 5 项单选：自动（Gitee优先）/ Gitee / GitHub直连 / gh-proxy / ghfast，选中的源排到下载队列首位。
+
+```bash
+bash build-srcpick.sh   # 产物：out/SillyBar-srcpick.apk
+```
 
 带首页版特点：
 

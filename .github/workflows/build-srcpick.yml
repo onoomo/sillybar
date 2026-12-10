@@ -1,0 +1,99 @@
+name: Build SillyBar (带首页 · 多下载源)
+
+# 从 home-srcpick/ 完整反编译源码自构建出「带首页 + 多下载源可切换」版 APK。
+# 该源码来自一份已验证可正常启动的成品 APK，重汇编出的 dex 与原成品字节级一致。
+# 触发：手动 Run workflow，或推送源码/构建脚本到 main。
+# 签名：默认现场测试签名（无法覆盖安装）；
+#       如需固定同签名覆盖安装，配置 Secret KEYSTORE_B64 / KS_ALIAS / KS_PASS。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'home-srcpick/**'
+      - 'build-srcpick.sh'
+      - '.github/workflows/build-srcpick.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache tools
+        uses: actions/cache@v4
+        with:
+          path: .tools
+          key: sillybar-tools-v1
+
+      - name: Restore signing keystore (optional)
+        env:
+          KB64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          set -e
+          mkdir -p signing
+          if [ -n "$KB64" ]; then
+            echo "$KB64" | base64 -d > signing/release.jks
+            echo "KEYSTORE_PATH=$PWD/signing/release.jks" >> "$GITHUB_ENV"
+            echo "KEYSTORE_ALIAS=${{ secrets.KS_ALIAS }}" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASS=${{ secrets.KS_PASS }}" >> "$GITHUB_ENV"
+            echo "签名证书已从 Secret 恢复"
+          else
+            echo "未配置 KEYSTORE_B64，将使用现场测试签名（无法覆盖安装）"
+          fi
+
+      - name: Build APK
+        env:
+          KS_PATH: ${{ env.KEYSTORE_PATH }}
+          KS_ALIAS: ${{ env.KEYSTORE_ALIAS }}
+          KS_PASS: ${{ env.KEYSTORE_PASS }}
+        run: bash build-srcpick.sh
+
+      - name: Verify artifact
+        run: |
+          set -e
+          ls -lh out/
+          test -f out/SillyBar-srcpick.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SillyBar-多下载源
+          path: out/SillyBar-srcpick.apk
+          retention-days: 90
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: srcpick-latest
+          name: SillyBar 带首页版（多下载源可切换）
+          body: |
+            ## SillyBar 带首页 · 多下载源可切换版
+
+            由本仓库 `home-srcpick/` 完整源码经 GitHub Actions 自动构建。
+            该源码来自一份已验证可正常启动的成品 APK，重汇编出的 dex 与原成品字节级一致。
+
+            ### 功能
+            - 原生首页（进入酒馆 / 界面开关 / 数据管理 / 运行环境）
+            - 「界面开关」上方「下载源（下次下载生效）」一行，显示「当前：xxx，点击切换」
+            - 点击弹出 5 项单选：自动（Gitee优先）/ Gitee / GitHub直连 / gh-proxy / ghfast
+            - 选中的源排到下载队列首位；1 分片 × 8 线程，下载完成自动刷新为「已就绪」
+            - 核心酒馆文件原版未动（bootstrap.cjs MD5 d095568f…）
+
+            ### 签名注意
+            - 若未配置仓库 Secret，默认现场测试签名，每次不同，**无法覆盖安装**，安装前请先卸载旧版。
+            - 如需与旧版同签名覆盖安装，配置 Secret `KEYSTORE_B64` / `KS_ALIAS` / `KS_PASS`。
+          files: out/SillyBar-srcpick.apk
+          overwrite_files: true

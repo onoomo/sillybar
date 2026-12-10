@@ -2,6 +2,7 @@
 .tools/
 .work/
 .work-home/
+.work-srcpick/
 out/
 
 # 签名私钥不入库（CI 首次构建自动生成测试签名）

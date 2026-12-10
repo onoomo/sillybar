@@ -1,0 +1,36 @@
+.class public final synthetic Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda0;
+.super Ljava/lang/Object;
+.source "D8$$SyntheticClass"
+
+# interfaces
+.implements Ljava/lang/Runnable;
+
+
+# instance fields
+.field public final synthetic f$0:Lcom/sillytavern/mobile/HomeActivity;
+
+
+# direct methods
+.method public synthetic constructor <init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    .locals 0
+
+    .line 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput-object p1, p0, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda0;->f$0:Lcom/sillytavern/mobile/HomeActivity;
+
+    return-void
+.end method
+
+
+# virtual methods
+.method public final run()V
+    .locals 1
+
+    .line 0
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda0;->f$0:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->$r8$lambda$fwF776RBD657NA8IFcFb-RHyfZ8(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    return-void
+.end method
