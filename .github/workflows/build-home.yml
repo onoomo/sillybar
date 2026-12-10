@@ -65,7 +65,7 @@ jobs:
         run: |
           set -e
           ls -lh out/
-          APK="out/SillyTavern-带首页.apk"
+          APK="out/SillyBar-home.apk"
           test -f "$APK"
           echo "产物校验已在 build-home.sh 内完成"
 
@@ -73,7 +73,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SillyBar-带首页
-          path: out/SillyTavern-带首页.apk
+          path: out/SillyBar-home.apk
           retention-days: 90
 
       - name: Publish Release
@@ -97,5 +97,5 @@ jobs:
             - 默认使用现场测试签名，每次构建证书不同，**无法覆盖安装**。
               安装前请先卸载旧版。若需同签名覆盖安装，请配置仓库 Secret
               `KEYSTORE_B64` / `KS_ALIAS` / `KS_PASS`。
-          files: out/SillyTavern-带首页.apk
+          files: out/SillyBar-home.apk
           overwrite_files: true

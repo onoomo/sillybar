@@ -8,7 +8,7 @@
 
 | 构建 | 源码 | 脚本 | CI workflow | 产物 |
 |---|---|---|---|---|
-| **带首页 · 优先 Gitee**（主用） | `home-edition/`（完整反编译工程） | `build-home.sh` | `build-home.yml` | `out/SillyTavern-带首页.apk` |
+| **带首页 · 优先 Gitee**（主用） | `home-edition/`（完整反编译工程） | `build-home.sh` | `build-home.yml` | `out/SillyBar-home.apk` |
 | 无首页官方联网版（保留） | `src/` + `patches/` | `build.sh` | `build.yml`（仅手动触发） | `out/SillyTavern-v1.6-online.apk` |
 
 带首页版特点：
@@ -24,7 +24,7 @@
 
 ```bash
 bash build-home.sh
-# 产物：out/SillyTavern-带首页.apk
+# 产物：out/SillyBar-home.apk
 ```
 
 推送 `home-edition/` 或 `build-home.sh` 到 `main` 会自动触发 `build-home.yml`，上传 Artifact 并发布 Release（标签 `home-latest`）。

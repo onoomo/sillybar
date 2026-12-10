@@ -11,7 +11,7 @@
 # 用法（本地或 CI）：
 #   bash build-home.sh
 # 产物：
-#   out/SillyTavern-带首页.apk
+#   out/SillyBar-home.apk
 #
 # 签名：现场生成测试签名（每次构建证书不同，无法覆盖安装；
 #       如需同签名覆盖安装，请把正式 keystore 放到 signing/release.jks
@@ -97,7 +97,7 @@ fi
 
 # ---------- 5. apksigner 签名（v1/v2/v3）----------
 echo "=== [5/6] apksigner 签名 (v1/v2/v3) ==="
-APK="$OUT/SillyTavern-带首页.apk"
+APK="$OUT/SillyBar-home.apk"
 cp "$WORK/aligned.apk" "$APK"
 java -jar "$TOOLS/apksigner.jar" sign \
   --ks "$KS" --ks-key-alias "$ALIAS" \
