@@ -2,6 +2,37 @@
 
 基于 SillyTavern 的安卓打包版。**本体约 50MB**，不内置运行时；首次启动从网络下载 49 个分片 runtime（约 49MB）到本地后即可离线使用。
 
+## ★ 带首页版自构建（当前主用）
+
+本仓库提供两套构建体系，**带首页版为当前主用**：
+
+| 构建 | 源码 | 脚本 | CI workflow | 产物 |
+|---|---|---|---|---|
+| **带首页 · 优先 Gitee**（主用） | `home-edition/`（完整反编译工程） | `build-home.sh` | `build-home.yml` | `out/SillyTavern-带首页.apk` |
+| 无首页官方联网版（保留） | `src/` + `patches/` | `build.sh` | `build.yml`（仅手动触发） | `out/SillyTavern-v1.6-online.apk` |
+
+带首页版特点：
+
+- **原生首页**：`HomeActivity` 作为 LAUNCHER，可启动酒馆（图1风格首页）
+- 首次进入显示「请选择版本（点击选择）」，未选版本时右上角隐藏徽章
+- 选择版本 / 新建实例后自动下载；下载完成自动刷新为「已就绪」（无需重启）
+- **下载固定优先走 Gitee**，失败依次回退 GitHub / ghfast
+- **1 分片 × 8 线程**下载，降低断流
+- 核心酒馆文件原版未动：`assets/patch/bootstrap.cjs` MD5 `d095568f…`
+
+一键本地构建（依赖 JDK 17 / python3 / curl / unzip，工具自动下载到 `.tools/`）：
+
+```bash
+bash build-home.sh
+# 产物：out/SillyTavern-带首页.apk
+```
+
+推送 `home-edition/` 或 `build-home.sh` 到 `main` 会自动触发 `build-home.yml`，上传 Artifact 并发布 Release（标签 `home-latest`）。
+
+**签名说明**：默认现场生成测试签名，每次构建证书不同，**无法覆盖安装**（安装前先卸载旧版）。如需同签名覆盖安装，配置仓库 Secret `KEYSTORE_B64`（jks 文件 base64）、`KS_ALIAS`、`KS_PASS`，CI 会自动恢复正式 keystore。
+
+以下为原有官方联网版（无首页）构建说明：
+
 ## 目录结构
 
 ```

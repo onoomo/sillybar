@@ -1,0 +1,101 @@
+name: Build SillyBar (带首页 · 优先Gitee)
+
+# 从 home-edition/ 完整反编译源码自构建出「带首页 + 优先 Gitee」版 APK。
+# 触发：手动 Run workflow，或推送源码工程/构建脚本到 main。
+# 签名：现场生成测试签名（每次不同，无法覆盖安装）；
+#       如需固定同签名，配置仓库 Secret KEYSTORE_B64 / KS_ALIAS / KS_PASS。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'home-edition/**'
+      - 'build-home.sh'
+      - '.github/workflows/build-home.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache tools
+        uses: actions/cache@v4
+        with:
+          path: .tools
+          key: sillybar-tools-v1
+
+      # 可选：从 Secret 恢复正式 keystore，实现同签名覆盖安装
+      - name: Restore signing keystore (optional)
+        env:
+          KB64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          set -e
+          mkdir -p signing
+          if [ -n "$KB64" ]; then
+            echo "$KB64" | base64 -d > signing/release.jks
+            echo "KEYSTORE_PATH=$PWD/signing/release.jks" >> "$GITHUB_ENV"
+            echo "KEYSTORE_ALIAS=${{ secrets.KS_ALIAS }}" >> "$GITHUB_ENV"
+            echo "KEYSTORE_PASS=${{ secrets.KS_PASS }}" >> "$GITHUB_ENV"
+            echo "签名证书已从 Secret 恢复"
+          else
+            echo "未配置 KEYSTORE_B64，将使用现场测试签名（无法覆盖安装）"
+          fi
+
+      - name: Build APK
+        env:
+          KS_PATH: ${{ env.KEYSTORE_PATH }}
+          KS_ALIAS: ${{ env.KEYSTORE_ALIAS }}
+          KS_PASS: ${{ env.KEYSTORE_PASS }}
+        run: bash build-home.sh
+
+      - name: Verify artifact
+        run: |
+          set -e
+          ls -lh out/
+          APK="out/SillyTavern-带首页.apk"
+          test -f "$APK"
+          echo "产物校验已在 build-home.sh 内完成"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SillyBar-带首页
+          path: out/SillyTavern-带首页.apk
+          retention-days: 90
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: home-latest
+          name: SillyBar 带首页版（优先 Gitee）
+          body: |
+            ## SillyBar 带首页 · 优先 Gitee 版
+
+            由本仓库 `home-edition/` 完整源码经 GitHub Actions 自动构建。
+
+            ### 功能
+            - 原生首页（进入酒馆 / 界面开关 / 数据管理 / 运行环境）
+            - 首次进入显示「请选择版本」，选版本/新建后自动下载
+            - 下载固定优先走 Gitee，失败回退 GitHub / ghfast
+            - 1 分片 × 8 线程下载，下载完成自动刷新为「已就绪」
+            - 核心酒馆文件原版未动（bootstrap.cjs MD5 d095568f…）
+
+            ### 签名注意
+            - 默认使用现场测试签名，每次构建证书不同，**无法覆盖安装**。
+              安装前请先卸载旧版。若需同签名覆盖安装，请配置仓库 Secret
+              `KEYSTORE_B64` / `KS_ALIAS` / `KS_PASS`。
+          files: out/SillyTavern-带首页.apk
+          overwrite_files: true

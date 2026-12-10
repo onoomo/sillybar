@@ -4,17 +4,10 @@ name: Build SillyBar APK
 # 触发：手动 Run workflow，或推送源码/构建脚本/前端补丁到 main。
 # 版本号由根目录 version.txt 控制，改它即可决定 Release 标签。
 
+# 仅手动触发：带首页版（build-home.yml）为当前主用，避免 push 时两套构建同时跑。
+# 需要构建无首页官方联网版时，在 Actions 页面手动 Run 本 workflow。
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'build.sh'
-      - 'src/**'
-      - 'patches/**'
-      - 'icons/**'
-      - 'version.txt'
-      - '.github/workflows/build.yml'
 
 permissions:
   contents: write
