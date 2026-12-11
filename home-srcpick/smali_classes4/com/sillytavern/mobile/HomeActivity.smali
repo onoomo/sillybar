@@ -313,6 +313,8 @@
 
 .field private switching:Z
 
+.field private sheetFixedBox:Landroid/widget/LinearLayout;
+
 .field private batteryBtn:Landroid/widget/Button;
 
 .field private bootAttempts:I
@@ -16356,6 +16358,25 @@
     const/4 v0, 0x1
     invoke-virtual {v5, v0}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
+    # 环境目录弹窗(p4==-2): 建立独立固定容器 sheetFixedBox(不进滚动区)
+    const/16 v13, -0x2
+    move/from16 v14, p4
+    if-ne v14, v13, :cond_no_fixedbox_create
+    # p4 == -2: 创建固定容器
+    new-instance v14, Landroid/widget/LinearLayout;
+    move-object v15, v1
+    check-cast v15, Landroid/content/Context;
+    invoke-direct {v14, v15}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    const/4 v15, 0x1
+    invoke-virtual {v14, v15}, Landroid/widget/LinearLayout;->setOrientation(I)V
+    iput-object v14, v1, Lcom/sillytavern/mobile/HomeActivity;->sheetFixedBox:Landroid/widget/LinearLayout;
+    goto :cond_fixedbox_ready
+
+    :cond_no_fixedbox_create
+    const/4 v14, 0x0
+    iput-object v14, v1, Lcom/sillytavern/mobile/HomeActivity;->sheetFixedBox:Landroid/widget/LinearLayout;
+
+    :cond_fixedbox_ready
     const/4 v6, 0x0
 
     .local v6, "i":I
@@ -16484,8 +16505,32 @@
 
     check-cast v0, Landroid/view/ViewGroup$LayoutParams;
 
-    invoke-virtual {v5, v10, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    # ---- 源头分流: 删除实例/进入酒馆 直接进固定容器, 其余进滚动列表 ----
+    # 用已存的 label (v9=idx 对应 v2[idx]) 判断原始字符串
+    aget-object v13, v2, v9
+    check-cast v13, Ljava/lang/String;
+    # 判断是否为固定按钮: fixedBox 存在 && label 含"删除实例"或"进入酒馆"
+    iget-object v14, v1, Lcom/sillytavern/mobile/HomeActivity;->sheetFixedBox:Landroid/widget/LinearLayout;
+    if-eqz v14, :cond_add_to_list
 
+    const-string v15, "\u5220\u9664\u5b9e\u4f8b"
+    invoke-virtual {v13, v15}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v15
+    if-eqz v15, :cond_add_to_fixed
+
+    const-string v15, "\u8fdb\u5165\u9152\u9986"
+    invoke-virtual {v13, v15}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v15
+    if-eqz v15, :cond_add_to_fixed
+
+    :cond_add_to_list
+    invoke-virtual {v5, v10, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    goto :cond_added
+
+    :cond_add_to_fixed
+    invoke-virtual {v14, v10, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    :cond_added
     .line 2453
     .end local v9    # "idx":I
     .end local v12    # "b":Landroid/widget/Button;
@@ -16507,49 +16552,12 @@
 
     .line 2471
     .end local v6    # "i":I
-    # ---- 固定末尾按钮(删除实例…/进入酒馆 ›)到滚动区外 ----
-    # 遍历 listBox 所有 Button, 按文本识别, 匹配则移到 box(v4), 不依赖 dangerIndex
-    const/4 v8, 0x0                        # v8 = 索引 i
-    :cond_fixed_loop
-    invoke-virtual {v5}, Landroid/widget/LinearLayout;->getChildCount()I
-    move-result v12
-    if-ge v8, v12, :cond_fixed_done
+    # ---- 源头分流后: 把固定容器(删除实例/进入酒馆)挂到 box, 位于滚动区之外 ----
+    iget-object v8, v1, Lcom/sillytavern/mobile/HomeActivity;->sheetFixedBox:Landroid/widget/LinearLayout;
+    if-eqz v8, :cond_no_fixedbox
+    invoke-virtual {v4, v8}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    invoke-virtual {v5, v8}, Landroid/widget/LinearLayout;->getChildAt(I)Landroid/view/View;
-    move-result-object v13
-    instance-of v12, v13, Landroid/widget/Button;
-    if-nez v12, :cond_fixed_next
-    move-object v12, v13
-    check-cast v12, Landroid/widget/Button;
-    invoke-virtual {v12}, Landroid/widget/Button;->getText()Ljava/lang/CharSequence;
-    move-result-object v12
-    invoke-interface {v12}, Ljava/lang/CharSequence;->toString()Ljava/lang/String;
-    move-result-object v12
-
-    # 匹配 "删除实例"(宽松 contains, 忽略尾部符号差异)
-    const-string v14, "\u5220\u9664\u5b9e\u4f8b"
-    invoke-virtual {v12, v14}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-    move-result v14
-    if-eqz v14, :cond_fixed_move
-
-    # 匹配 "进入酒馆"(宽松 contains)
-    const-string v14, "\u8fdb\u5165\u9152\u9986"
-    invoke-virtual {v12, v14}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-    move-result v14
-    if-eqz v14, :cond_fixed_move
-
-    goto :cond_fixed_next
-
-    :cond_fixed_move
-    invoke-virtual {v5, v13}, Landroid/widget/LinearLayout;->removeView(Landroid/view/View;)V
-    invoke-virtual {v4, v13}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-    add-int/lit8 v8, v8, -0x1              # 移除后索引回退, 保持当前位继续扫描
-
-    :cond_fixed_next
-    add-int/lit8 v8, v8, 0x1
-    goto :cond_fixed_loop
-
-    :cond_fixed_done
+    :cond_no_fixedbox
     :goto_after_fixed
     new-instance v0, Landroid/widget/Button;
 
