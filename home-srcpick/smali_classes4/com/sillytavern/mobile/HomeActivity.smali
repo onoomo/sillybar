@@ -5051,6 +5051,54 @@
     return-void
 .end method
 
+.method private final buildSimpleSettingsSection(Landroid/widget/LinearLayout;)V
+    .locals 6
+    .param p1, "root"    # Landroid/widget/LinearLayout;
+
+    # ---- "简单设置" 可折叠分组: 复用 heading()+SectionFold ----
+    # 标题(带 SECTION_HEADER tag 并绑定 SectionFold)
+    const-string v0, "\u7b80\u5355\u8bbe\u7f6e"
+
+    invoke-direct {p0, p1, v0}, Lcom/sillytavern/mobile/HomeActivity;->heading(Landroid/widget/LinearLayout;Ljava/lang/String;)V
+
+    # body 容器: vertical LinearLayout, 无 SECTION_HEADER tag(作为 SectionFold 的整体折叠目标)
+    new-instance v0, Landroid/widget/LinearLayout;
+
+    move-object v1, p0
+
+    check-cast v1, Landroid/content/Context;
+
+    invoke-direct {v0, v1}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v1, 0x1
+
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    # 三个 section 收进 body
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->buildUiSection(Landroid/widget/LinearLayout;)V
+
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->buildDataSection(Landroid/widget/LinearLayout;)V
+
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->buildOptimizeSection(Landroid/widget/LinearLayout;)V
+
+    # lp(-1, -2, 0): MATCH_PARENT / WRAP_CONTENT / topMargin 0
+    const/16 v1, -0x1
+
+    const/4 v2, -0x2
+
+    const/4 v3, 0x0
+
+    invoke-direct {p0, v1, v2, v3}, Lcom/sillytavern/mobile/HomeActivity;->lp(III)Landroid/widget/LinearLayout$LayoutParams;
+
+    move-result-object v4
+
+    check-cast v4, Landroid/view/ViewGroup$LayoutParams;
+
+    invoke-virtual {p1, v0, v4}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    return-void
+.end method
+
 .method private final buildUiSection(Landroid/widget/LinearLayout;)V
     .locals 6
     .param p1, "root"    # Landroid/widget/LinearLayout;
@@ -20756,13 +20804,7 @@
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildEnter(Landroid/widget/LinearLayout;)V
 
     .line 170
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildUiSection(Landroid/widget/LinearLayout;)V
-
-    .line 171
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildDataSection(Landroid/widget/LinearLayout;)V
-
-    .line 172
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildOptimizeSection(Landroid/widget/LinearLayout;)V
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildSimpleSettingsSection(Landroid/widget/LinearLayout;)V
 
     .line 173
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildAdvancedSection(Landroid/widget/LinearLayout;)V
