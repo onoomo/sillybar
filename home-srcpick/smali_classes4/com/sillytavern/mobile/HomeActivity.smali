@@ -16516,12 +16516,12 @@
     const-string v15, "\u5220\u9664\u5b9e\u4f8b"
     invoke-virtual {v13, v15}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
     move-result v15
-    if-eqz v15, :cond_add_to_fixed
+    if-nez v15, :cond_add_to_fixed
 
     const-string v15, "\u8fdb\u5165\u9152\u9986"
     invoke-virtual {v13, v15}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
     move-result v15
-    if-eqz v15, :cond_add_to_fixed
+    if-nez v15, :cond_add_to_fixed
 
     :cond_add_to_list
     invoke-virtual {v5, v10, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
@@ -21271,7 +21271,7 @@
     const/4 v1, 0x0
     invoke-virtual {v0, v1}, Landroid/widget/ScrollView;->setScrollbarFadingEnabled(Z)V
 
-    # 滚动区固定 220dp: 保证弹窗总高可控, 底部固定按钮始终可见
+    # 滚动区固定 220dp: 配合源头分流, 底部固定按钮(删除/进入/取消)始终可见
     const/high16 v1, 0x435c0000    # 220.0f
     move-object/from16 v6, p0
     invoke-direct {v6, v1}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
