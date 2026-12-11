@@ -16526,15 +16526,15 @@
     invoke-interface {v12}, Ljava/lang/CharSequence;->toString()Ljava/lang/String;
     move-result-object v12
 
-    # 匹配 "删除实例…"
-    const-string v14, "\u5220\u9664\u5b9e\u4f8b\u2026"
-    invoke-virtual {v14, v12}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    # 匹配 "删除实例"(宽松 contains, 忽略尾部符号差异)
+    const-string v14, "\u5220\u9664\u5b9e\u4f8b"
+    invoke-virtual {v12, v14}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
     move-result v14
     if-eqz v14, :cond_fixed_move
 
-    # 匹配 "进入酒馆 ›"
-    const-string v14, "\u8fdb\u5165\u9152\u9986 \u203a"
-    invoke-virtual {v14, v12}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    # 匹配 "进入酒馆"(宽松 contains)
+    const-string v14, "\u8fdb\u5165\u9152\u9986"
+    invoke-virtual {v12, v14}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
     move-result v14
     if-eqz v14, :cond_fixed_move
 
