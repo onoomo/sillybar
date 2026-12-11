@@ -5,9 +5,23 @@
         <item name="android:windowFullscreen">true</item>
         <item name="android:statusBarColor">@color/window_bg</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:alertDialogTheme">@style/PrettyDialog</item>
     </style>
     <style name="TransparentTheme" parent="@style/AppTheme">
-        <item name="android:windowBackground">@null</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>
+    </style>
+    <style name="PrettyDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:colorAccent">#FFC86A3C</item>
+        <item name="android:textColorPrimary">#FFEDE9E4</item>
+        <item name="android:textColorSecondary">#FFB9B2AC</item>
+        <item name="android:windowMinWidthMajor">88%</item>
+        <item name="android:windowMinWidthMinor">92%</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/PrettyButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/PrettyButton</item>
+    </style>
+    <style name="PrettyButton" parent="@android:style/Widget.Material.Button.Borderless">
+        <item name="android:textColor">#FFC86A3C</item>
     </style>
 </resources>

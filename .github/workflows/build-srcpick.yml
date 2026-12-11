@@ -51,7 +51,7 @@ jobs:
             echo "KEYSTORE_PASS=${{ secrets.KS_PASS }}" >> "$GITHUB_ENV"
             echo "签名证书已从 Secret 恢复"
           else
-            echo "未配置 KEYSTORE_B64，将使用现场测试签名（无法覆盖安装）"
+            echo "未配置 KEYSTORE_B64，构建脚本将回退到仓库内置 signing/release.jks.b64 固定签名（可覆盖安装）"
           fi
 
       - name: Build APK
@@ -91,9 +91,13 @@ jobs:
             - 点击弹出 5 项单选：自动（Gitee优先）/ Gitee / GitHub直连 / gh-proxy / ghfast
             - 选中的源排到下载队列首位；1 分片 × 8 线程，下载完成自动刷新为「已就绪」
             - 核心酒馆文件原版未动（bootstrap.cjs MD5 d095568f…）
+            - 每个分区标题点击可折叠/展开，折叠状态本地持久化（重进保持）
+            - 「外置浏览器启动」已修复可拉起浏览器；LAN/后台运行/Foxium维护收进「高级」
+            - 冷启动前台透明窗口 + 诊断红屏 + 深色弹窗 + 隐藏导航栏
 
-            ### 签名注意
-            - 若未配置仓库 Secret，默认现场测试签名，每次不同，**无法覆盖安装**，安装前请先卸载旧版。
-            - 如需与旧版同签名覆盖安装，配置 Secret `KEYSTORE_B64` / `KS_ALIAS` / `KS_PASS`。
+            ### 签名
+            - 仓库内置固定签名（signing/release.jks.b64，证书 SHA256 ea8bc5c5…a3b8），
+              与已交付版同签名，可直接覆盖安装、不丢数据。
+            - 也可配置 Secret `KEYSTORE_B64` / `KS_ALIAS` / `KS_PASS` 覆盖（优先级更高）。
           files: out/SillyBar-srcpick.apk
           overwrite_files: true

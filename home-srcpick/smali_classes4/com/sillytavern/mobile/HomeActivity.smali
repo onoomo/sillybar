@@ -377,6 +377,8 @@
 
 .field private tavernEverLaunched:Z
 
+.field private coldBootPrompted:Z
+
 .field private final ui:Landroid/os/Handler;
 
 
@@ -3738,6 +3740,13 @@
     .line 1511
     iput-object v5, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedBody:Landroid/widget/LinearLayout;
 
+    # LAN / 后台运行 / Foxium维护 收进"高级"折叠体内
+    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildLanSection(Landroid/widget/LinearLayout;)V
+
+    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildBackgroundSection(Landroid/widget/LinearLayout;)V
+
+    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildFoxSection(Landroid/widget/LinearLayout;)V
+
     .line 1512
     return-void
 .end method
@@ -5032,7 +5041,7 @@
 .end method
 
 .method private final buildUiSection(Landroid/widget/LinearLayout;)V
-    .locals 4
+    .locals 6
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
     .line 1593
@@ -5040,15 +5049,16 @@
 
     invoke-direct {p0, p1, v0}, Lcom/sillytavern/mobile/HomeActivity;->heading(Landroid/widget/LinearLayout;Ljava/lang/String;)V
 
+    # 下载源入口行: 用 v0-v5 作临时参数寄存器, p0=this(v6)/p1=root(v7) 保持干净
     move-object v0, p0
 
     move-object v1, p1
 
-    new-instance p1, Lcom/sillytavern/mobile/HomeActivity$SourceRowClick;
+    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$SourceRowClick;
 
-    invoke-direct {p1, p0}, Lcom/sillytavern/mobile/HomeActivity$SourceRowClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$SourceRowClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
 
-    check-cast p1, Lkotlin/jvm/functions/Function0;
+    check-cast v5, Lkotlin/jvm/functions/Function0;
 
     const-string v2, "\u4e0b\u8f7d\u6e90\uff08\u4e0b\u6b21\u4e0b\u8f7d\u751f\u6548\uff09"
 
@@ -5056,7 +5066,7 @@
 
     move-result-object v3
 
-    sget p0, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+    sget v4, Lcom/sillytavern/mobile/HomeActivity;->INK:I
 
     invoke-direct/range {v0 .. v5}, Lcom/sillytavern/mobile/HomeActivity;->advancedItem(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
 
@@ -8027,7 +8037,7 @@
 .end method
 
 .method private final heading(Landroid/widget/LinearLayout;Ljava/lang/String;)V
-    .locals 5
+    .locals 8
     .param p1, "parent"    # Landroid/widget/LinearLayout;
     .param p2, "title"    # Ljava/lang/String;
 
@@ -8040,7 +8050,7 @@
 
     const/high16 v2, 0x41600000    # 14.0f
 
-    const/4 v3, 0x0
+    const/4 v3, 0x1
 
     invoke-direct {p0, v0, v2, v1, v3}, Lcom/sillytavern/mobile/HomeActivity;->label(Landroid/view/ViewGroup;FIZ)Landroid/widget/TextView;
 
@@ -8048,12 +8058,48 @@
 
     .line 2382
     .local v0, "t":Landroid/widget/TextView;
+    # is this the "高级" heading? (uses native folding, keep plain title)
+    const-string v6, "\u9ad8\u7ea7"
+
+    invoke-virtual {p2, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v6
+
+    if-nez v6, :cond_plain_title
+
+    # title + chevron
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v1, p2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    const-string v2, " \u25be"
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    check-cast v1, Ljava/lang/CharSequence;
+
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    goto :cond_after_title
+
+    :cond_plain_title
     move-object v1, p2
 
     check-cast v1, Ljava/lang/CharSequence;
 
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
+    :cond_after_title
     .line 2383
     const/high16 v1, 0x40800000    # 4.0f
 
@@ -8067,6 +8113,8 @@
 
     move-result v2
 
+    const/4 v3, 0x0
+
     const/high16 v4, 0x41000000    # 8.0f
 
     invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
@@ -8075,6 +8123,27 @@
 
     invoke-virtual {v0, v1, v2, v3, v4}, Landroid/widget/TextView;->setPadding(IIII)V
 
+    # boundary tag for fold range detection
+    const-string v1, "SECTION_HEADER"
+
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTag(Ljava/lang/Object;)V
+
+    # skip binding SectionFold for "高级" (uses native advanced folding)
+    const-string v1, "\u9ad8\u7ea7"
+
+    invoke-virtual {p2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_skip_fold
+
+    new-instance v1, Lcom/sillytavern/mobile/SectionFold;
+
+    invoke-direct {v1, v0, p2}, Lcom/sillytavern/mobile/SectionFold;-><init>(Landroid/widget/TextView;Ljava/lang/String;)V
+
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    :cond_skip_fold
     .line 2384
     return-void
 .end method
@@ -9646,6 +9715,9 @@
     .param p2, "t"    # Ljava/lang/Thread;
     .param p3, "e"    # Ljava/lang/Throwable;
 
+    # === 诊断版: 崩溃时启动独立进程的堆栈显示页 ===
+    invoke-static {p0, p3}, Lcom/sillytavern/mobile/CrashScreenLauncher;->launch(Landroid/content/Context;Ljava/lang/Throwable;)V
+
     const-string v0, "this$0"
 
     invoke-static {p0, v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNullParameter(Ljava/lang/Object;Ljava/lang/String;)V
@@ -9996,6 +10068,9 @@
 
     invoke-static {p0, v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNullParameter(Ljava/lang/Object;Ljava/lang/String;)V
 
+    # 注入 context，否则跨进程时 ExternalBrowser.sContext 为 null 导致打开失败
+    invoke-static {p0}, Lcom/sillytavern/mobile/ExternalBrowser;->injectContext(Landroid/content/Context;)V
+
     .line 2071
     :try_start_0
     iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->bridge:Lcom/sillytavern/mobile/BackupBridge;
@@ -10205,7 +10280,7 @@
 
     if-eqz v1, :cond_3
 
-    const-string v3, "\u6b63\u5728\u542f\u52a8\u9152\u9986"
+    const-string v3, "\u51b7\u542f\u52a8 \u00b7 \u8bf7\u7a0d\u540e"
 
     check-cast v3, Ljava/lang/CharSequence;
 
@@ -10217,7 +10292,7 @@
 
     if-eqz v1, :cond_4
 
-    const-string v3, "\u670d\u52a1\u5728\u540e\u53f0\u542f\u52a8\u4e2d\uff0c\u8bf7\u7a0d\u5019\u2026"
+    const-string v3, "\u6b63\u5728\u540e\u53f0\u542f\u52a8\u670d\u52a1\uff0c\u8bf7\u7a0d\u540e\u2026"
 
     check-cast v3, Ljava/lang/CharSequence;
 
@@ -10234,6 +10309,10 @@
     check-cast v3, Ljava/lang/CharSequence;
 
     invoke-virtual {v1, v3}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v2, 0x0
+
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setEnabled(Z)V
 
     .line 1050
     :cond_5
@@ -10938,7 +11017,7 @@
 
     if-eqz v4, :cond_19
 
-    const-string v6, "\u5df2\u5c31\u7eea \u00b7 \u70b9\u8fdb\u5165\u542f\u52a8"
+    const-string v6, "\u51b7\u542f\u52a8 \u00b7 \u8bf7\u7a0d\u540e"
 
     check-cast v6, Ljava/lang/CharSequence;
 
@@ -10950,7 +11029,7 @@
 
     if-eqz v4, :cond_1a
 
-    const-string v6, "\u670d\u52a1\u672a\u542f\u52a8\uff0c\u70b9\u4e0b\u65b9\u300c\u8fdb\u5165\u9152\u9986\u300d\u542f\u52a8\u5e76\u6253\u5f00"
+    const-string v6, "\u6b63\u5728\u540e\u53f0\u542f\u52a8\u670d\u52a1\uff0c\u8bf7\u7a0d\u540e\u2026"
 
     check-cast v6, Ljava/lang/CharSequence;
 
@@ -10977,6 +11056,9 @@
     .line 1021
     :cond_1c
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->refreshVariantCard()V
+
+    # 冷启动优化: 环境就绪但服务未启动时, App打开即自动后台启动, 首页显示"冷启动·请稍后"
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->launchRuntimeBackground()V
 
     .line 1022
     return-void
@@ -20337,6 +20419,55 @@
 
 
 # virtual methods
+.method private applyFullscreen()V
+    .locals 3
+    :try_start_0
+    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+    const/16 v1, 0x1e
+    if-lt v0, v1, :cond_1
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getWindow()Landroid/view/Window;
+    move-result-object v0
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/view/Window;->setDecorFitsSystemWindows(Z)V
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getWindow()Landroid/view/Window;
+    move-result-object v0
+    invoke-virtual {v0}, Landroid/view/Window;->getDecorView()Landroid/view/View;
+    move-result-object v0
+    invoke-virtual {v0}, Landroid/view/View;->getWindowInsetsController()Landroid/view/WindowInsetsController;
+    move-result-object v0
+    if-eqz v0, :cond_0
+    invoke-static {}, Landroid/view/WindowInsets$Type;->statusBars()I
+    move-result v1
+    invoke-static {}, Landroid/view/WindowInsets$Type;->navigationBars()I
+    move-result v2
+    or-int/2addr v1, v2
+    invoke-interface {v0, v1}, Landroid/view/WindowInsetsController;->hide(I)V
+    const/4 v1, 0x2
+    invoke-interface {v0, v1}, Landroid/view/WindowInsetsController;->setSystemBarsBehavior(I)V
+    :cond_0
+    goto :goto_0
+    :cond_1
+    nop
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getWindow()Landroid/view/Window;
+    move-result-object v0
+    invoke-virtual {v0}, Landroid/view/Window;->getDecorView()Landroid/view/View;
+    move-result-object v0
+    const/16 v1, 0x1706
+    invoke-virtual {v0, v1}, Landroid/view/View;->setSystemUiVisibility(I)V
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getWindow()Landroid/view/Window;
+    move-result-object v0
+    const/16 v1, 0x400
+    invoke-virtual {v0, v1}, Landroid/view/Window;->addFlags(I)V
+    :goto_0
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    :goto_1
+    return-void
+    :catchall_0
+    move-exception v0
+    goto :goto_1
+.end method
+
 .method protected onCreate(Landroid/os/Bundle;)V
     .locals 8
     .param p1, "savedInstanceState"    # Landroid/os/Bundle;
@@ -20345,6 +20476,9 @@
     const-string v0, "/sdcard/Android/data/com.sillytavern.mobile/files"
 
     invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
+
+    # 隐藏状态栏和导航栏, 沉浸全屏
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyFullscreen()V
 
     .line 129
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->installCrashLogger()V
@@ -20554,18 +20688,9 @@
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildDataSection(Landroid/widget/LinearLayout;)V
 
     .line 172
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildLanSection(Landroid/widget/LinearLayout;)V
-
-    .line 173
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildBackgroundSection(Landroid/widget/LinearLayout;)V
-
-    .line 174
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildOptimizeSection(Landroid/widget/LinearLayout;)V
 
-    .line 175
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildFoxSection(Landroid/widget/LinearLayout;)V
-
-    .line 176
+    .line 173
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildAdvancedSection(Landroid/widget/LinearLayout;)V
 
     .line 177
@@ -20624,7 +20749,7 @@
     return-void
 .end method
 
-.method public final openDownloadSourceMenu()V
+.method private final openDownloadSourceMenu()V
     .locals 6
 
     new-instance v0, Landroid/app/AlertDialog$Builder;
@@ -20633,7 +20758,9 @@
 
     check-cast v1, Landroid/content/Context;
 
-    invoke-direct {v0, v1}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+    const v2, 0x7f050002
+
+    invoke-direct {v0, v1, v2}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;I)V
 
     const-string v1, "\u9009\u62e9\u4e0b\u8f7d\u6e90\uff08\u4e0b\u6b21\u4e0b\u8f7d\u751f\u6548\uff09"
 

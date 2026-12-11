@@ -84,20 +84,29 @@ LD_LIBRARY_PATH="$TOOLS/za/lib64" "$TOOLS/za/zipalign" -p -f 4 \
   "$WORK/unsigned.apk" "$WORK/aligned.apk"
 
 # ---------- 4. 准备签名密钥 ----------
+# 优先级：① CI Secret 恢复的 signing/release.jks（KS_PATH 指定）
+#        ② 仓库内 signing/release.jks.b64（随源码入库，保证 CI 构建同签名可覆盖）
+#        ③ 现场生成测试签名（无法覆盖安装）
 echo "=== [4/6] 签名密钥 ==="
-KS="${KS_PATH:-$ROOT/signing/test.jks}"
-ALIAS="${KS_ALIAS:-sillytavern}"
+KS="${KS_PATH:-$ROOT/signing/release.jks}"
+ALIAS="${KS_ALIAS:-dsh}"
 PASS="${KS_PASS:-123456}"
+B64="$ROOT/signing/release.jks.b64"
+if [ ! -f "$KS" ] && [ -z "${KS_PATH:-}" ] && [ -f "$B64" ]; then
+  mkdir -p "$(dirname "$KS")"
+  echo "  从 signing/release.jks.b64 恢复固定签名（可覆盖安装）"
+  base64 -d "$B64" > "$KS"
+fi
 if [ ! -f "$KS" ]; then
   mkdir -p "$(dirname "$KS")"
-  echo "  未指定正式 keystore，现场生成测试签名（无法覆盖安装）"
+  echo "  未找到固定 keystore，现场生成测试签名（无法覆盖安装）"
   keytool -genkeypair -v -keystore "$KS" -alias "$ALIAS" \
     -keyalg RSA -keysize 2048 -validity 10000 \
     -storepass "$PASS" -keypass "$PASS" \
     -dname "CN=SillyBar Home CI, OU=Home, O=SillyBar, L=NA, ST=NA, C=CN" \
     >/dev/null 2>&1
 else
-  echo "  使用指定 keystore: $KS"
+  echo "  使用指定 keystore: $KS (alias=$ALIAS)"
 fi
 
 # ---------- 5. apksigner 签名（v1/v2/v3）----------

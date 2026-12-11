@@ -7389,7 +7389,7 @@
 
     new-instance v1, Landroid/graphics/drawable/ColorDrawable;
 
-    const/4 v2, 0x0
+    const v2, 0x0
 
     invoke-direct {v1, v2}, Landroid/graphics/drawable/ColorDrawable;-><init>(I)V
 

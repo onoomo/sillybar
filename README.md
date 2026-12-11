@@ -36,7 +36,7 @@ bash build-home.sh
 
 推送 `home-edition/` 或 `build-home.sh` 到 `main` 会自动触发 `build-home.yml`，上传 Artifact 并发布 Release（标签 `home-latest`）。
 
-**签名说明**：默认现场生成测试签名，每次构建证书不同，**无法覆盖安装**（安装前先卸载旧版）。如需同签名覆盖安装，配置仓库 Secret `KEYSTORE_B64`（jks 文件 base64）、`KS_ALIAS`、`KS_PASS`，CI 会自动恢复正式 keystore。
+**签名说明（多下载源版）**：仓库内置 `signing/release.jks.b64`，`build-srcpick.sh` 在 CI/本地构建时自动恢复固定签名（证书 SHA256 `ea8bc5c5…a3b8`，alias `dsh`），**可与已交付版同签名覆盖安装、不丢数据**。也可用仓库 Secret `KEYSTORE_B64` / `KS_ALIAS` / `KS_PASS` 覆盖（优先级更高）。最新源码已同步：分区标题可点击折叠并持久化、外置浏览器启动修复、LAN/后台运行/维护收进「高级」、冷启动透明窗口 + 诊断红屏、隐藏导航栏、深色弹窗。
 
 以下为原有官方联网版（无首页）构建说明：
 

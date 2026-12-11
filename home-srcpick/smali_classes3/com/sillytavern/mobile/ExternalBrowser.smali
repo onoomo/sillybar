@@ -744,3 +744,9 @@
     .line 69
     return-void
 .end method
+
+.method public static injectContext(Landroid/content/Context;)V
+    .locals 0
+    sput-object p0, Lcom/sillytavern/mobile/ExternalBrowser;->sContext:Landroid/content/Context;
+    return-void
+.end method

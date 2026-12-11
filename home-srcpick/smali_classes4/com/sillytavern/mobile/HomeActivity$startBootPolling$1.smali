@@ -258,6 +258,8 @@
 
     if-eqz v3, :cond_9
 
+    goto :cond_8
+
     cmp-long v5, v9, v6
 
     if-lez v5, :cond_8
@@ -289,7 +291,7 @@
     goto :goto_2
 
     :cond_8
-    const-string v5, "\u8fd0\u884c\u4e2d"
+    const-string v5, "\u5df2\u5c31\u7eea \u00b7 \u70b9\u8fdb\u5165\u542f\u52a8"
 
     :goto_2
     check-cast v5, Ljava/lang/CharSequence;
@@ -306,11 +308,7 @@
 
     if-eqz v3, :cond_a
 
-    iget-object v5, v0, Lcom/sillytavern/mobile/HomeActivity$startBootPolling$1;->this$0:Lcom/sillytavern/mobile/HomeActivity;
-
-    invoke-static {v5, v1}, Lcom/sillytavern/mobile/HomeActivity;->access$runtimeDetail(Lcom/sillytavern/mobile/HomeActivity;Lorg/json/JSONObject;)Ljava/lang/String;
-
-    move-result-object v5
+    const-string v5, "\u670d\u52a1\u5df2\u5c31\u7eea\uff0c\u70b9\u4e0b\u65b9\u300c\u8fdb\u5165\u9152\u9986\u300d\u6253\u5f00"
 
     check-cast v5, Ljava/lang/CharSequence;
 
@@ -329,6 +327,10 @@
     check-cast v8, Ljava/lang/CharSequence;
 
     invoke-virtual {v3, v8}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v4, 0x1
+
+    invoke-virtual {v3, v4}, Landroid/widget/Button;->setEnabled(Z)V
 
     .line 1142
     :cond_b
