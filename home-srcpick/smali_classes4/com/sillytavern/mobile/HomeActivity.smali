@@ -16518,7 +16518,7 @@
     move-result v15
     if-nez v15, :cond_add_to_fixed
 
-    const-string v15, "\u8fdb\u5165\u9152\u9986"
+    const-string v15, "\u65b0\u5efa\u72ec\u7acb\u5b9e\u4f8b"
     invoke-virtual {v13, v15}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
     move-result v15
     if-nez v15, :cond_add_to_fixed
@@ -17185,17 +17185,6 @@
     .end local v10    # "mark":Ljava/lang/String;
     .end local v11    # "target":Lcom/sillytavern/mobile/HomeActivity$Inst;
     :cond_4
-    const-string v4, "\uff0b \u65b0\u5efa\u72ec\u7acb\u5b9e\u4f8b\uff08\u72ec\u7acb\u6570\u636e\uff09"
-
-    invoke-virtual {v2, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
-
-    .line 531
-    new-instance v4, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$2;
-
-    invoke-direct {v4, p0}, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$2;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
-
-    invoke-virtual {v3, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
-
     const-string v4, "\u5220\u9664\u5b9e\u4f8b\u2026"
 
     invoke-virtual {v2, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
@@ -17242,14 +17231,14 @@
 
     .line 538
     :cond_7
-    const-string v5, "\u8fdb\u5165\u9152\u9986 \u203a"
+    const-string v5, "\uff0b \u65b0\u5efa\u72ec\u7acb\u5b9e\u4f8b\uff08\u72ec\u7acb\u6570\u636e\uff09"
 
     invoke-virtual {v2, v5}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
 
     .line 539
-    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$4;
+    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$2;
 
-    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$4;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$2;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
 
     invoke-virtual {v3, v5}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
 
