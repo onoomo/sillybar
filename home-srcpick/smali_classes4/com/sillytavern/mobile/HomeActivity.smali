@@ -1684,6 +1684,8 @@
 
     .line 672
     :cond_0
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->showSwitchingHint()V
+
     const/4 v1, 0x1
 
     iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->downloadCancelled:Z
@@ -16345,7 +16347,7 @@
     .local v7, "content":Landroid/view/View;
     array-length v0, v2
 
-    const/4 v8, 0x5
+    const/4 v8, 0x3
 
     if-le v0, v8, :cond_5
 
@@ -16895,6 +16897,16 @@
 
     invoke-virtual {v3, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
 
+    const-string v4, "\u5220\u9664\u5b9e\u4f8b\u2026"
+
+    invoke-virtual {v2, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+
+    new-instance v4, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$6;
+
+    invoke-direct {v4, p0}, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$6;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    invoke-virtual {v3, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+
     .line 533
     iget-boolean v4, p0, Lcom/sillytavern/mobile/HomeActivity;->serverReady:Z
 
@@ -16989,6 +17001,10 @@
 
     .line 2630
     .local v8, "thisCollection$iv":Ljava/util/Collection;
+    invoke-interface {v5}, Ljava/util/Collection;->size()I
+
+    move-result v6
+
     new-array v6, v6, [Ljava/lang/String;
 
     invoke-interface {v8, v6}, Ljava/util/Collection;->toArray([Ljava/lang/Object;)[Ljava/lang/Object;
@@ -20908,5 +20924,33 @@
 
     invoke-virtual {v0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
 
+    return-void
+.end method
+
+.method private final showSwitchingHint()V
+    .locals 2
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->statusTitle:Landroid/widget/TextView;
+
+    if-eqz v0, :cond_1
+
+    const-string v1, "\u5207\u6362\u4e2d \u00b7 \u8bf7\u7a0d\u540e"
+
+    check-cast v1, Ljava/lang/CharSequence;
+
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :cond_1
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->statusDetail:Landroid/widget/TextView;
+
+    if-eqz v0, :cond_2
+
+    const-string v1, "\u6b63\u5728\u5207\u6362\u8fd0\u884c\u73af\u5883\uff0c\u8bf7\u7a0d\u540e\u2026"
+
+    check-cast v1, Ljava/lang/CharSequence;
+
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :cond_2
     return-void
 .end method
