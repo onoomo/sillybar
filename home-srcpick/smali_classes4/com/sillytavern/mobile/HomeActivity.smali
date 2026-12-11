@@ -2125,6 +2125,15 @@
     .line 714
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->restartForSwitch()V
 
+    # 服务运行中切换到「需下载」版本时，主动下载（不依赖「自动加载」开关）。
+    # 与服务未运行分支(2068-2072)判断一致：未安装(v4==0)且无缓存(v5==0)才下载。
+    if-nez v4, :cond_fix_skip_dl
+
+    if-nez v5, :cond_fix_skip_dl
+
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->startManualDownload(Ljava/lang/String;)V
+
+    :cond_fix_skip_dl
     .line 716
     const-wide/16 v7, 0x384
 
