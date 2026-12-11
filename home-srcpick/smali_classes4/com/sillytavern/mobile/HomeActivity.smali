@@ -311,6 +311,8 @@
 
 .field private simpleVisible:Z
 
+.field private switching:Z
+
 .field private batteryBtn:Landroid/widget/Button;
 
 .field private bootAttempts:I
@@ -3879,6 +3881,19 @@
     check-cast v0, Ljava/lang/CharSequence;
 
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    return-void
+.end method
+
+.method public static synthetic $r8$lambda$ClearSwitchingFlag(Lcom/sillytavern/mobile/HomeActivity;)V
+    .locals 1
+    .param p0, "this$0"    # Lcom/sillytavern/mobile/HomeActivity;
+
+    const/4 v0, 0x0
+
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->switching:Z
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->refreshStatus()V
 
     return-void
 .end method
@@ -14838,6 +14853,10 @@
 
     .line 877
     :cond_2
+    # 切换中不覆盖"切换中·请稍后"文字, 避免闪动
+    iget-boolean v4, p0, Lcom/sillytavern/mobile/HomeActivity;->switching:Z
+    if-eqz v4, :cond_3
+
     iget-object v4, p0, Lcom/sillytavern/mobile/HomeActivity;->statusTitle:Landroid/widget/TextView;
 
     if-eqz v4, :cond_3
@@ -14850,6 +14869,10 @@
 
     .line 878
     :cond_3
+    # 切换中不覆盖"正在切换运行环境,请稍后"文字, 避免闪动
+    iget-boolean v4, p0, Lcom/sillytavern/mobile/HomeActivity;->switching:Z
+    if-eqz v4, :cond_d
+
     iget-object v4, p0, Lcom/sillytavern/mobile/HomeActivity;->statusDetail:Landroid/widget/TextView;
 
     if-eqz v4, :cond_d
@@ -16484,34 +16507,49 @@
 
     .line 2471
     .end local v6    # "i":I
-    # ---- 固定末尾两项(删除实例/进入酒馆)到滚动区外: 仅当 dangerIndex == -2 ----
-    const/4 v8, -0x2
-    move/from16 v12, p4
-    if-ne v12, v8, :cond_fixed_tail
-    goto :goto_after_fixed
-
-    :cond_fixed_tail
+    # ---- 固定末尾按钮(删除实例…/进入酒馆 ›)到滚动区外 ----
+    # 遍历 listBox 所有 Button, 按文本识别, 匹配则移到 box(v4), 不依赖 dangerIndex
+    const/4 v8, 0x0                        # v8 = 索引 i
+    :cond_fixed_loop
     invoke-virtual {v5}, Landroid/widget/LinearLayout;->getChildCount()I
-    move-result v8
-    const/4 v12, 0x2
-    if-ge v8, v12, :goto_after_fixed
+    move-result v12
+    if-ge v8, v12, :cond_fixed_done
 
-    # 取倒数第2项(删除实例): index = count-2
-    add-int/lit8 v8, v8, -0x2
     invoke-virtual {v5, v8}, Landroid/widget/LinearLayout;->getChildAt(I)Landroid/view/View;
-    move-result-object v8
-    invoke-virtual {v5, v8}, Landroid/widget/LinearLayout;->removeView(Landroid/view/View;)V
-    invoke-virtual {v4, v8}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    move-result-object v13
+    instance-of v12, v13, Landroid/widget/Button;
+    if-nez v12, :cond_fixed_next
+    move-object v12, v13
+    check-cast v12, Landroid/widget/Button;
+    invoke-virtual {v12}, Landroid/widget/Button;->getText()Ljava/lang/CharSequence;
+    move-result-object v12
+    invoke-interface {v12}, Ljava/lang/CharSequence;->toString()Ljava/lang/String;
+    move-result-object v12
 
-    # 取倒数第1项(进入酒馆): 此时 count-1
-    invoke-virtual {v5}, Landroid/widget/LinearLayout;->getChildCount()I
-    move-result v8
-    add-int/lit8 v8, v8, -0x1
-    invoke-virtual {v5, v8}, Landroid/widget/LinearLayout;->getChildAt(I)Landroid/view/View;
-    move-result-object v8
-    invoke-virtual {v5, v8}, Landroid/widget/LinearLayout;->removeView(Landroid/view/View;)V
-    invoke-virtual {v4, v8}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    # 匹配 "删除实例…"
+    const-string v14, "\u5220\u9664\u5b9e\u4f8b\u2026"
+    invoke-virtual {v14, v12}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v14
+    if-eqz v14, :cond_fixed_move
 
+    # 匹配 "进入酒馆 ›"
+    const-string v14, "\u8fdb\u5165\u9152\u9986 \u203a"
+    invoke-virtual {v14, v12}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v14
+    if-eqz v14, :cond_fixed_move
+
+    goto :cond_fixed_next
+
+    :cond_fixed_move
+    invoke-virtual {v5, v13}, Landroid/widget/LinearLayout;->removeView(Landroid/view/View;)V
+    invoke-virtual {v4, v13}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    add-int/lit8 v8, v8, -0x1              # 移除后索引回退, 保持当前位继续扫描
+
+    :cond_fixed_next
+    add-int/lit8 v8, v8, 0x1
+    goto :cond_fixed_loop
+
+    :cond_fixed_done
     :goto_after_fixed
     new-instance v0, Landroid/widget/Button;
 
@@ -21163,8 +21201,27 @@
 .end method
 
 .method private final showSwitchingHint()V
-    .locals 2
+    .locals 3
 
+    # 标记切换中: refreshStatus 不覆盖状态文字, 避免闪动
+    const/4 v0, 0x1
+
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->switching:Z
+
+    # 3秒后清除标记并刷新状态(兜底, 防止永久卡在"切换中")
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->ui:Landroid/os/Handler;
+
+    if-eqz v0, :cond_clear
+
+    new-instance v1, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda54;
+
+    invoke-direct {v1, p0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda54;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    const-wide/16 v2, 0xbb8
+
+    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    :cond_clear
     iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->statusTitle:Landroid/widget/TextView;
 
     if-eqz v0, :cond_1
