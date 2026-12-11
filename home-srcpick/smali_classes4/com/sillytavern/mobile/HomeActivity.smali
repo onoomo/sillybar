@@ -16111,6 +16111,12 @@
     .line 2453
     .end local v6    # "m":Landroid/widget/TextView;
     :cond_1
+    new-instance v5, Landroid/widget/LinearLayout;
+    invoke-direct {v5, v1}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v0, 0x1
+    invoke-virtual {v5, v0}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
     const/4 v6, 0x0
 
     .local v6, "i":I
@@ -16239,7 +16245,7 @@
 
     check-cast v0, Landroid/view/ViewGroup$LayoutParams;
 
-    invoke-virtual {v4, v10, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    invoke-virtual {v5, v10, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     .line 2453
     .end local v9    # "idx":I
@@ -16257,6 +16263,8 @@
     move/from16 v13, p4
 
     move-object/from16 v15, p5
+
+    invoke-direct {v1, v4, v5}, Lcom/sillytavern/mobile/HomeActivity;->embedListIntoScroll(Landroid/widget/LinearLayout;Landroid/widget/LinearLayout;)V
 
     .line 2471
     .end local v6    # "i":I
@@ -16347,7 +16355,7 @@
     .local v7, "content":Landroid/view/View;
     array-length v0, v2
 
-    const/4 v8, 0x3
+    const/16 v8, 0x7fff
 
     if-le v0, v8, :cond_5
 
@@ -20952,5 +20960,73 @@
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
     :cond_2
+    return-void
+.end method
+
+
+.method private final embedListIntoScroll(Landroid/widget/LinearLayout;Landroid/widget/LinearLayout;)V
+    .locals 8
+    .param p1, "box"    # Landroid/widget/LinearLayout;
+    .param p2, "listBox"    # Landroid/widget/LinearLayout;
+
+    new-instance v0, Landroid/widget/ScrollView;
+    move-object/from16 v1, p0
+    invoke-direct {v0, v1}, Landroid/widget/ScrollView;-><init>(Landroid/content/Context;)V
+
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Landroid/widget/ScrollView;->setVerticalScrollBarEnabled(Z)V
+
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/widget/ScrollView;->setScrollbarFadingEnabled(Z)V
+
+    :try_start_wrap
+    invoke-virtual/range {p0 .. p0}, Lcom/sillytavern/mobile/HomeActivity;->getResources()Landroid/content/res/Resources;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
+
+    move-result-object v1
+
+    iget v1, v1, Landroid/util/DisplayMetrics;->heightPixels:I
+    :try_end_wrap
+    .catchall {:try_start_wrap .. :try_end_wrap} :catchall_wrap
+
+    int-to-float v1, v1
+
+    const v2, 0x3f000000    # 0.5f
+
+    mul-float/2addr v1, v2
+
+    float-to-int v1, v1
+
+    goto :goto_wrap
+
+    :catchall_wrap
+    move-exception v1
+
+    const/16 v1, 0x1f4
+
+    :goto_wrap
+    new-instance v2, Landroid/view/ViewGroup$LayoutParams;
+
+    const/4 v3, -0x1
+
+    const/4 v4, -0x2
+
+    invoke-direct {v2, v3, v4}, Landroid/view/ViewGroup$LayoutParams;-><init>(II)V
+
+    move-object/from16 v5, p2
+
+    invoke-virtual {v0, v5, v2}, Landroid/widget/ScrollView;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    new-instance v2, Landroid/view/ViewGroup$LayoutParams;
+
+    invoke-direct {v2, v3, v1}, Landroid/view/ViewGroup$LayoutParams;-><init>(II)V
+
+    move-object/from16 v5, p1
+
+    invoke-virtual {v5, v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
     return-void
 .end method
