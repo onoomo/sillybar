@@ -16268,6 +16268,35 @@
 
     .line 2471
     .end local v6    # "i":I
+    # ---- 固定末尾两项(删除实例/进入酒馆)到滚动区外: 仅当 dangerIndex == -2 ----
+    const/4 v8, -0x2
+    move/from16 v12, p4
+    if-ne v12, v8, :cond_fixed_tail
+    goto :goto_after_fixed
+
+    :cond_fixed_tail
+    invoke-virtual {v5}, Landroid/widget/LinearLayout;->getChildCount()I
+    move-result v8
+    const/4 v12, 0x2
+    if-ge v8, v12, :goto_after_fixed
+
+    # 取倒数第2项(删除实例): index = count-2
+    add-int/lit8 v8, v8, -0x2
+    invoke-virtual {v5, v8}, Landroid/widget/LinearLayout;->getChildAt(I)Landroid/view/View;
+    move-result-object v8
+    invoke-virtual {v5, v8}, Landroid/widget/LinearLayout;->removeView(Landroid/view/View;)V
+    invoke-virtual {v4, v8}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    # 取倒数第1项(进入酒馆): 此时 count-1
+    invoke-virtual {v5}, Landroid/widget/LinearLayout;->getChildCount()I
+    move-result v8
+    add-int/lit8 v8, v8, -0x1
+    invoke-virtual {v5, v8}, Landroid/widget/LinearLayout;->getChildAt(I)Landroid/view/View;
+    move-result-object v8
+    invoke-virtual {v5, v8}, Landroid/widget/LinearLayout;->removeView(Landroid/view/View;)V
+    invoke-virtual {v4, v8}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    :goto_after_fixed
     new-instance v0, Landroid/widget/Button;
 
     move-object v6, v1
@@ -17025,7 +17054,7 @@
 
     const-string v8, "\u8fd0\u884c\u73af\u5883\u76ee\u5f55"
 
-    const/4 v11, -0x1
+    const/4 v11, -0x2
 
     move-object v7, p0
 
