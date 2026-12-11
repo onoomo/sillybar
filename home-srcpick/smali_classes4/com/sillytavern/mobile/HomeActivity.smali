@@ -16947,19 +16947,7 @@
 
     .line 534
     .local v4, "running":Z
-    if-eqz v4, :cond_7
-
-    .line 535
-    const-string v5, "\u25a0 \u8fd4\u56de\u9996\u9875\uff08\u670d\u52a1\u540e\u53f0\u7ee7\u7eed\uff09"
-
-    invoke-virtual {v2, v5}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
-
-    .line 536
-    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$3;
-
-    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$showEnvDirectory$3;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
-
-    invoke-virtual {v3, v5}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+    goto :cond_7
 
     .line 538
     :cond_7
