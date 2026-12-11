@@ -305,6 +305,12 @@
 
 .field private advancedVisible:Z
 
+.field private simpleBody:Landroid/widget/LinearLayout;
+
+.field private simpleChevron:Landroid/widget/TextView;
+
+.field private simpleVisible:Z
+
 .field private batteryBtn:Landroid/widget/Button;
 
 .field private bootAttempts:I
@@ -3489,7 +3495,7 @@
     .line 1481
     const-string v0, "\u9ad8\u7ea7"
 
-    invoke-direct {p0, p1, v0}, Lcom/sillytavern/mobile/HomeActivity;->heading(Landroid/widget/LinearLayout;Ljava/lang/String;)V
+    # 去掉"高级"小字标题(heading), 只保留大卡片 toggle
 
     .line 1483
     const/4 v1, 0x0
@@ -3821,6 +3827,59 @@
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
     .line 1498
+    return-void
+.end method
+
+.method public static synthetic $r8$lambda$SimpleSettingsToggle(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/TextView;Landroid/view/View;)V
+    .locals 2
+    .param p0, "this$0"    # Lcom/sillytavern/mobile/HomeActivity;
+    .param p1, "$chevron"    # Landroid/widget/TextView;
+    .param p2, "it"    # Landroid/view/View;
+
+    # toggle simpleVisible
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    xor-int/lit8 v0, v0, 0x1
+
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    # toggle simpleBody visibility
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleBody:Landroid/widget/LinearLayout;
+
+    if-eqz v0, :cond_ss1
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    if-eqz v1, :cond_ss0
+
+    const/4 v1, 0x0
+
+    goto :goto_ss0
+
+    :cond_ss0
+    const/16 v1, 0x8
+
+    :goto_ss0
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setVisibility(I)V
+
+    :cond_ss1
+    # chevron: visible -> up(2303), hidden -> down(2304)
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    if-eqz v0, :cond_ss2
+
+    const-string v0, "\u2303"
+
+    goto :goto_ss1
+
+    :cond_ss2
+    const-string v0, "\u2304"
+
+    :goto_ss1
+    check-cast v0, Ljava/lang/CharSequence;
+
+    invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
     return-void
 .end method
 
@@ -5052,49 +5111,158 @@
 .end method
 
 .method private final buildSimpleSettingsSection(Landroid/widget/LinearLayout;)V
-    .locals 6
+    .locals 13
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
-    # ---- "简单设置" 可折叠分组: 复用 heading()+SectionFold ----
-    # 标题(带 SECTION_HEADER tag 并绑定 SectionFold)
+    # ================= "简单设置" 大卡片 toggle (仿 buildAdvancedSection) =================
     const-string v0, "\u7b80\u5355\u8bbe\u7f6e"
 
-    invoke-direct {p0, p1, v0}, Lcom/sillytavern/mobile/HomeActivity;->heading(Landroid/widget/LinearLayout;Ljava/lang/String;)V
+    # toggle 行
+    const/4 v1, 0x0
 
-    # body 容器: vertical LinearLayout, 无 SECTION_HEADER tag(作为 SectionFold 的整体折叠目标)
-    new-instance v0, Landroid/widget/LinearLayout;
+    invoke-direct {p0, p1, v1}, Lcom/sillytavern/mobile/HomeActivity;->row(Landroid/widget/LinearLayout;I)Landroid/widget/LinearLayout;
 
-    move-object v1, p0
+    move-result-object v2
 
-    check-cast v1, Landroid/content/Context;
+    .local v2, "toggle":Landroid/widget/LinearLayout;
+    sget v3, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
 
-    invoke-direct {v0, v1}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    const/high16 v4, 0x41200000    # 10.0f
 
-    const/4 v1, 0x1
+    invoke-direct {p0, v3, v1, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
 
-    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
+    move-result-object v3
+
+    invoke-virtual {v2, v3}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    const/high16 v3, 0x41400000    # 12.0f
+
+    invoke-direct {p0, v3}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+
+    move-result v4
+
+    const/high16 v5, 0x41800000    # 16.0f
+
+    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+
+    move-result v6
+
+    invoke-direct {p0, v3}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+
+    move-result v3
+
+    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+
+    move-result v5
+
+    invoke-virtual {v2, v4, v6, v3, v5}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+
+    move-object v3, v2
+
+    check-cast v3, Landroid/view/ViewGroup;
+
+    sget v4, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+
+    const/high16 v5, 0x41880000    # 17.0f
+
+    const/4 v6, 0x1
+
+    invoke-direct {p0, v3, v5, v4, v6}, Lcom/sillytavern/mobile/HomeActivity;->label(Landroid/view/ViewGroup;FIZ)Landroid/widget/TextView;
+
+    move-result-object v3
+
+    .local v3, "t":Landroid/widget/TextView;
+    check-cast v0, Ljava/lang/CharSequence;
+
+    invoke-virtual {v3, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    new-instance v0, Landroid/widget/LinearLayout$LayoutParams;
+
+    const/4 v4, -0x2
+
+    const/high16 v5, 0x3f800000    # 1.0f
+
+    invoke-direct {v0, v1, v4, v5}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+
+    check-cast v0, Landroid/view/ViewGroup$LayoutParams;
+
+    invoke-virtual {v3, v0}, Landroid/widget/TextView;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+
+    move-object v0, v2
+
+    check-cast v0, Landroid/view/ViewGroup;
+
+    const/high16 v5, 0x41900000    # 18.0f
+
+    sget v7, Lcom/sillytavern/mobile/HomeActivity;->MUTED:I
+
+    invoke-direct {p0, v0, v5, v7, v1}, Lcom/sillytavern/mobile/HomeActivity;->label(Landroid/view/ViewGroup;FIZ)Landroid/widget/TextView;
+
+    move-result-object v0
+
+    .local v0, "chevron":Landroid/widget/TextView;
+    const-string v5, "\u2304"
+
+    check-cast v5, Ljava/lang/CharSequence;
+
+    invoke-virtual {v0, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleChevron:Landroid/widget/TextView;
+
+    invoke-virtual {v2, v6}, Landroid/widget/LinearLayout;->setClickable(Z)V
+
+    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda53;
+
+    invoke-direct {v5, p0, v0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda53;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/TextView;)V
+
+    invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    # body
+    new-instance v5, Landroid/widget/LinearLayout;
+
+    move-object v7, p0
+
+    check-cast v7, Landroid/content/Context;
+
+    invoke-direct {v5, v7}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    .local v5, "body":Landroid/widget/LinearLayout;
+    invoke-virtual {v5, v6}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    iget-boolean v6, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    if-eqz v6, :cond_ss0
+
+    move v6, v1
+
+    goto :goto_ss0
+
+    :cond_ss0
+    const/16 v6, 0x8
+
+    :goto_ss0
+    invoke-virtual {v5, v6}, Landroid/widget/LinearLayout;->setVisibility(I)V
 
     # 三个 section 收进 body
-    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->buildUiSection(Landroid/widget/LinearLayout;)V
+    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildUiSection(Landroid/widget/LinearLayout;)V
 
-    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->buildDataSection(Landroid/widget/LinearLayout;)V
+    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildDataSection(Landroid/widget/LinearLayout;)V
 
-    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->buildOptimizeSection(Landroid/widget/LinearLayout;)V
+    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildOptimizeSection(Landroid/widget/LinearLayout;)V
 
-    # lp(-1, -2, 0): MATCH_PARENT / WRAP_CONTENT / topMargin 0
-    const/16 v1, -0x1
+    const/4 v8, -0x1
 
-    const/4 v2, -0x2
+    const/4 v4, -0x2
 
-    const/4 v3, 0x0
+    invoke-direct {p0, v8, v4, v1}, Lcom/sillytavern/mobile/HomeActivity;->lp(III)Landroid/widget/LinearLayout$LayoutParams;
 
-    invoke-direct {p0, v1, v2, v3}, Lcom/sillytavern/mobile/HomeActivity;->lp(III)Landroid/widget/LinearLayout$LayoutParams;
+    move-result-object v1
 
-    move-result-object v4
+    check-cast v1, Landroid/view/ViewGroup$LayoutParams;
 
-    check-cast v4, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {p1, v5, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    invoke-virtual {p1, v0, v4}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    iput-object v5, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleBody:Landroid/widget/LinearLayout;
 
     return-void
 .end method
