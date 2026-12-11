@@ -21201,7 +21201,7 @@
 .end method
 
 .method private final showSwitchingHint()V
-    .locals 3
+    .locals 4
 
     # 标记切换中: refreshStatus 不覆盖状态文字, 避免闪动
     const/4 v0, 0x1
