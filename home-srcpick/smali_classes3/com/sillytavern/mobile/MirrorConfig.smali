@@ -79,175 +79,111 @@
 .end method
 
 .method public static reorder([Ljava/lang/String;)[Ljava/lang/String;
-    .locals 6
+    .locals 7
 
     const/4 v0, 0x4
-
     new-array v0, v0, [Ljava/lang/String;
 
     const/4 v1, 0x0
-
     aget-object v1, p0, v1
 
     const/4 v2, 0x1
-
     aget-object v2, p0, v2
 
     const/4 v3, 0x2
-
     aget-object v3, p0, v3
 
     const-string v4, "https://gh-proxy.com/"
-
     invoke-virtual {v2, v4}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
     move-result v5
-
-    if-eqz v5, :cond_0
-
+    if-eqz v5, :cond_nostrip
     invoke-virtual {v4}, Ljava/lang/String;->length()I
-
     move-result v5
-
     invoke-virtual {v2, v5}, Ljava/lang/String;->substring(I)Ljava/lang/String;
-
     move-result-object v4
+    goto :goto_stripped
 
-    goto :goto_0
-
-    :cond_0
+    :cond_nostrip
     move-object v4, v2
 
-    :goto_0
+    :goto_stripped
+    new-instance v5, Ljava/lang/StringBuilder;
+    invoke-direct {v5}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v6, "https://gh-proxy.org/"
+    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v5
+    invoke-virtual {v5, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v5
+    invoke-virtual {v5}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v6
+
     sget v5, Lcom/sillytavern/mobile/MirrorConfig;->pref:I
 
     const/4 p0, 0x1
-
-    if-eq v5, p0, :cond_check0
-
-    const/4 p0, 0x0
-
-    aput-object v1, v0, p0
-
-    const/4 p0, 0x1
-
-    aput-object v4, v0, p0
-
-    const/4 p0, 0x2
-
-    aput-object v2, v0, p0
+    if-eq v5, p0, :cond_mix
 
     const/4 p0, 0x3
+    if-eq v5, p0, :cond_github
 
-    aput-object v3, v0, p0
-
-    goto :goto_1
-
-    :cond_check0
-    const/4 p0, 0x0
-
-    if-nez v5, :cond_1
-
-    aput-object v1, v0, p0
-
-    const/4 p0, 0x1
-
-    aput-object v2, v0, p0
-
-    const/4 p0, 0x2
-
-    aput-object v3, v0, p0
-
-    const/4 p0, 0x3
-
-    aput-object v4, v0, p0
-
-    goto :goto_1
-
-    :cond_1
-    const/4 p0, 0x2
-
-    if-eq v5, p0, :cond_2
-
-    aput-object v1, v0, p0
-
-    const/4 p0, 0x0
-
-    aput-object v4, v0, p0
-
-    const/4 p0, 0x2
-
-    aput-object v2, v0, p0
-
-    const/4 p0, 0x3
-
-    aput-object v3, v0, p0
-
-    goto :goto_1
-
-    :cond_2
-    const/4 p0, 0x3
-
-    if-eq v5, p0, :cond_3
-
-    const/4 p0, 0x0
-
-    aput-object v4, v0, p0
-
-    const/4 p0, 0x1
-
-    aput-object v1, v0, p0
-
-    const/4 p0, 0x2
-
-    aput-object v2, v0, p0
-
-    const/4 p0, 0x3
-
-    aput-object v3, v0, p0
-
-    goto :goto_1
-
-    :cond_3
     const/4 p0, 0x4
+    if-eq v5, p0, :cond_ghproxy
 
-    if-eq v5, p0, :cond_4
+    const/4 p0, 0x5
+    if-eq v5, p0, :cond_ghfast
 
     const/4 p0, 0x0
-
-    aput-object v2, v0, p0
-
-    const/4 p0, 0x1
-
     aput-object v1, v0, p0
-
+    const/4 p0, 0x1
+    aput-object v2, v0, p0
     const/4 p0, 0x2
-
     aput-object v3, v0, p0
-
     const/4 p0, 0x3
-
     aput-object v4, v0, p0
+    goto :goto_done
 
-    goto :goto_1
-
-    :cond_4
+    :cond_github
     const/4 p0, 0x0
-
-    aput-object v3, v0, p0
-
-    const/4 p0, 0x1
-
-    aput-object v1, v0, p0
-
-    const/4 p0, 0x2
-
-    aput-object v2, v0, p0
-
-    const/4 p0, 0x3
-
     aput-object v4, v0, p0
+    const/4 p0, 0x1
+    aput-object v2, v0, p0
+    const/4 p0, 0x2
+    aput-object v3, v0, p0
+    const/4 p0, 0x3
+    aput-object v1, v0, p0
+    goto :goto_done
 
-    :goto_1
+    :cond_ghproxy
+    const/4 p0, 0x0
+    aput-object v2, v0, p0
+    const/4 p0, 0x1
+    aput-object v4, v0, p0
+    const/4 p0, 0x2
+    aput-object v3, v0, p0
+    const/4 p0, 0x3
+    aput-object v1, v0, p0
+    goto :goto_done
+
+    :cond_ghfast
+    const/4 p0, 0x0
+    aput-object v3, v0, p0
+    const/4 p0, 0x1
+    aput-object v2, v0, p0
+    const/4 p0, 0x2
+    aput-object v4, v0, p0
+    const/4 p0, 0x3
+    aput-object v1, v0, p0
+    goto :goto_done
+
+    :cond_mix
+    const/4 p0, 0x0
+    aput-object v2, v0, p0
+    const/4 p0, 0x1
+    aput-object v3, v0, p0
+    const/4 p0, 0x2
+    aput-object v4, v0, p0
+    const/4 p0, 0x3
+    aput-object v6, v0, p0
+
+    :goto_done
     return-object v0
 .end method
