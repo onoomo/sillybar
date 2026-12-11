@@ -2616,7 +2616,9 @@
     array-length v10, v0
 
     .line 305
-    const/4 v11, 0x0
+    invoke-static {v2}, Lcom/sillytavern/mobile/MirrorConfig;->mixOffset(I)I
+
+    move-result v11
 
     nop
 

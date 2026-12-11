@@ -4,9 +4,10 @@
 #
 # 从本仓库 home-srcpick/ 下的完整反编译源码工程出发，重建出：
 #   - 原生首页（HomeActivity 作为 LAUNCHER，可启动酒馆）
-#   - 「界面开关」上方「下载源（下次下载生效）」一行，点击弹出 5 项单选：
-#       自动（Gitee优先）/ Gitee / GitHub直连 / gh-proxy / ghfast
-#   - MirrorConfig 读取选择，把选中的源排到下载队列首位
+#   - 「界面开关」上方「下载源（下次下载生效）」一行，点击弹出 6 项单选：
+#       自动（Gitee优先）/ 混合（4线并发）/ Gitee / GitHub直连 / gh-proxy / ghfast
+#   - MirrorConfig 读取选择：普通模式把选中的源排到下载队列首位；
+#       混合模式让不同分片走不同线路(Gitee/GitHub直连/gh-proxy/ghfast)并发竞速
 #   - 1 分片 × 8 线程下载，下载完成自动刷新为“已就绪”
 #   - 核心酒馆文件原版未动（bootstrap.cjs MD5 d095568f…）
 #

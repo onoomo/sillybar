@@ -5683,7 +5683,7 @@
 
     if-lt v0, v1, :cond_0
 
-    const/16 v1, 0x34
+    const/16 v1, 0x35
 
     if-gt v0, v1, :cond_0
 
@@ -5717,17 +5717,27 @@
     goto :goto_2
 
     :pswitch_1
-    const-string v2, "Gitee"
+    const-string v2, "\u6df7\u5408\uff084\u7ebf\u5e76\u53d1\uff09"
 
     goto :goto_2
 
     :pswitch_2
-    const-string v2, "GitHub\u76f4\u8fde"
+    const-string v2, "Gitee"
 
     goto :goto_2
 
     :pswitch_3
+    const-string v2, "GitHub\u76f4\u8fde"
+
+    goto :goto_2
+
+    :pswitch_4
     const-string v2, "gh-proxy"
+
+    goto :goto_2
+
+    :pswitch_5
+    const-string v2, "ghfast"
 
     :goto_2
     invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
@@ -5752,6 +5762,8 @@
         :pswitch_1
         :pswitch_2
         :pswitch_3
+        :pswitch_4
+        :pswitch_5
     .end packed-switch
 .end method
 
@@ -17872,17 +17884,27 @@
     return-object v0
 
     :pswitch_1
-    const-string v0, "Gitee"
+    const-string v0, "\u6df7\u5408\uff084\u7ebf\u5e76\u53d1\uff09"
 
     return-object v0
 
     :pswitch_2
-    const-string v0, "GitHub\u76f4\u8fde"
+    const-string v0, "Gitee"
 
     return-object v0
 
     :pswitch_3
+    const-string v0, "GitHub\u76f4\u8fde"
+
+    return-object v0
+
+    :pswitch_4
     const-string v0, "gh-proxy"
+
+    return-object v0
+
+    :pswitch_5
+    const-string v0, "ghfast"
 
     return-object v0
 
@@ -17892,6 +17914,8 @@
         :pswitch_1
         :pswitch_2
         :pswitch_3
+        :pswitch_4
+        :pswitch_5
     .end packed-switch
 .end method
 
@@ -20777,7 +20801,7 @@
 
     invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
 
-    const/4 v1, 0x5
+    const/4 v1, 0x6
 
     new-array v1, v1, [Ljava/lang/String;
 
@@ -20789,23 +20813,29 @@
 
     const/4 v2, 0x1
 
-    const-string v3, "Gitee"
+    const-string v3, "\u6df7\u5408\uff084\u7ebf\u5e76\u53d1\uff09"
 
     aput-object v3, v1, v2
 
     const/4 v2, 0x2
 
-    const-string v3, "GitHub\u76f4\u8fde"
+    const-string v3, "Gitee"
 
     aput-object v3, v1, v2
 
     const/4 v2, 0x3
 
-    const-string v3, "gh-proxy"
+    const-string v3, "GitHub\u76f4\u8fde"
 
     aput-object v3, v1, v2
 
     const/4 v2, 0x4
+
+    const-string v3, "gh-proxy"
+
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x5
 
     const-string v3, "ghfast"
 
@@ -20848,7 +20878,7 @@
 
     if-lt v2, v3, :cond_0
 
-    const/16 v3, 0x34
+    const/16 v3, 0x35
 
     if-gt v2, v3, :cond_0
 
