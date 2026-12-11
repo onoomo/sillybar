@@ -16760,36 +16760,6 @@
     :goto_5
     invoke-virtual {v3, v7}, Landroid/app/Dialog;->setContentView(Landroid/view/View;)V
 
-    # ---- 环境目录弹窗(p4==-2): 固定 Dialog 高度为屏幕 82%, 让弹性滚动区生效, 底部按钮不再被挤出屏幕 ----
-    const/16 v10, -0x2
-    move/from16 v11, p4
-    if-ne v11, v10, :cond_no_fix_h
-    invoke-virtual {v3}, Landroid/app/Dialog;->getWindow()Landroid/view/Window;
-    move-result-object v11
-    if-eqz v11, :cond_no_fix_h
-    invoke-virtual {v11}, Landroid/view/Window;->getAttributes()Landroid/view/WindowManager$LayoutParams;
-    move-result-object v12
-    :try_start_ph
-    invoke-virtual/range {p0 .. p0}, Lcom/sillytavern/mobile/HomeActivity;->getResources()Landroid/content/res/Resources;
-    move-result-object v10
-    invoke-virtual {v10}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
-    move-result-object v10
-    iget v10, v10, Landroid/util/DisplayMetrics;->heightPixels:I
-    int-to-float v10, v10
-    const v13, 0x3f51eb85    # 0.82f
-    mul-float v10, v10, v13
-    float-to-int v10, v10
-    :try_end_ph
-    .catchall {:try_start_ph .. :try_end_ph} :catchall_ph
-    goto :goto_apply_h
-    :catchall_ph
-    move-exception v10
-    const/16 v10, 0x3c0
-    :goto_apply_h
-    iput v10, v12, Landroid/view/WindowManager$LayoutParams;->height:I
-    invoke-virtual {v11, v12}, Landroid/view/Window;->setAttributes(Landroid/view/WindowManager$LayoutParams;)V
-    :cond_no_fix_h
-
     .line 2497
     nop
 
@@ -21301,33 +21271,11 @@
     const/4 v1, 0x0
     invoke-virtual {v0, v1}, Landroid/widget/ScrollView;->setScrollbarFadingEnabled(Z)V
 
-    :try_start_wrap
-    invoke-virtual/range {p0 .. p0}, Lcom/sillytavern/mobile/HomeActivity;->getResources()Landroid/content/res/Resources;
-
-    move-result-object v1
-
-    invoke-virtual {v1}, Landroid/content/res/Resources;->getDisplayMetrics()Landroid/util/DisplayMetrics;
-
-    move-result-object v1
-
-    iget v1, v1, Landroid/util/DisplayMetrics;->heightPixels:I
-    :try_end_wrap
-    .catchall {:try_start_wrap .. :try_end_wrap} :catchall_wrap
-
-    int-to-float v1, v1
-
-    const v2, 0x3f000000    # 0.5f
-
-    mul-float/2addr v1, v2
-
-    float-to-int v1, v1
-
-    goto :goto_wrap
-
-    :catchall_wrap
-    move-exception v1
-
-    const/16 v1, 0x1f4
+    # 滚动区固定 220dp: 保证弹窗总高可控, 底部固定按钮始终可见
+    const/high16 v1, 0x435c0000    # 220.0f
+    move-object/from16 v6, p0
+    invoke-direct {v6, v1}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v1
 
     :goto_wrap
     new-instance v2, Landroid/view/ViewGroup$LayoutParams;
@@ -21342,32 +21290,12 @@
 
     invoke-virtual {v0, v5, v2}, Landroid/widget/ScrollView;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    # ---- 环境目录弹窗: 滚动区用 weight=1 弹性填充, 给底部固定按钮留空间 ----
-    move-object/from16 v6, p0
-    iget-object v6, v6, Lcom/sillytavern/mobile/HomeActivity;->sheetFixedBox:Landroid/widget/LinearLayout;
-
-    if-nez v6, :cond_scroll_fixed
-
-    new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
-
-    const/4 v3, -0x1
-
-    const/4 v4, 0x0
-
-    const/high16 v5, 0x3f800000    # 1.0f
-
-    invoke-direct {v2, v3, v4, v5}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
-
-    goto :goto_scroll_add
-
-    :cond_scroll_fixed
     new-instance v2, Landroid/view/ViewGroup$LayoutParams;
 
     const/4 v3, -0x1
 
     invoke-direct {v2, v3, v1}, Landroid/view/ViewGroup$LayoutParams;-><init>(II)V
 
-    :goto_scroll_add
     move-object/from16 v5, p1
 
     invoke-virtual {v5, v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
