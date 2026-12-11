@@ -1645,7 +1645,7 @@
 
     check-cast v0, Ljava/util/concurrent/Future;
 
-    invoke-interface {v0}, Ljava/util/concurrent/Future;->get()Ljava/lang/Object;
+    invoke-static {v0}, Lcom/sillytavern/mobile/RuntimeFetcher;->awaitChunkFuture(Ljava/util/concurrent/Future;)V
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_0
 
@@ -5414,5 +5414,33 @@
     nop
 
     .line 494
+    return-void
+.end method
+
+.method private static awaitChunkFuture(Ljava/util/concurrent/Future;)V
+    .locals 3
+
+    :try_start_0
+    const-wide/16 v0, 0x2d
+    sget-object v2, Ljava/util/concurrent/TimeUnit;->SECONDS:Ljava/util/concurrent/TimeUnit;
+    invoke-interface {p0, v0, v2}, Ljava/util/concurrent/Future;->get(JLjava/util/concurrent/TimeUnit;)Ljava/lang/Object;
+    :try_end_0
+    .catch Ljava/util/concurrent/TimeoutException; {:try_start_0 .. :try_end_0} :catch_timeout
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_other
+
+    return-void
+
+    :catch_timeout
+    move-exception v0
+    const/4 v0, 0x1
+    invoke-interface {p0, v0}, Ljava/util/concurrent/Future;->cancel(Z)Z
+    const-string v0, "分片等待超时45s,已取消交由兜底,其它线程继续"
+    invoke-static {v0}, Lcom/sillytavern/mobile/RuntimeFetcher;->log(Ljava/lang/String;)V
+    return-void
+
+    :catch_other
+    move-exception v0
+    invoke-static {v0}, Lcom/sillytavern/mobile/RuntimeFetcher;->safeMsg(Ljava/lang/Throwable;)Ljava/lang/String;
+    move-result-object v0
     return-void
 .end method
