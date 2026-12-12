@@ -128,6 +128,8 @@
 
     new-instance v0, Landroid/content/Intent;
 
+    invoke-direct {v0}, Landroid/content/Intent;-><init>()V
+
     const-string v1, "com.sillytavern.mobile.KeepAliveService"
 
     invoke-virtual {p1}, Landroid/content/Context;->getPackageName()Ljava/lang/String;

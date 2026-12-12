@@ -5802,7 +5802,8 @@
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
     .line 2373
-    sget v1, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 卡片填充透明, 仅保留细边框
+    const v1, 0x0
 
     sget v2, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
 
@@ -14394,7 +14395,8 @@
     invoke-virtual {v0, v1}, Landroid/widget/Button;->setTextSize(F)V
 
     .line 2393
-    sget v1, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+    # [玻璃透明] 主按钮文字白色
+    const v1, 0xffffffff
 
     invoke-virtual {v0, v1}, Landroid/widget/Button;->setTextColor(I)V
 
@@ -14410,7 +14412,8 @@
     invoke-virtual {v0, v1}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
 
     .line 2395
-    sget v1, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 填充透明, 仅保留细边框
+    const v1, 0x0
 
     sget v2, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
 
