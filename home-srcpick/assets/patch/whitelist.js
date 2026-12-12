@@ -125,9 +125,14 @@ export default async function getWhitelistMiddleware() {
             if (!lanEnabled) {
                 return res.status(403).send(forbiddenWebpage({ ipDetails: clientIp }));
             }
-            if (!stCheckBasicAuth(req)) {
-                res.set('WWW-Authenticate', 'Basic realm="SillyTavern-LAN", charset="UTF-8"');
-                return res.status(401).send('LAN access requires authentication');
+            // 未设置账号和密码（均为空）时免密放行；仅配置了凭据才要求 Basic Auth。
+            var stCfgUser = lanCfg && lanCfg.username != null ? String(lanCfg.username) : '';
+            var stCfgPass = lanCfg && lanCfg.password != null ? String(lanCfg.password) : '';
+            if (stCfgUser !== '' || stCfgPass !== '') {
+                if (!stCheckBasicAuth(req)) {
+                    res.set('WWW-Authenticate', 'Basic realm="SillyTavern-LAN", charset="UTF-8"');
+                    return res.status(401).send('LAN access requires authentication');
+                }
             }
             return next();
         }

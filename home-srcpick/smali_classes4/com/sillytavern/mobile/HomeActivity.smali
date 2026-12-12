@@ -13401,7 +13401,34 @@
 
     .line 1366
     .local v5, "tip":Landroid/widget/TextView;
-    const-string v0, "\u8d26\u53f7/\u5f00\u5173\u8fdb\u5165\u9152\u9986\u540e\u5373\u65f6\u751f\u6548\uff1b\u7aef\u53e3\u6539\u52a8\u9700\u91cd\u542f\u5e94\u7528\u751f\u6548\u3002"
+    # [LAN地址] 显示当前局域网访问地址 + 原提示
+    new-instance v0, Ljava/lang/StringBuilder;
+
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "\u5f53\u524d\u5730\u5740\uff1a"
+
+    invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v0
+
+    invoke-static/range {p0 .. p0}, Lcom/sillytavern/mobile/LanAddr;->buildUrl(Landroid/content/Context;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v0
+
+    const-string v2, "\n\u8d26\u53f7/\u5f00\u5173\u8fdb\u5165\u9152\u9986\u540e\u5373\u65f6\u751f\u6548\uff1b\u7aef\u53e3\u6539\u52a8\u9700\u91cd\u542f\u5e94\u7528\u751f\u6548\u3002"
+
+    invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
 
     check-cast v0, Ljava/lang/CharSequence;
 
@@ -13641,6 +13668,9 @@
     .line 1379
     .local v2, "portNum":I
     :goto_1
+    # [LAN免密] 取消"开启局域网必须填账号密码"的强制校验：
+    # 现在允许账号密码留空（免密），仅当只填了一项时提示补全，避免半套凭据。
+    # 原逻辑：if (en && (u非空 || p非空)) -> 校验；这里改为只有 en && (u空 XOR p空) 才提示。
     if-eqz p5, :cond_5
 
     move-object v5, p6
@@ -13651,39 +13681,42 @@
 
     move-result v5
 
-    if-nez v5, :cond_2
+    if-nez v5, :cond_u_empty
 
-    move v5, v3
+    const/4 v5, 0x0
 
-    goto :goto_2
+    goto :goto_u_state
 
-    :cond_2
-    move v5, v4
+    :cond_u_empty
+    const/4 v5, 0x1
 
-    :goto_2
-    if-nez v5, :cond_4
+    :goto_u_state
+    # v5 = 1 表示 u 为空, 0 表示 u 非空
+    move-object v3, v0
 
-    move-object v5, v0
+    check-cast v3, Ljava/lang/CharSequence;
 
-    check-cast v5, Ljava/lang/CharSequence;
+    invoke-interface {v3}, Ljava/lang/CharSequence;->length()I
 
-    invoke-interface {v5}, Ljava/lang/CharSequence;->length()I
+    move-result v3
 
-    move-result v5
+    if-nez v3, :cond_p_empty
 
-    if-nez v5, :cond_3
+    const/4 v3, 0x0
 
-    goto :goto_3
+    goto :goto_p_state
 
-    :cond_3
-    move v3, v4
+    :cond_p_empty
+    const/4 v3, 0x1
 
-    :goto_3
-    if-eqz v3, :cond_5
+    :goto_p_state
+    # v3 = 1 表示 p 为空, 0 表示 p 非空
+    # 半套凭据(u空 != p空)才提示；都空或都填都放行
+    if-eq v5, v3, :cond_5
 
     .line 1380
     :cond_4
-    const-string v3, "\u5f00\u542f\u5c40\u57df\u7f51\u9700\u586b\u5199\u7528\u6237\u540d\u548c\u5bc6\u7801"
+    const-string v3, "\u8d26\u53f7\u548c\u5bc6\u7801\u8bf7\u90fd\u586b\u5199\uff0c\u6216\u90fd\u7559\u7a7a\u4ee5\u514d\u5bc6\u8bbf\u95ee"
 
     invoke-direct {p4, v3}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
 
@@ -13800,6 +13833,22 @@
     const-string v4, "\u5df2\u4fdd\u5b58\uff0c\u7aef\u53e3\u6539\u52a8\u9700\u91cd\u542f\u5e94\u7528\u751f\u6548"
 
     invoke-direct {p4, v4}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+
+    # [LAN通知] 广播通知 :node 侧按新 LAN 配置刷新/启停通知栏（动态接收器，进程未启动则无人接收）
+    # 不使用独立 try/catch，避免与外层 catchall_0 形成重叠 catch-all（dex 不允许）
+    new-instance v0, Landroid/content/Intent;
+
+    const-string v1, "com.sillytavern.mobile.SYNC_LAN"
+
+    invoke-direct {v0, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {p4}, Lcom/sillytavern/mobile/HomeActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
+
+    invoke-virtual {p4, v0}, Lcom/sillytavern/mobile/HomeActivity;->sendBroadcast(Landroid/content/Intent;)V
 
     .end local v0    # "p":Ljava/lang/String;
     .end local v1    # "portRaw":Ljava/lang/String;

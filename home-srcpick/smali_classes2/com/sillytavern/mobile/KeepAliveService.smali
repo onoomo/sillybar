@@ -12,6 +12,8 @@
 # instance fields
 .field private wakeLock:Landroid/os/PowerManager$WakeLock;
 
+.field private lanUrl:Ljava/lang/String;
+
 
 # direct methods
 .method public constructor <init>()V
@@ -24,7 +26,7 @@
 .end method
 
 .method private buildNotification()Landroid/app/Notification;
-    .locals 4
+    .locals 6
 
     .line 55
     new-instance v0, Landroid/content/Intent;
@@ -84,8 +86,43 @@
     move-result-object v2
 
     .line 68
+    # [LAN地址] 优先显示实际访问地址，无地址时回退默认文案
+    iget-object v3, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
+
+    if-eqz v3, :cond_lan_fallback
+
+    invoke-virtual {v3}, Ljava/lang/String;->length()I
+
+    move-result v4
+
+    if-eqz v4, :cond_lan_fallback
+
+    new-instance v3, Ljava/lang/StringBuilder;
+
+    invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v4, "\u7535\u8111\u8bbf\u95ee\uff1a"
+
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v3
+
+    iget-object v4, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
+
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v3
+
+    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v3
+
+    goto :goto_lan_text
+
+    :cond_lan_fallback
     const-string v3, "\u7535\u8111\u53ef\u8bbf\u95ee\u9152\u9986 \u00b7 \u70b9\u6b64\u8fd4\u56de"
 
+    :goto_lan_text
     invoke-virtual {v2, v3}, Landroid/app/Notification$Builder;->setContentText(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
 
     move-result-object v2
@@ -300,8 +337,20 @@
 .end method
 
 .method public onStartCommand(Landroid/content/Intent;II)I
-    .locals 1
+    .locals 2
 
+    # [LAN地址] 从 Intent 读取访问地址并保存，供通知内容显示
+    if-eqz p1, :cond_no_url
+
+    const-string v0, "lan_url"
+
+    invoke-virtual {p1, v0}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
+
+    :cond_no_url
     .line 77
     invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->buildNotification()Landroid/app/Notification;
 

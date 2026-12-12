@@ -73,6 +73,8 @@
 # [根治广播拉起自杀] 动态注册的 STOP_NODE 接收器
 .field private stopReceiver:Landroid/content/BroadcastReceiver;
 
+.field private lanSyncReceiver:Landroid/content/BroadcastReceiver;
+
 .field private silentBoot:Z
 
 .field private status:Landroid/widget/TextView;
@@ -2127,15 +2129,9 @@
     const/4 v0, 0x0
 
     :try_start_0
-    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->runtimeDir:Ljava/io/File;
-
-    if-eqz v1, :cond_0
-
-    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->runtimeDir:Ljava/io/File;
-
-    goto :goto_0
-
-    :cond_0
+    # [LAN通知修复] 统一读 runtimeBase 根目录的 lan-access.json，
+    # 与首页 dialog 写入路径、LanBridge/whitelist.js 读取路径一致。
+    # 原读 runtimeDir 子目录导致通知判定永远读不到首页写入的配置。
     invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->runtimeBase()Ljava/io/File;
 
     move-result-object v1
@@ -5151,7 +5147,7 @@
 .end method
 
 .method private startKeepAliveServiceInternal()V
-    .locals 3
+    .locals 4
 
     .line 607
     :try_start_0
@@ -5160,6 +5156,15 @@
     const-class v1, Lcom/sillytavern/mobile/KeepAliveService;
 
     invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+
+    # [LAN地址] 把当前局域网访问地址随 Intent 传给通知服务显示
+    invoke-static {p0}, Lcom/sillytavern/mobile/LanAddr;->buildUrl(Landroid/content/Context;)Ljava/lang/String;
+
+    move-result-object v3
+
+    const-string v2, "lan_url"
+
+    invoke-virtual {v0, v2, v3}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
 
     .line 608
     sget v1, Landroid/os/Build$VERSION;->SDK_INT:I
@@ -7363,6 +7368,38 @@
     :goto_reg_done
     nop
 
+    # [LAN通知] 动态注册 LAN_SYNC 接收器：首页保存 LAN 后广播到此刷新通知栏
+    new-instance v0, Lcom/sillytavern/mobile/MainActivity$LanSyncReceiver;
+
+    invoke-direct {v0, p0}, Lcom/sillytavern/mobile/MainActivity$LanSyncReceiver;-><init>(Lcom/sillytavern/mobile/MainActivity;)V
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->lanSyncReceiver:Landroid/content/BroadcastReceiver;
+
+    new-instance v0, Landroid/content/IntentFilter;
+
+    const-string v1, "com.sillytavern.mobile.SYNC_LAN"
+
+    invoke-direct {v0, v1}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->lanSyncReceiver:Landroid/content/BroadcastReceiver;
+
+    :try_start_reg_lan
+    const/4 v2, 0x2
+
+    invoke-virtual {p0, v1, v0, v2}, Lcom/sillytavern/mobile/MainActivity;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
+    :try_end_reg_lan
+    .catchall {:try_start_reg_lan .. :try_end_reg_lan} :catch_reg_lan
+
+    goto :goto_reg_lan_done
+
+    :catch_reg_lan
+    move-exception v2
+
+    invoke-virtual {p0, v1, v0}, Lcom/sillytavern/mobile/MainActivity;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+
+    :goto_reg_lan_done
+    nop
+
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getIntent()Landroid/content/Intent;
 
     move-result-object v0
@@ -7490,6 +7527,25 @@
 
     .line 1472
     :cond_0
+    # [LAN通知] 注销 LAN_SYNC 接收器
+    :try_start_unreg_lan
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->lanSyncReceiver:Landroid/content/BroadcastReceiver;
+
+    if-eqz v0, :cond_no_unreg_lan
+
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->unregisterReceiver(Landroid/content/BroadcastReceiver;)V
+
+    const/4 v0, 0x0
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->lanSyncReceiver:Landroid/content/BroadcastReceiver;
+
+    :cond_no_unreg_lan
+    :try_end_unreg_lan
+    .catchall {:try_start_unreg_lan .. :try_end_unreg_lan} :catch_unreg_lan
+
+    :catch_unreg_lan
+    nop
+
     # [根治广播拉起自杀] 注销动态接收器
     :try_start_unreg
     iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->stopReceiver:Landroid/content/BroadcastReceiver;

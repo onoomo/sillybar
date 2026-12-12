@@ -686,7 +686,7 @@ function inject(popup) {
 
     var hint = document.createElement('div');
     hint.style.cssText = 'font-size:11px;opacity:.65;margin-top:8px;line-height:1.4;';
-    hint.textContent = '开关/账号/密码保存后即时生效，无需重启。端口改动需重启本应用后生效；若自定义端口被其他程序占用，将自动改用随机端口避免冲突。';
+    hint.textContent = '开关/账号/密码保存后即时生效，无需重启。账号和密码都留空即可免密访问局域网；端口改动需重启本应用后生效；若自定义端口被其他程序占用，将自动改用随机端口避免冲突。';
     lan.body.appendChild(hint);
     // [已移到原生首页] root.appendChild(lan.wrap);
 
@@ -1022,8 +1022,10 @@ function inject(popup) {
                 var p = passInput.value;
                 var portRaw = portInput.value.trim();
                 var port = portRaw === '' ? 0 : parseInt(portRaw, 10);
-                if (en && (!u || !p)) {
-                    alert('请填写局域网用户名和密码');
+                // 允许局域网开启但不设账号密码（留空即免密访问）。
+                // 仅当用户只填了其中一项时提醒补全，避免半套凭据造成困惑。
+                if (en && ((!u && p) || (u && !p))) {
+                    alert('账号和密码请都填写，或都留空以免密访问');
                     e.preventDefault();
                     e.stopPropagation();
                     return;
