@@ -344,14 +344,12 @@
 .end method
 
 .method public static buildUrl(Landroid/content/Context;)Ljava/lang/String;
-    .locals 6
+    .locals 7
 
     # ip
     invoke-static {}, Lcom/sillytavern/mobile/LanAddr;->getLanIp()Ljava/lang/String;
 
     move-result-object v0
-
-    const-string v1, ""
 
     # [修复] 用内容判空，不用引用比较；getLanIp 返回空串时 v0 是独立对象，
     # 原 if-ne v0,v1 会因引用不同而永远不成立，导致有 IP 反而返回空。
@@ -362,23 +360,89 @@
     # v1=1 表示 ip 为空 -> 返回空串；v1=0 表示有 ip -> 继续拼接
     if-nez v1, :cond_empty
 
-    # port from SharedPreferences MainActivity/customPort, default 8000
-    const-string v2, "MainActivity"
+    # [修复端口显示0] 优先从 boot_status.json 读取酒馆实际监听端口
+    const/16 v2, 0x1f40
 
+    :try_start_0
     const/4 v3, 0x0
 
-    invoke-virtual {p0, v2, v3}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    invoke-virtual {p0, v3}, Landroid/content/Context;->getExternalFilesDir(Ljava/lang/String;)Ljava/io/File;
 
-    move-result-object v2
+    move-result-object v3
 
-    const-string v3, "customPort"
+    if-eqz v3, :cond_port_file_done
 
-    const/16 v4, 0x1f40
+    new-instance v4, Ljava/io/File;
 
-    invoke-interface {v2, v3, v4}, Landroid/content/SharedPreferences;->getInt(Ljava/lang/String;I)I
+    const-string v5, "boot_status.json"
+
+    invoke-direct {v4, v3, v5}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v4}, Ljava/io/File;->isFile()Z
+
+    move-result v5
+
+    if-eqz v5, :cond_port_file_done
+
+    new-instance v5, Ljava/io/BufferedReader;
+
+    new-instance v6, Ljava/io/FileReader;
+
+    invoke-direct {v6, v4}, Ljava/io/FileReader;-><init>(Ljava/io/File;)V
+
+    const/16 v3, 0x1000
+
+    invoke-direct {v5, v6, v3}, Ljava/io/BufferedReader;-><init>(Ljava/io/Reader;I)V
+
+    invoke-virtual {v5}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
+
+    move-result-object v6
+
+    invoke-virtual {v5}, Ljava/io/BufferedReader;->close()V
+
+    if-eqz v6, :cond_port_file_done
+
+    new-instance v3, Lorg/json/JSONObject;
+
+    invoke-direct {v3, v6}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+
+    const-string v4, "port"
+
+    const/4 v5, 0x0
+
+    invoke-virtual {v3, v4, v5}, Lorg/json/JSONObject;->optInt(Ljava/lang/String;I)I
 
     move-result v2
 
+    :cond_port_file_done
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    :goto_port_ready
+    # 读到的端口>0 直接用；<=0（未就绪或填0）才回退 SharedPreferences
+    if-gtz v2, :cond_port_ok
+
+    const-string v3, "MainActivity"
+
+    const/4 v4, 0x0
+
+    invoke-virtual {p0, v3, v4}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object v3
+
+    const-string v4, "customPort"
+
+    const/16 v5, 0x1f40
+
+    invoke-interface {v3, v4, v5}, Landroid/content/SharedPreferences;->getInt(Ljava/lang/String;I)I
+
+    move-result v2
+
+    if-lez v2, :cond_port_ok
+
+    const/16 v2, 0x1f40
+
+    :cond_port_ok
     new-instance v3, Ljava/lang/StringBuilder;
 
     invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
@@ -414,6 +478,13 @@
     move-result-object v3
 
     return-object v3
+
+    :catchall_0
+    move-exception v3
+
+    const/16 v2, 0x1f40
+
+    goto :goto_port_ready
 
     :cond_empty
     const-string v0, ""

@@ -13537,7 +13537,29 @@
     invoke-virtual {v8, v0, v1}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
 
     .line 1396
-    invoke-virtual {v8}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    # [输入法修复] 先create取到Dialog，配置window允许键盘弹出后再show
+    invoke-virtual {v8}, Landroid/app/AlertDialog$Builder;->create()Landroid/app/AlertDialog;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Landroid/app/Dialog;->getWindow()Landroid/view/Window;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_lan_show
+
+    # 清除 FLAG_NOT_FOCUSABLE(0x8) 与 FLAG_ALT_FOCUSABLE_IM(0x20000)
+    const v2, 0x20008
+
+    invoke-virtual {v1, v2}, Landroid/view/Window;->clearFlags(I)V
+
+    # SOFT_INPUT_ADJUST_RESIZE(0x10) | SOFT_INPUT_STATE_VISIBLE(0x1) = 0x11
+    const/16 v2, 0x11
+
+    invoke-virtual {v1, v2}, Landroid/view/Window;->setSoftInputMode(I)V
+
+    :cond_lan_show
+    invoke-virtual {v0}, Landroid/app/Dialog;->show()V
 
     .line 1397
     return-void
