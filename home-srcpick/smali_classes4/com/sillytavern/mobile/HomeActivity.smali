@@ -2877,9 +2877,10 @@
     invoke-virtual {v0, v3, v5, v6, v4}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
     .line 1519
-    sget v3, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 下载源/救援存档/修复酒馆/完全重置行: 填充透明仅边框
+    const v3, 0x0
 
-    const/4 v4, 0x0
+    sget v4, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
 
     invoke-direct {p0, v3, v4, v2}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
 
@@ -4106,7 +4107,8 @@
     invoke-virtual {v6, v7}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
 
     .line 1432
-    sget v7, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 后台运行按钮: 填充透明仅边框
+    const v7, 0x0
 
     sget v8, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
 
@@ -4925,10 +4927,10 @@
 
     .line 289
     .local v0, "c":Landroid/widget/LinearLayout;
-    # [玻璃透明] 运行环境外框: 填充透明仅边框
+    # [玻璃透明] 运行环境外框: 填充透明+灰色边框(原ACCENT橙边框改HAIRLINE灰)
     const v1, 0x0
 
-    sget v2, Lcom/sillytavern/mobile/HomeActivity;->ACCENT:I
+    sget v2, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
 
     const/high16 v3, 0x41800000    # 16.0f
 
@@ -8484,9 +8486,11 @@
     invoke-virtual {v1, v3, v5, v2, v4}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
     .line 1619
-    sget v2, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 外置浏览器行: 填充透明仅边框
+    const v2, 0x0
 
     const/high16 v3, 0x41200000    # 10.0f
+    sget v0, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
 
     invoke-direct {p0, v2, v0, v3}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
 
@@ -8594,7 +8598,8 @@
     invoke-virtual {v4, v0}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
 
     .line 1634
-    sget v0, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 外置浏览器设置包名按钮: 填充透明仅边框
+    const v0, 0x0
 
     sget v2, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
 
