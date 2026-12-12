@@ -87,21 +87,6 @@
 
     .line 67
     :goto_0
-    # [app图标] 通知栏大图标用应用图标
-    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
-
-    move-result-object v6
-
-    const v7, 0x7f030000
-
-    invoke-static {v6, v7}, Landroid/graphics/BitmapFactory;->decodeResource(Landroid/content/res/Resources;I)Landroid/graphics/Bitmap;
-
-    move-result-object v6
-
-    invoke-virtual {v1, v6}, Landroid/app/Notification$Builder;->setLargeIcon(Landroid/graphics/Bitmap;)Landroid/app/Notification$Builder;
-
-    move-result-object v1
-
     const-string v2, "SillyTavern \u5c40\u57df\u7f51\u670d\u52a1"
 
     invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setContentTitle(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
@@ -121,6 +106,13 @@
     invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object v3
+
+    # [LAN关闭不显示IP] 仅在局域网开启时才追加"电脑访问:地址", 关闭时走 fallback
+    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
+
+    move-result v4
+
+    if-eqz v4, :cond_lan_fallback
 
     iget-object v4, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
 
@@ -229,6 +221,75 @@
 
     :goto_notify_done
     return-void
+.end method
+
+.method private isLanEnabled()Z
+    .locals 4
+
+    # 默认关闭
+    const/4 v0, 0x0
+
+    :try_start_0
+    const/4 v1, 0x0
+
+    invoke-virtual {p0, v1}, Lcom/sillytavern/mobile/KeepAliveService;->getExternalFilesDir(Ljava/lang/String;)Ljava/io/File;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_lan_done
+
+    new-instance v2, Ljava/io/File;
+
+    const-string v3, "lan-access.json"
+
+    invoke-direct {v2, v1, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v2}, Ljava/io/File;->isFile()Z
+
+    move-result v1
+
+    if-nez v1, :cond_lan_done
+
+    const/4 v1, 0x1
+
+    const/4 v3, 0x0
+
+    invoke-static {v2, v3, v1, v3}, Lkotlin/io/FilesKt;->readText$default(Ljava/io/File;Ljava/nio/charset/Charset;ILjava/lang/Object;)Ljava/lang/String;
+
+    move-result-object v2
+
+    if-eqz v2, :cond_lan_done
+
+    const-string v3, "\"enabled\":true"
+
+    invoke-virtual {v2, v3}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v3
+
+    if-nez v3, :cond_check_space
+
+    const-string v3, "\"enabled\": true"
+
+    invoke-virtual {v2, v3}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v3
+
+    :cond_check_space
+    if-eqz v3, :cond_lan_done
+
+    const/4 v0, 0x1
+
+    :cond_lan_done
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_lan
+
+    goto :goto_lan_done
+
+    :catchall_lan
+    move-exception v1
+
+    :goto_lan_done
+    return v0
 .end method
 
 .method private getStatusText()Ljava/lang/String;
