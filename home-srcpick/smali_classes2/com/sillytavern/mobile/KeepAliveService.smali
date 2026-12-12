@@ -767,28 +767,19 @@
     invoke-static {p0}, Lcom/sillytavern/mobile/KeepAliveAlarmReceiver;->cancel(Landroid/content/Context;)V
 
     # [防崩溃] startForegroundService 启动后 5 秒内必须 startForeground, 否则系统抛
-    # ForegroundServiceDidNotStartInTimeException。这里先立即 startForeground 满足约束,
-    # 随后 stopForeground 移除通知: LAN 关闭时通知不会停留, 用户看不到。
+    # ForegroundServiceDidNotStartInTimeException。这里立即用两参版本 startForeground 满足约束:
+    # 三参版本传入 type 会因 manifest 未声明 foregroundServiceType(属性=0)而抛 IllegalArgumentException,
+    # 故只用两参版本(不传 type)。随后 stopForeground 移除通知, LAN 关闭时用户看不到。
     invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->buildNotification()Landroid/app/Notification;
 
     move-result-object v1
 
     const/16 v2, 0x3e9
 
-    sget v3, Landroid/os/Build$VERSION;->SDK_INT:I
-
-    const/16 v0, 0x1f
-
-    if-lt v3, v0, :cond_off_two
-
-    const/high16 v3, 0x40000000    # 2.0f
-
-    invoke-virtual {p0, v2, v1, v3}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;I)V
-
-    goto :goto_off_started
-
-    :cond_off_two
+    :try_start_off
     invoke-virtual {p0, v2, v1}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;)V
+    :try_end_off
+    .catchall {:try_start_off .. :try_end_off} :catchall_off
 
     :goto_off_started
     const/4 v0, 0x1
@@ -800,6 +791,11 @@
     const/4 v0, 0x0
 
     return v0
+
+    :catchall_off
+    move-exception v3
+
+    goto :goto_off_started
 
     :cond_lan_on
     # [LAN地址] 从 Intent 读取访问地址并保存，供通知内容显示
