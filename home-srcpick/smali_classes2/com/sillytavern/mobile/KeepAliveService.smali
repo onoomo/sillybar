@@ -87,21 +87,10 @@
 
     .line 67
     :goto_0
-    # [LAN关闭标题] 局域网关闭时标题只显示 SillyTavern, 开启时才显示"局域网服务"
-    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
-
-    move-result v4
-
-    if-eqz v4, :cond_title_off
-
+    # [标题固定] 服务只要在运行就代表局域网已开启: 不再二次读配置判定标题,
+    # 避免配置文件读不到时标题退化、内容丢 IP
     const-string v2, "SillyTavern \u5c40\u57df\u7f51\u670d\u52a1"
 
-    goto :goto_title_done
-
-    :cond_title_off
-    const-string v2, "SillyTavern"
-
-    :goto_title_done
     invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setContentTitle(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
 
     move-result-object v2
@@ -120,13 +109,7 @@
 
     move-result-object v3
 
-    # [LAN关闭不显示IP] 仅在局域网开启时才追加"电脑访问:地址", 关闭时走 fallback
-    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
-
-    move-result v4
-
-    if-eqz v4, :cond_lan_fallback
-
+    # [IP] 无条件尝试显示电脑访问地址: 关闭 LAN 时服务会被显式 stopService, 不会残留通知
     # [IP兜底] 心跳广播/冷启动拉起服务时 Intent 不带 lan_url, 此处按当前网络重新解析地址,
     # 否则通知只会显示"点此返回", 看不到电脑访问地址
     iget-object v4, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
@@ -206,19 +189,8 @@
 .method public updateStatusNotification()V
     .locals 5
 
-    # [LAN总闸] LAN关闭: 停止自我刷新, 通知由onDestroy移除
-    # 注意分支方向: isLanEnabled 为 false 才 stopSelf; 为 true 必须继续刷新通知
-    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
-
-    move-result v0
-
-    if-nez v0, :cond_ticker_lan_on
-
-    invoke-virtual {p0}, Lcom/sillytavern/mobile/KeepAliveService;->stopSelf()V
-
-    return-void
-
-    :cond_ticker_lan_on
+    # [常驻通知] 不再按配置文件自我停止: 服务运行期间持续刷新通知,
+    # 停止由 Activity 显式 stopService 触发(onDestroy 会移除通知)
     :try_start_0
     invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->buildNotification()Landroid/app/Notification;
 
@@ -774,48 +746,8 @@
 .method public onStartCommand(Landroid/content/Intent;II)I
     .locals 4
 
-    # [LAN总闸] LAN关闭: 取消心跳+移除通知+自我停止, 不显示状态栏通知
-    # 注意分支方向: 为 true 必须落进 cond_lan_on 正常路径, 否则会把刚显示的通知立刻移除
-    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
-
-    move-result v0
-
-    if-nez v0, :cond_lan_on
-
-    invoke-static {p0}, Lcom/sillytavern/mobile/KeepAliveAlarmReceiver;->cancel(Landroid/content/Context;)V
-
-    # [防崩溃] startForegroundService 启动后 5 秒内必须 startForeground, 否则系统抛
-    # ForegroundServiceDidNotStartInTimeException。这里立即用两参版本 startForeground 满足约束:
-    # 三参版本传入 type 会因 manifest 未声明 foregroundServiceType(属性=0)而抛 IllegalArgumentException,
-    # 故只用两参版本(不传 type)。随后 stopForeground 移除通知, LAN 关闭时用户看不到。
-    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->buildNotification()Landroid/app/Notification;
-
-    move-result-object v1
-
-    const/16 v2, 0x3e9
-
-    :try_start_off
-    invoke-virtual {p0, v2, v1}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;)V
-    :try_end_off
-    .catchall {:try_start_off .. :try_end_off} :catchall_off
-
-    :goto_off_started
-    const/4 v0, 0x1
-
-    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/KeepAliveService;->stopForeground(I)V
-
-    invoke-virtual {p0}, Lcom/sillytavern/mobile/KeepAliveService;->stopSelf()V
-
-    const/4 v0, 0x0
-
-    return v0
-
-    :catchall_off
-    move-exception v3
-
-    goto :goto_off_started
-
-    :cond_lan_on
+    # [常驻通知] 服务只要被启动就显示通知, 不再用配置文件做二次判定:
+    # 判定读不到配置会走"停止分支", 正是通知栏消失/无 IP 的来源。启停由 Activity 显式控制。
     # [LAN地址] 从 Intent 读取访问地址并保存，供通知内容显示
     if-eqz p1, :cond_no_url
 
