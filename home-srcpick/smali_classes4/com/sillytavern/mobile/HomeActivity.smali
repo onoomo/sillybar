@@ -21876,6 +21876,11 @@
     .line 1472
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->updateKeepAliveText()V
 
+    # [LAN通知] 每次回到首页都按配置重新拉起保活服务: 服务可能被 MainActivity 销毁/系统回收,
+    # 仅 onCreate 时同步无法覆盖"回到首页通知已消失"的场景。syncLanNotify 内部按 enabled 判定,
+    # LAN 关闭时不会启动。
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->syncLanNotify()V
+
     .line 1473
     return-void
 .end method

@@ -7495,6 +7495,13 @@
 
     .line 1467
     :try_start_0
+    # [LAN通知] 局域网开启时不随 Activity 销毁停掉保活服务, 否则通知栏常驻通知会消失
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->isLanEnabled()Z
+
+    move-result v1
+
+    if-nez v1, :cond_keep_service
+
     new-instance v0, Landroid/content/Intent;
 
     const-class v1, Lcom/sillytavern/mobile/KeepAliveService;
@@ -7502,6 +7509,8 @@
     invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
 
     invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->stopService(Landroid/content/Intent;)Z
+
+    :cond_keep_service
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 

@@ -4,7 +4,7 @@
 
 
 # static fields
-.field private static final CHANNEL_ID:Ljava/lang/String; = "st_lan_keepalive_v5"
+.field private static final CHANNEL_ID:Ljava/lang/String; = "st_lan_keepalive_v6"
 
 .field private static final NOTIFY_ID:I = 0x3e9
 
@@ -73,7 +73,7 @@
     .line 63
     new-instance v1, Landroid/app/Notification$Builder;
 
-    const-string v2, "st_lan_keepalive_v5"
+    const-string v2, "st_lan_keepalive_v6"
 
     invoke-direct {v1, p0, v2}, Landroid/app/Notification$Builder;-><init>(Landroid/content/Context;Ljava/lang/String;)V
 
@@ -252,6 +252,7 @@
     .locals 4
 
     # [多路径] 首页写根目录, 酒馆内面板写 runtimeDir, 任一处 enabled 即算开启
+    # 注意: 分支方向必须为 "命中 true 才置 1", 任一文件 enabled 即返回 true
     const/4 v0, 0x0
 
     :try_start_0
@@ -261,27 +262,27 @@
 
     move-result-object v1
 
-    if-eqz v1, :cond_lan_done
+    if-nez v1, :cond_lan_done
 
     # 路径1: 根目录 lan-access.json
     invoke-direct {p0, v1}, Lcom/sillytavern/mobile/KeepAliveService;->lanEnabledAt(Ljava/io/File;)Z
 
     move-result v2
 
-    if-eqz v2, :cond_lan_on
+    if-nez v2, :cond_lan_on
 
     # 路径2: runtimeDir lan-access.json
     invoke-static {v1}, Lcom/sillytavern/mobile/RuntimePaths;->runtimeDir(Ljava/io/File;)Ljava/io/File;
 
-    move-result-object v2
+    move-result-object v1
 
-    if-eqz v2, :cond_lan_done
+    if-nez v1, :cond_lan_done
 
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/KeepAliveService;->lanEnabledAt(Ljava/io/File;)Z
+    invoke-direct {p0, v1}, Lcom/sillytavern/mobile/KeepAliveService;->lanEnabledAt(Ljava/io/File;)Z
 
     move-result v2
 
-    if-eqz v2, :cond_lan_on
+    if-nez v2, :cond_lan_on
 
     goto :cond_lan_done
 
@@ -304,10 +305,12 @@
 .method private lanEnabledAt(Ljava/io/File;)Z
     .locals 4
 
+    # [判定修复] 空格的 "enabled": true 与紧凑的 "enabled":true 都要命中,
+    # 命中任意一种即返回 true(原实现命中第一种后仍会覆盖判定结果, 导致恒为 false)
     const/4 v0, 0x0
 
     :try_start_0
-    if-eqz p1, :cond_at_done
+    if-nez p1, :cond_at_done
 
     new-instance v1, Ljava/io/File;
 
@@ -329,7 +332,7 @@
 
     move-result-object v1
 
-    if-eqz v1, :cond_at_done
+    if-nez v1, :cond_at_done
 
     const-string v3, "\"enabled\":true"
 
@@ -337,7 +340,7 @@
 
     move-result v2
 
-    if-nez v2, :cond_at_space
+    if-nez v2, :cond_at_hit
 
     const-string v3, "\"enabled\": true"
 
@@ -345,9 +348,9 @@
 
     move-result v2
 
-    :cond_at_space
-    if-eqz v2, :cond_at_done
+    if-nez v2, :cond_at_done
 
+    :cond_at_hit
     const/4 v0, 0x1
 
     :cond_at_done
@@ -437,7 +440,7 @@
     :try_start_0
     new-instance v0, Landroid/app/NotificationChannel;
 
-    const-string v1, "st_lan_keepalive_v5"
+    const-string v1, "st_lan_keepalive_v6"
 
     const-string v2, "\u5c40\u57df\u7f51\u4fdd\u6d3b"
 
