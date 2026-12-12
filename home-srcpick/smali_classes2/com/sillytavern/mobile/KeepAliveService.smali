@@ -127,6 +127,19 @@
 
     if-eqz v4, :cond_lan_fallback
 
+    # [IP兜底] 心跳广播/冷启动拉起服务时 Intent 不带 lan_url, 此处按当前网络重新解析地址,
+    # 否则通知只会显示"点此返回", 看不到电脑访问地址
+    iget-object v4, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
+
+    if-nez v4, :cond_lan_url_ready
+
+    invoke-static {p0}, Lcom/sillytavern/mobile/LanAddr;->buildUrl(Landroid/content/Context;)Ljava/lang/String;
+
+    move-result-object v4
+
+    iput-object v4, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
+
+    :cond_lan_url_ready
     iget-object v4, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
 
     if-eqz v4, :cond_lan_fallback
@@ -194,11 +207,12 @@
     .locals 5
 
     # [LAN总闸] LAN关闭: 停止自我刷新, 通知由onDestroy移除
+    # 注意分支方向: isLanEnabled 为 false 才 stopSelf; 为 true 必须继续刷新通知
     invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
 
     move-result v0
 
-    if-eqz v0, :cond_ticker_lan_on
+    if-nez v0, :cond_ticker_lan_on
 
     invoke-virtual {p0}, Lcom/sillytavern/mobile/KeepAliveService;->stopSelf()V
 
@@ -761,11 +775,12 @@
     .locals 4
 
     # [LAN总闸] LAN关闭: 取消心跳+移除通知+自我停止, 不显示状态栏通知
+    # 注意分支方向: 为 true 必须落进 cond_lan_on 正常路径, 否则会把刚显示的通知立刻移除
     invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
 
     move-result v0
 
-    if-eqz v0, :cond_lan_on
+    if-nez v0, :cond_lan_on
 
     invoke-static {p0}, Lcom/sillytavern/mobile/KeepAliveAlarmReceiver;->cancel(Landroid/content/Context;)V
 
