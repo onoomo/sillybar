@@ -325,6 +325,15 @@
     :goto_wifi_done
     nop
 
+    # [LAN保活] 安排系统级Alarm心跳, 防止vivo等ROM冻结:node进程
+    :try_start_alarm
+    invoke-static {p0}, Lcom/sillytavern/mobile/KeepAliveAlarmReceiver;->schedule(Landroid/content/Context;)V
+    :try_end_alarm
+    .catchall {:try_start_alarm .. :try_end_alarm} :catchall_alarm
+
+    :catchall_alarm
+    nop
+
     .line 40
     return-void
 .end method
@@ -406,6 +415,15 @@
 
     .line 98
     :goto_1
+    # [LAN保活] 停止时取消Alarm心跳, 避免停止后被重新唤醒
+    :try_start_alarm
+    invoke-static {p0}, Lcom/sillytavern/mobile/KeepAliveAlarmReceiver;->cancel(Landroid/content/Context;)V
+    :try_end_alarm
+    .catchall {:try_start_alarm .. :try_end_alarm} :catchall_alarm
+
+    :catchall_alarm
+    nop
+
     invoke-super {p0}, Landroid/app/Service;->onDestroy()V
 
     .line 99
