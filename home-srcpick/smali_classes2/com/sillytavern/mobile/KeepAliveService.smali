@@ -12,6 +12,9 @@
 # instance fields
 .field private wakeLock:Landroid/os/PowerManager$WakeLock;
 
+# [LAN保活] WiFi锁: 屏幕熄灭后防止系统休眠WiFi导致局域网网页断连
+.field private wifiLock:Landroid/net/wifi/WifiManager$WifiLock;
+
 .field private lanUrl:Ljava/lang/String;
 
 
@@ -278,6 +281,50 @@
     :goto_0
     nop
 
+    # [LAN保活] 申请WiFi锁(高性能模式), 屏幕熄灭后保持WiFi不断开
+    :try_start_wifi
+    const-string v0, "wifi"
+
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/KeepAliveService;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/net/wifi/WifiManager;
+
+    if-eqz v0, :cond_wifi_done
+
+    const-string v1, "SillyTavern::LanWifi"
+
+    const/4 v2, 0x3
+
+    invoke-virtual {v0, v2, v1}, Landroid/net/wifi/WifiManager;->createWifiLock(ILjava/lang/String;)Landroid/net/wifi/WifiManager$WifiLock;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wifiLock:Landroid/net/wifi/WifiManager$WifiLock;
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wifiLock:Landroid/net/wifi/WifiManager$WifiLock;
+
+    const/4 v1, 0x0
+
+    invoke-virtual {v0, v1}, Landroid/net/wifi/WifiManager$WifiLock;->setReferenceCounted(Z)V
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wifiLock:Landroid/net/wifi/WifiManager$WifiLock;
+
+    invoke-virtual {v0}, Landroid/net/wifi/WifiManager$WifiLock;->acquire()V
+
+    :cond_wifi_done
+    :try_end_wifi
+    .catchall {:try_start_wifi .. :try_end_wifi} :catchall_wifi
+
+    goto :goto_wifi_done
+
+    :catchall_wifi
+    move-exception v0
+
+    :goto_wifi_done
+    nop
+
     .line 40
     return-void
 .end method
@@ -313,6 +360,35 @@
 
     :cond_0
     :goto_0
+    nop
+
+    # [LAN保活] 释放WiFi锁
+    :try_start_wifi
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wifiLock:Landroid/net/wifi/WifiManager$WifiLock;
+
+    if-eqz v0, :cond_wifi_done
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wifiLock:Landroid/net/wifi/WifiManager$WifiLock;
+
+    invoke-virtual {v0}, Landroid/net/wifi/WifiManager$WifiLock;->isHeld()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_wifi_done
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/KeepAliveService;->wifiLock:Landroid/net/wifi/WifiManager$WifiLock;
+
+    invoke-virtual {v0}, Landroid/net/wifi/WifiManager$WifiLock;->release()V
+    :try_end_wifi
+    .catchall {:try_start_wifi .. :try_end_wifi} :catchall_wifi
+
+    :cond_wifi_done
+    goto :goto_wifi_done
+
+    :catchall_wifi
+    move-exception v0
+
+    :goto_wifi_done
     nop
 
     .line 97
