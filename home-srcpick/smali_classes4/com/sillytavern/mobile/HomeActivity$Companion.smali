@@ -89,7 +89,7 @@
     invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$setSHEET_BG$cp(I)V
 
     .line 59
-    const v0, -0xededee
+    const v0, -0x1000000
 
     invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$setBG$cp(I)V
 

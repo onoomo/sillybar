@@ -337,6 +337,10 @@
 
 .field private enterHint:Landroid/widget/TextView;
 
+.field private envCard:Landroid/widget/LinearLayout;
+
+.field private envCollapsed:Z
+
 .field private envCurrentText:Landroid/widget/TextView;
 
 .field private envDescText:Landroid/widget/TextView;
@@ -1430,6 +1434,18 @@
     move-result-object v0
 
     return-object v0
+.end method
+
+.method public static final synthetic access$memoryMb(Lcom/sillytavern/mobile/HomeActivity;)J
+    .locals 1
+    .param p0, "$this"    # Lcom/sillytavern/mobile/HomeActivity;
+
+    .line 41
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->memoryMb()J
+
+    move-result-wide v0
+
+    return-wide v0
 .end method
 
 .method public static final synthetic access$saveDownloadSource(Lcom/sillytavern/mobile/HomeActivity;I)V
@@ -3504,7 +3520,10 @@
     .line 1483
     const/4 v1, 0x0
 
-    invoke-direct {p0, p1, v1}, Lcom/sillytavern/mobile/HomeActivity;->row(Landroid/widget/LinearLayout;I)Landroid/widget/LinearLayout;
+    # [修复间距] 卡片顶部留 14dp, 避免与"简单设置"卡片紧贴
+    const/16 v2, 0xe
+
+    invoke-direct {p0, p1, v2}, Lcom/sillytavern/mobile/HomeActivity;->row(Landroid/widget/LinearLayout;I)Landroid/widget/LinearLayout;
 
     move-result-object v2
 
@@ -3761,9 +3780,7 @@
     .line 1511
     iput-object v5, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedBody:Landroid/widget/LinearLayout;
 
-    # LAN / 后台运行 / Foxium维护 收进"高级"折叠体内
-    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildLanSection(Landroid/widget/LinearLayout;)V
-
+    # 后台运行 / Foxium维护 收进"高级"折叠体内 (局域网已移出至简单设置上方)
     invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildBackgroundSection(Landroid/widget/LinearLayout;)V
 
     invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildFoxSection(Landroid/widget/LinearLayout;)V
@@ -4462,6 +4479,301 @@
     return-void
 .end method
 
+# ================= [新增] 进入酒馆下方: 重启 / 停止 两个并排按钮 =================
+.method private final buildRuntimeButtons(Landroid/widget/LinearLayout;)V
+    .locals 6
+    .param p1, "root"    # Landroid/widget/LinearLayout;
+
+    # 横向容器
+    new-instance v0, Landroid/widget/LinearLayout;
+    move-object v1, p0
+    check-cast v1, Landroid/content/Context;
+    invoke-direct {v0, v1}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    const/4 v1, 0x0
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    # 容器加入 root：match_parent x wrap_content, topMargin 10dp
+    const/4 v1, -0x1
+    const/4 v2, -0x2
+    const/16 v3, 0xa
+    invoke-direct {p0, v1, v2, v3}, Lcom/sillytavern/mobile/HomeActivity;->lp(III)Landroid/widget/LinearLayout$LayoutParams;
+    move-result-object v1
+    check-cast v1, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {p1, v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # ---------- 重启按钮 ----------
+    new-instance v1, Landroid/widget/Button;
+    move-object v2, p0
+    check-cast v2, Landroid/content/Context;
+    invoke-direct {v1, v2}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+
+    const-string v2, "\u91cd\u542f"
+    check-cast v2, Ljava/lang/CharSequence;
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v2, 0x0
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setAllCaps(Z)V
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setStateListAnimator(Landroid/animation/StateListAnimator;)V
+    const/4 v2, 0x0
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setElevation(F)V
+
+    const/high16 v2, 0x41880000    # 16.0f
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextSize(F)V
+
+    sget v2, Lcom/sillytavern/mobile/HomeActivity;->ACCENT:I
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextColor(I)V
+
+    const-string v2, "sans-serif-medium"
+    const/4 v3, 0x1
+    invoke-static {v2, v3}, Landroid/graphics/Typeface;->create(Ljava/lang/String;I)Landroid/graphics/Typeface;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
+
+    sget v2, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    sget v3, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+    const/high16 v4, 0x41600000    # 14.0f
+    invoke-direct {p0, v2, v3, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    new-instance v2, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda90;
+    invoke-direct {v2, p0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda90;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    # 重启按钮 lp: width=0, height=48dp, weight=1
+    const/4 v2, 0x0
+    const/high16 v3, 0x42500000    # 52.0f
+    invoke-direct {p0, v3}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v3
+    new-instance v4, Landroid/widget/LinearLayout$LayoutParams;
+    invoke-direct {v4, v2, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/high16 v5, 0x3f800000    # 1.0f
+    iput v5, v4, Landroid/widget/LinearLayout$LayoutParams;->weight:F
+    const/16 v5, 0x6
+    const/4 v2, 0x0
+    invoke-virtual {v4, v2, v2, v2, v5}, Landroid/widget/LinearLayout$LayoutParams;->setMargins(IIII)V
+    move-object v2, v4
+    check-cast v2, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {v0, v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # ---------- 停止按钮 ----------
+    new-instance v1, Landroid/widget/Button;
+    move-object v2, p0
+    check-cast v2, Landroid/content/Context;
+    invoke-direct {v1, v2}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+
+    const-string v2, "\u505c\u6b62"
+    check-cast v2, Ljava/lang/CharSequence;
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v2, 0x0
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setAllCaps(Z)V
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setStateListAnimator(Landroid/animation/StateListAnimator;)V
+    const/4 v2, 0x0
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setElevation(F)V
+
+    const/high16 v2, 0x41880000    # 16.0f
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextSize(F)V
+
+    sget v2, Lcom/sillytavern/mobile/HomeActivity;->ACCENT:I
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextColor(I)V
+
+    const-string v2, "sans-serif-medium"
+    const/4 v3, 0x1
+    invoke-static {v2, v3}, Landroid/graphics/Typeface;->create(Ljava/lang/String;I)Landroid/graphics/Typeface;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
+
+    sget v2, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    sget v3, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+    const/high16 v4, 0x41600000    # 14.0f
+    invoke-direct {p0, v2, v3, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    new-instance v2, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda91;
+    invoke-direct {v2, p0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda91;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    # 停止按钮 lp: width=0, height=48dp, weight=1
+    const/4 v2, 0x0
+    const/high16 v3, 0x42500000    # 52.0f
+    invoke-direct {p0, v3}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v3
+    new-instance v4, Landroid/widget/LinearLayout$LayoutParams;
+    invoke-direct {v4, v2, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/high16 v5, 0x3f800000    # 1.0f
+    iput v5, v4, Landroid/widget/LinearLayout$LayoutParams;->weight:F
+    const/16 v5, 0x6
+    const/4 v2, 0x0
+    invoke-virtual {v4, v2, v2, v2, v5}, Landroid/widget/LinearLayout$LayoutParams;->setMargins(IIII)V
+    move-object v2, v4
+    check-cast v2, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {v0, v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    return-void
+.end method
+
+# 停止服务：写 stopped 标记 + 发 STOP_NODE 广播杀进程 + 更新 UI
+.method public final stopRuntime()V
+    .locals 8
+
+    # [显示许可] 停止 = 撤销上屏凭据，避免 :node 残留实例再次上屏
+        new-instance v5, Ljava/io/File;
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v6
+
+    const-string v7, "tavern_show.flag"
+
+    invoke-direct {v5, v6, v7}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v5}, Ljava/io/File;->delete()Z
+
+    # 写 runtime_stopped.txt
+    :try_start_0
+    new-instance v0, Ljava/io/File;
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+    move-result-object v1
+    const-string v2, "runtime_stopped.txt"
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    const-string v1, "1"
+    const/4 v2, 0x2
+    const/4 v3, 0x0
+    invoke-static {v0, v1, v3, v2, v3}, Lkotlin/io/FilesKt;->writeText$default(Ljava/io/File;Ljava/lang/String;Ljava/nio/charset/Charset;ILjava/lang/Object;)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    goto :goto_0
+    :catchall_0
+    move-exception v0
+    :goto_0
+
+    # 发 STOP_NODE 广播
+    :try_start_1
+    new-instance v0, Landroid/content/Intent;
+    const-string v1, "com.sillytavern.mobile.STOP_NODE"
+    invoke-direct {v0, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getPackageName()Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->sendBroadcast(Landroid/content/Intent;)V
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_1
+    goto :goto_1
+    :catchall_1
+    move-exception v0
+    :goto_1
+
+    const-string v0, "\u670d\u52a1\u5df2\u505c\u6b62"
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+
+    # 停掉后台启动轮询/计时器, 防止把状态栏改回"已就绪"
+    const/4 v0, 0x0
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->bootPolling:Z
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->bootTickerRunning:Z
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->serverReady:Z
+
+    # 状态点变灰(MUTED)
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->statusDot:Landroid/view/View;
+    if-eqz v0, :cond_stop_dot
+    sget v1, Lcom/sillytavern/mobile/HomeActivity;->MUTED:I
+    const/4 v2, 0x0
+    const/high16 v3, 0x40a00000    # 5.0f
+    invoke-direct {p0, v1, v2, v3}, Lcom/sillytavern/mobile/HomeActivity;->shape(IIF)Landroid/graphics/drawable/GradientDrawable;
+    move-result-object v1
+    check-cast v1, Landroid/graphics/drawable/Drawable;
+    invoke-virtual {v0, v1}, Landroid/view/View;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    :cond_stop_dot
+
+    # 标题: 已停止酒馆程序
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->statusTitle:Landroid/widget/TextView;
+    if-eqz v0, :cond_stop_title
+    const-string v1, "\u5df2\u505c\u6b62\u9152\u9986\u7a0b\u5e8f"
+    check-cast v1, Ljava/lang/CharSequence;
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :cond_stop_title
+
+    # 详情: 点重启或点进入酒馆重新启动
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->statusDetail:Landroid/widget/TextView;
+    if-eqz v0, :cond_stop_detail
+    const-string v1, "\u70b9\u4e0b\u65b9\u300c\u91cd\u542f\u300d\u6216\u300c\u8fdb\u5165\u9152\u9986\u300d\u91cd\u65b0\u542f\u52a8"
+    check-cast v1, Ljava/lang/CharSequence;
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :cond_stop_detail
+
+    # 进入按钮文案复位
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->enterBtn:Landroid/widget/Button;
+    if-eqz v0, :cond_stop_btn
+    const-string v1, "\u8fdb\u5165\u9152\u9986"
+    check-cast v1, Ljava/lang/CharSequence;
+    invoke-virtual {v0, v1}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+    :cond_stop_btn
+
+    # 隐藏进度文字
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->statusProgress:Landroid/widget/TextView;
+    if-eqz v0, :cond_stop_prog
+    const/16 v1, 0x8
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setVisibility(I)V
+    :cond_stop_prog
+
+    # 刷新环境卡片徽章为已停止
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->refreshVariantCard()V
+    return-void
+.end method
+
+# 重启服务：删 stopped 标记 + 发 STOP_NODE + 延迟后重新启动
+.method public final restartRuntime()V
+    .locals 4
+
+    # 删除 runtime_stopped.txt
+    :try_start_0
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->getStoppedMark()Ljava/io/File;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/io/File;->delete()Z
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    goto :goto_0
+    :catchall_0
+    move-exception v0
+    :goto_0
+
+    # [修复运行中重启闪一下] 恢复 STOP_NODE 广播杀掉运行中的旧 :node 进程。
+    # NodeStopReceiver 现为动态注册(进程死则随进程注销)，广播不会拉起已死进程：
+    # 停止后重启时 :node 已死、广播无人接收(无害)；运行中重启时杀掉旧进程，
+    # 避免旧 MainActivity/服务与新启动的实例竞争导致透明窗口闪一下。
+    :try_start_1
+    new-instance v0, Landroid/content/Intent;
+    const-string v1, "com.sillytavern.mobile.STOP_NODE"
+    invoke-direct {v0, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getPackageName()Ljava/lang/String;
+    move-result-object v1
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->sendBroadcast(Landroid/content/Intent;)V
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_1
+    goto :goto_1
+    :catchall_1
+    move-exception v0
+    :goto_1
+
+    # 重置启动标记，允许重新启动
+    const/4 v0, 0x0
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->runtimeLaunched:Z
+
+    # 600ms 后重新启动服务
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->ui:Landroid/os/Handler;
+    new-instance v1, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda92;
+    invoke-direct {v1, p0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda92;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    const-wide/16 v2, 0x258
+    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    const-string v0, "\u6b63\u5728\u91cd\u542f\u670d\u52a1..."
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+    return-void
+.end method
+
 .method private static final buildEnter$lambda$12(Lcom/sillytavern/mobile/HomeActivity;Landroid/view/View;)V
     .locals 1
     .param p0, "this$0"    # Lcom/sillytavern/mobile/HomeActivity;
@@ -4630,6 +4942,9 @@
 
     invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
 
+    # 保存卡片引用, 供折叠时切换详情区可见性
+    iput-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->envCard:Landroid/widget/LinearLayout;
+
     .line 294
     const/4 v2, 0x0
 
@@ -4639,6 +4954,14 @@
 
     .line 295
     .local v3, "head":Landroid/widget/LinearLayout;
+
+    # 点击标题行折叠/展开运行环境卡片
+    const/4 v12, 0x1
+    invoke-virtual {v3, v12}, Landroid/widget/LinearLayout;->setClickable(Z)V
+    new-instance v12, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda93;
+    invoke-direct {v12, p0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda93;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    invoke-virtual {v3, v12}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
     move-object v4, v3
 
     check-cast v4, Landroid/view/ViewGroup;
@@ -4934,7 +5257,78 @@
     .line 330
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->refreshVariantCard()V
 
+    # 恢复持久化的折叠状态
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyEnvCollapsed()V
+
     .line 331
+    return-void
+.end method
+
+# 点击标题行: 折叠/展开运行环境卡片详情区(保留 head 那一条), 并持久化到 prefs
+.method public final toggleEnvCard()V
+    .locals 3
+
+    # 翻转折叠状态
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->envCollapsed:Z
+    xor-int/lit8 v0, v0, 0x1
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->envCollapsed:Z
+
+    # 持久化到 prefs
+    iget-object v1, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+    if-eqz v1, :cond_saved
+    invoke-interface {v1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    if-eqz v1, :cond_saved
+    const-string v2, "env_card_collapsed"
+    invoke-interface {v1, v2, v0}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    if-eqz v1, :cond_saved
+    invoke-interface {v1}, Landroid/content/SharedPreferences$Editor;->apply()V
+    :cond_saved
+
+    # 应用可见性
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyEnvCollapsed()V
+    return-void
+.end method
+
+# 读取 prefs 中的折叠状态并应用到卡片详情区(跳过 head)
+.method private final applyEnvCollapsed()V
+    .locals 8
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->envCard:Landroid/widget/LinearLayout;
+    if-eqz v0, :cond_ret
+
+    # 读取持久化状态 (默认展开)
+    const/4 v1, 0x0
+    iget-object v2, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+    if-eqz v2, :cond_read
+    const-string v3, "env_card_collapsed"
+    invoke-interface {v2, v3, v1}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+    move-result v1
+    :cond_read
+    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->envCollapsed:Z
+
+    # 折叠=GONE(8), 展开=VISIBLE(0)
+    const/4 v4, 0x0
+    if-eqz v1, :cond_apply
+    const/16 v4, 0x8
+    :cond_apply
+
+    # 遍历子 View, 跳过 index 0 (head)
+    invoke-virtual {v0}, Landroid/widget/LinearLayout;->getChildCount()I
+    move-result v5
+    const/4 v7, 0x1
+    :cond_loop
+    if-ge v7, v5, :cond_ret
+    invoke-virtual {v0, v7}, Landroid/widget/LinearLayout;->getChildAt(I)Landroid/view/View;
+    move-result-object v6
+    if-eqz v6, :cond_next
+    invoke-virtual {v6, v4}, Landroid/view/View;->setVisibility(I)V
+    :cond_next
+    add-int/lit8 v7, v7, 0x1
+    goto :cond_loop
+
+    :cond_ret
     return-void
 .end method
 
@@ -5137,7 +5531,10 @@
     # toggle 行
     const/4 v1, 0x0
 
-    invoke-direct {p0, p1, v1}, Lcom/sillytavern/mobile/HomeActivity;->row(Landroid/widget/LinearLayout;I)Landroid/widget/LinearLayout;
+    # [修复间距] 卡片顶部留 14dp, 避免与"进入酒馆"按钮紧贴
+    const/16 v2, 0xe
+
+    invoke-direct {p0, p1, v2}, Lcom/sillytavern/mobile/HomeActivity;->row(Landroid/widget/LinearLayout;I)Landroid/widget/LinearLayout;
 
     move-result-object v2
 
@@ -5324,6 +5721,15 @@
     .line 1597
     .local v1, "c":Landroid/widget/LinearLayout;
     invoke-direct {p0, v1}, Lcom/sillytavern/mobile/HomeActivity;->toggleAutoLoadSwitch(Landroid/widget/LinearLayout;)V
+
+    .line 1597
+    const-string v2, "\u542f\u52a8\u540e\u81ea\u52a8\u8fdb\u5165\u9152\u9986"
+
+    const-string v3, "auto_enter_v2"
+
+    const/4 v4, 0x0
+
+    invoke-direct {p0, v1, v2, v3, v4}, Lcom/sillytavern/mobile/HomeActivity;->togglePref(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;Z)V
 
     .line 1598
     invoke-direct {p0, v1}, Lcom/sillytavern/mobile/HomeActivity;->toggleHomeTheme(Landroid/widget/LinearLayout;)V
@@ -6566,12 +6972,16 @@
 .end method
 
 .method private final doOpenTavern()V
-    .locals 4
+    .locals 10
 
     .line 934
     const/4 v0, 0x1
 
     iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->tavernEverLaunched:Z
+
+    # [竞态修复] 标记运行时已启动：避免 300ms 后的延迟预热再清一次显示许可，
+    # 把刚上屏的酒馆又藏回去（表现为"点了进入又闪回首页"）。
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->runtimeLaunched:Z
 
     .line 938
     :try_start_0
@@ -6612,6 +7022,32 @@
 
     .line 940
     :goto_1
+    nop
+
+    # ===== [显示许可] 用户主动进入 / 开关自动进入 =====
+    # 创建 tavern_show.flag：这是 :node 进程唯一的上屏凭据。
+    # 必须在 startActivity(MainActivity) 之前落地，保证 onNewIntent/onResume/onPageFinished
+    # 任一路径采样到的都是"允许显示"。
+    :try_start_show_perm
+    new-instance v7, Ljava/io/File;
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v8
+
+    const-string v9, "tavern_show.flag"
+
+    invoke-direct {v7, v8, v9}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v7}, Ljava/io/File;->createNewFile()Z
+    :try_end_show_perm
+    .catchall {:try_start_show_perm .. :try_end_show_perm} :catchall_show_perm
+    goto :goto_show_perm
+
+    :catchall_show_perm
+    move-exception v7
+
+    :goto_show_perm
     nop
 
     .line 941
@@ -8314,8 +8750,16 @@
 
     .line 2382
     .local v0, "t":Landroid/widget/TextView;
-    # is this the "高级" heading? (uses native folding, keep plain title)
+    # plain title (no chevron) for "高级" (native folding) and "局域网访问 (LAN)" (fold removed)
     const-string v6, "\u9ad8\u7ea7"
+
+    invoke-virtual {p2, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v6
+
+    if-nez v6, :cond_plain_title
+
+    const-string v6, "\u5c40\u57df\u7f51\u8bbf\u95ee (LAN)"
 
     invoke-virtual {p2, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
@@ -8356,6 +8800,14 @@
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
     :cond_after_title
+    # [去掉文字] 局域网访问 (LAN) 标题清空文字但保留占位与 SECTION_HEADER tag
+    const-string v7, "\u5c40\u57df\u7f51\u8bbf\u95ee (LAN)"
+    invoke-virtual {p2, v7}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v7
+    if-eqz v7, :cond_lan_text_done
+    const-string v7, ""
+    invoke-virtual {v0, v7}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    :cond_lan_text_done
     .line 2383
     const/high16 v1, 0x40800000    # 4.0f
 
@@ -8384,8 +8836,16 @@
 
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTag(Ljava/lang/Object;)V
 
-    # skip binding SectionFold for "高级" (uses native advanced folding)
+    # skip binding SectionFold for "高级" (native folding) and "局域网访问 (LAN)" (fold removed)
     const-string v1, "\u9ad8\u7ea7"
+
+    invoke-virtual {p2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_skip_fold
+
+    const-string v1, "\u5c40\u57df\u7f51\u8bbf\u95ee (LAN)"
 
     invoke-virtual {p2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
@@ -10436,7 +10896,7 @@
 .end method
 
 .method private final launchRuntimeBackground()V
-    .locals 5
+    .locals 8
 
     .line 1031
     iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->runtimeLaunched:Z
@@ -10450,6 +10910,22 @@
     const/4 v0, 0x1
 
     iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->runtimeLaunched:Z
+
+    # ===== [显示许可] 预热/后台启动：撤销上屏凭据 =====
+    # 只有真正发生"后台启动"时才清；重复调用(守卫命中)不会清掉用户刚创建的许可。
+    # 注：不得占用 v0 —— 它在本方法后续作为 boolean 传给 putExtra("silent_boot")/iput-boolean
+    new-instance v5, Ljava/io/File;
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v6
+
+    const-string v7, "tavern_show.flag"
+
+    invoke-direct {v5, v6, v7}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v5}, Ljava/io/File;->delete()Z
+    nop
 
     .line 1038
     :try_start_0
@@ -10898,7 +11374,7 @@
 
     move-result v1
 
-    const-string v2, "\u670d\u52a1\u5df2\u505c\u6b62"
+    const-string v2, "\u5df2\u505c\u6b62\u9152\u9986\u7a0b\u5e8f"
 
     const-string v3, "\u8fdb\u5165\u9152\u9986"
 
@@ -11313,11 +11789,25 @@
     :cond_1c
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->refreshVariantCard()V
 
-    # 冷启动优化: 环境就绪但服务未启动时, App打开即自动后台启动, 首页显示"冷启动·请稍后"
+    # [启动后自动进入酒馆] 每次冷启动重置"已自动进入"一次性标记，
+    # 让本次冷启动能按当前开关状态重新判断；自动进入由主进程轮询器在服务就绪时驱动。
+    new-instance v7, Ljava/io/File;
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v8
+
+    const-string v0, "auto_entered.flag"
+
+    invoke-direct {v7, v8, v0}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v7}, Ljava/io/File;->delete()Z
+
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->launchRuntimeBackground()V
 
     .line 1022
     return-void
+
 .end method
 
 .method private static final maybeAutoStart$lambda$13(Lcom/sillytavern/mobile/HomeActivity;)V
@@ -15742,7 +16232,7 @@
 .end method
 
 .method private final restartForSwitch()V
-    .locals 4
+    .locals 7
 
     .line 735
     iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->restartScheduled:Z
@@ -15756,6 +16246,20 @@
     const/4 v0, 0x1
 
     iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->restartScheduled:Z
+
+    # [显示许可] 切换版本重启：撤销上屏凭据，重启后先停在首页
+        new-instance v4, Ljava/io/File;
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v5
+
+    const-string v6, "tavern_show.flag"
+
+    invoke-direct {v4, v5, v6}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v4}, Ljava/io/File;->delete()Z
+    nop
 
     .line 737
     iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->ui:Landroid/os/Handler;
@@ -20794,7 +21298,7 @@
 .end method
 
 .method protected onCreate(Landroid/os/Bundle;)V
-    .locals 8
+    .locals 11
     .param p1, "savedInstanceState"    # Landroid/os/Bundle;
 
     .line 128
@@ -21006,6 +21510,12 @@
     .line 168
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildEnter(Landroid/widget/LinearLayout;)V
 
+    # [新增] 进入酒馆下方的 重启/停止 并排按钮
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildRuntimeButtons(Landroid/widget/LinearLayout;)V
+
+    # [调整] 局域网设置从"高级"移出, 置于"简单设置"上方
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildLanSection(Landroid/widget/LinearLayout;)V
+
     .line 170
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildSimpleSettingsSection(Landroid/widget/LinearLayout;)V
 
@@ -21031,6 +21541,23 @@
 
     .line 183
     :cond_2
+
+    # [显示许可] 首页每次创建（冷启动 / 进程重建 / 任务恢复）都撤销上屏凭据：
+    # 只有真正"点进入酒馆"或"开关开启自动进入"才重新创建它，
+    # 因此"没点进入"永远停在首页，不会被 :node 残留状态带进酒馆。
+        new-instance v8, Ljava/io/File;
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v9
+
+    const-string v10, "tavern_show.flag"
+
+    invoke-direct {v8, v9, v10}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v8}, Ljava/io/File;->delete()Z
+    nop
+
     return-void
 .end method
 

@@ -9,10 +9,16 @@
         <item name="android:scrollbarSize">7dp</item>
         <item name="android:scrollbarThumbVertical">@drawable/scrollbar_thumb</item>
         <item name="android:scrollbarStyle">insideOverlay</item>
+        <!-- [消除闪屏] Android 12+ 系统启动画面透明化：避免冷启动闪 launcher 圆形图标与黑屏 -->
+        <item name="android:windowSplashScreenBackground">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_transparent</item>
+        <item name="android:windowSplashScreenBehavior">default</item>
     </style>
     <style name="TransparentTheme" parent="@style/AppTheme">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowIsTranslucent">true</item>
+        <!-- [消除后台启动闪一下] 禁用窗口转场动画：后台拉起透明MainActivity时不再有淡入淡出，底层首页不闪动 -->
+        <item name="android:windowAnimationStyle">@null</item>
     </style>
     <style name="PrettyDialog" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:windowBackground">@drawable/dialog_bg</item>

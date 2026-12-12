@@ -9,6 +9,13 @@ out/
 signing/*.jks
 signing/*.keystore
 
+# apktool 反编译/重打包中间产物（CI 从 smali 源码重新生成，勿入库）
+home-srcpick/build/
+
+# 本地调试备份与日志
+backup-pre-*/
+logs/
+
 # 本地缓存
 __pycache__/
 *.pyc

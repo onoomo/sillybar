@@ -2,5 +2,5 @@
 <resources>
     <color name="bg">#ff121218</color>
     <color name="ic_launcher_background">#ff2b2b36</color>
-    <color name="window_bg">#ff121218</color>
+    <color name="window_bg">#ff000000</color>
 </resources>

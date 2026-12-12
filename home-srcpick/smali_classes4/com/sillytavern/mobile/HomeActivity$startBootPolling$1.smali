@@ -258,40 +258,9 @@
 
     if-eqz v3, :cond_9
 
-    goto :cond_8
-
-    cmp-long v5, v9, v6
-
-    if-lez v5, :cond_8
-
-    new-instance v5, Ljava/lang/StringBuilder;
-
-    invoke-direct {v5}, Ljava/lang/StringBuilder;-><init>()V
-
-    const-string v6, "\u8fd0\u884c\u4e2d\uff08\u542f\u52a8\u7528\u65f6 "
-
-    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v5
-
-    invoke-virtual {v5, v9, v10}, Ljava/lang/StringBuilder;->append(J)Ljava/lang/StringBuilder;
-
-    move-result-object v5
-
-    const-string v6, " ms\uff09"
-
-    invoke-virtual {v5, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v5
-
-    invoke-virtual {v5}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v5
-
-    goto :goto_2
-
-    :cond_8
-    const-string v5, "\u5df2\u5c31\u7eea \u00b7 \u70b9\u8fdb\u5165\u542f\u52a8"
+    # [准备中] 服务就绪瞬间先显示「准备中」，由 ReadyDelay 轮询内存判定稳定后
+    # 切换为「已就绪 · 点进入启动」（连续 3 次波动<=3MB；10 秒超时兜底）
+    const-string v5, "\u51c6\u5907\u4e2d"
 
     :goto_2
     check-cast v5, Ljava/lang/CharSequence;
@@ -308,7 +277,12 @@
 
     if-eqz v3, :cond_a
 
-    const-string v5, "\u670d\u52a1\u5df2\u5c31\u7eea\uff0c\u70b9\u4e0b\u65b9\u300c\u8fdb\u5165\u9152\u9986\u300d\u6253\u5f00"
+    # [准备中] 详情显示运行时数据：已运行 X 分钟 · 内存 X MB / 上限 X MB
+    iget-object v11, v0, Lcom/sillytavern/mobile/HomeActivity$startBootPolling$1;->this$0:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-static {v11, v1}, Lcom/sillytavern/mobile/HomeActivity;->access$runtimeDetail(Lcom/sillytavern/mobile/HomeActivity;Lorg/json/JSONObject;)Ljava/lang/String;
+
+    move-result-object v5
 
     check-cast v5, Ljava/lang/CharSequence;
 
@@ -324,24 +298,97 @@
 
     if-eqz v3, :cond_b
 
+    # [准备中] 按钮禁用并提示（不得改 v4：backendReady 需保持原值供外层恢复）
+    const-string v8, "\u8fdb\u5165\u9152\u9986\uff08\u51c6\u5907\u4e2d\uff09"
+
     check-cast v8, Ljava/lang/CharSequence;
 
     invoke-virtual {v3, v8}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
 
-    const/4 v4, 0x1
+    const/4 v11, 0x0
 
-    invoke-virtual {v3, v4}, Landroid/widget/Button;->setEnabled(Z)V
+    invoke-virtual {v3, v11}, Landroid/widget/Button;->setEnabled(Z)V
 
     .line 1142
     :cond_b
     iget-object v3, v0, Lcom/sillytavern/mobile/HomeActivity$startBootPolling$1;->this$0:Lcom/sillytavern/mobile/HomeActivity;
 
-    invoke-static {v3}, Lcom/sillytavern/mobile/HomeActivity;->access$bringHomeToFront(Lcom/sillytavern/mobile/HomeActivity;)V
+    # ===== [自动进入酒馆] 服务就绪时由主进程读开关决定是否自动进入（确定性触发）=====
+    invoke-static {v3}, Lcom/sillytavern/mobile/HomeActivity;->access$getPrefs$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/content/SharedPreferences;
+
+    move-result-object v11
+
+    if-eqz v11, :cond_auto_enter_done
+
+    const-string v12, "auto_enter_v2"
+
+    const/4 v13, 0x0
+
+    invoke-interface {v11, v12, v13}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+
+    move-result v11
+
+    if-eqz v11, :cond_auto_enter_done
+
+    # 一次性标记，避免重复拉起
+    new-instance v11, Ljava/io/File;
+
+    invoke-virtual {v3}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v12
+
+    const-string v13, "auto_entered.flag"
+
+    invoke-direct {v11, v12, v13}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v11}, Ljava/io/File;->isFile()Z
+
+    move-result v12
+
+    if-nez v12, :cond_auto_enter_done
+
+    :try_start_auto_enter
+    const-string v12, "1"
+
+    const/4 v14, 0x0
+
+    const/4 v13, 0x2
+
+    invoke-static {v11, v12, v14, v13, v14}, Lkotlin/io/FilesKt;->writeText$default(Ljava/io/File;Ljava/lang/String;Ljava/nio/charset/Charset;ILjava/lang/Object;)V
+    :try_end_auto_enter
+    .catchall {:try_start_auto_enter .. :try_end_auto_enter} :catchall_auto_enter
+
+    goto :cond_auto_enter_do
+
+    :catchall_auto_enter
+    move-exception v11
+
+    :cond_auto_enter_do
+    invoke-static {v3}, Lcom/sillytavern/mobile/HomeActivity;->access$doOpenTavern(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    :cond_auto_enter_done
+    # ===== 自动进入逻辑结束 =====
+    nop    # [消除冷启动闪屏] 后台状态变化不再把首页重新拉到前台
 
     .line 1143
     iget-object v3, v0, Lcom/sillytavern/mobile/HomeActivity$startBootPolling$1;->this$0:Lcom/sillytavern/mobile/HomeActivity;
 
     invoke-static {v3, v1}, Lcom/sillytavern/mobile/HomeActivity;->access$startRuntimeTicker(Lcom/sillytavern/mobile/HomeActivity;Lorg/json/JSONObject;)V
+
+    # [准备中→已就绪] 由 ReadyDelay 周期采样内存，判定稳定后解除「准备中」并恢复按钮
+    invoke-static {v3}, Lcom/sillytavern/mobile/HomeActivity;->access$getBootHandler$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/os/Handler;
+
+    move-result-object v11
+
+    new-instance v12, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;
+
+    invoke-direct {v12, v3, v1}, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;-><init>(Lcom/sillytavern/mobile/HomeActivity;Lorg/json/JSONObject;)V
+
+    check-cast v12, Ljava/lang/Runnable;
+
+    const-wide/16 v13, 0x1f4
+
+    invoke-virtual {v11, v12, v13, v14}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
     move-object/from16 v17, v1
 
@@ -496,7 +543,7 @@
     .line 1173
     iget-object v5, v0, Lcom/sillytavern/mobile/HomeActivity$startBootPolling$1;->this$0:Lcom/sillytavern/mobile/HomeActivity;
 
-    invoke-static {v5}, Lcom/sillytavern/mobile/HomeActivity;->access$bringHomeToFront(Lcom/sillytavern/mobile/HomeActivity;)V
+    nop    # [消除冷启动闪屏] 后台状态变化不再把首页重新拉到前台
 
     move-object/from16 v17, v1
 
@@ -605,7 +652,7 @@
     :cond_18
     iget-object v5, v0, Lcom/sillytavern/mobile/HomeActivity$startBootPolling$1;->this$0:Lcom/sillytavern/mobile/HomeActivity;
 
-    invoke-static {v5}, Lcom/sillytavern/mobile/HomeActivity;->access$bringHomeToFront(Lcom/sillytavern/mobile/HomeActivity;)V
+    nop    # [消除冷启动闪屏] 后台状态变化不再把首页重新拉到前台
 
     .line 1183
     iget-object v5, v0, Lcom/sillytavern/mobile/HomeActivity$startBootPolling$1;->this$0:Lcom/sillytavern/mobile/HomeActivity;

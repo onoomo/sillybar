@@ -35,63 +35,15 @@
 .method public onPageFinished(Landroid/webkit/WebView;Ljava/lang/String;)V
     .locals 3
 
-    new-instance v0, Ljava/io/File;
-
-    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
-
-    invoke-virtual {v1}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
-
-    move-result-object v1
-
-    const-string v2, "silent_boot.flag"
-
-    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
-
-    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
-
-    move-result v0
-
-    if-nez v0, :cond_0
-
-    return-void
-
-    :cond_0
-    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
-
-    invoke-static {v1}, Lcom/sillytavern/mobile/MainActivity;->access$1900(Lcom/sillytavern/mobile/MainActivity;)Z
-
-    move-result v1
-
-    if-nez v1, :cond_1
-
-    if-eqz p2, :cond_1
-
-    const-string v1, "http://127.0.0.1:"
-
-    invoke-virtual {p2, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-nez v1, :cond_1
-
-    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
-
-    const/4 v0, 0x1
-
-    invoke-static {v1, v0}, Lcom/sillytavern/mobile/MainActivity;->access$1902(Lcom/sillytavern/mobile/MainActivity;Z)Z
-
-    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
-
+    # [就绪驱动] 标记页面已真正加载完成（是否上屏由 applyDisplayPolicy 统一裁决）
     iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
 
-    invoke-static {v0}, Lcom/sillytavern/mobile/MainActivity;->access$2000(Lcom/sillytavern/mobile/MainActivity;)Landroid/webkit/WebView;
+    const/4 v1, 0x1
 
-    move-result-object v0
+    iput-boolean v1, v0, Lcom/sillytavern/mobile/MainActivity;->pageFinished:Z
 
-    invoke-virtual {v1, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
-
-    :cond_1
-    if-eqz p2, :cond_2
+    # [副作用保留] 仅本地酒馆页面：标记 UI 就绪 + 注入 CSS / LAN 按钮
+    if-eqz p2, :cond_side_done
 
     const-string v1, "http://127.0.0.1:"
 
@@ -99,7 +51,7 @@
 
     move-result v1
 
-    if-nez v1, :cond_2
+    if-eqz v1, :cond_side_done
 
     iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
 
@@ -117,66 +69,20 @@
 
     invoke-static {v1, v2}, Lcom/sillytavern/mobile/BootStatus;->markUiReady(Ljava/io/File;I)V
 
-    .line 1246
-    :cond_2
-    const-string v0, "http://127.0.0.1:"
-
-    if-eqz p2, :cond_3
-
-    invoke-virtual {p2, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_3
-
-    .line 1247
     iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
 
     invoke-static {v1, p1}, Lcom/sillytavern/mobile/MainActivity;->access$1700(Lcom/sillytavern/mobile/MainActivity;Landroid/webkit/WebView;)V
 
-    .line 1249
     iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
 
     invoke-static {v1, p1}, Lcom/sillytavern/mobile/MainActivity;->access$1800(Lcom/sillytavern/mobile/MainActivity;Landroid/webkit/WebView;)V
 
-    .line 1252
-    :cond_3
-    iget-object p1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
+    :cond_side_done
+    # [显示策略统一入口] 只看 tavern_show.flag，与 onResume / onNewIntent / 400ms 兜底同一入口
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
 
-    invoke-static {p1}, Lcom/sillytavern/mobile/MainActivity;->access$1900(Lcom/sillytavern/mobile/MainActivity;)Z
+    invoke-virtual {v0}, Lcom/sillytavern/mobile/MainActivity;->applyDisplayPolicy()V
 
-    move-result p1
-
-    if-nez p1, :cond_4
-
-    if-eqz p2, :cond_4
-
-    invoke-virtual {p2, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result p1
-
-    if-eqz p1, :cond_4
-
-    .line 1253
-    iget-object p1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
-
-    const/4 p2, 0x1
-
-    invoke-static {p1, p2}, Lcom/sillytavern/mobile/MainActivity;->access$1902(Lcom/sillytavern/mobile/MainActivity;Z)Z
-
-    .line 1254
-    iget-object p1, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
-
-    iget-object p2, p0, Lcom/sillytavern/mobile/MainActivity$2;->this$0:Lcom/sillytavern/mobile/MainActivity;
-
-    invoke-static {p2}, Lcom/sillytavern/mobile/MainActivity;->access$2000(Lcom/sillytavern/mobile/MainActivity;)Landroid/webkit/WebView;
-
-    move-result-object p2
-
-    invoke-virtual {p1, p2}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
-
-    .line 1256
-    :cond_4
     return-void
 .end method
 

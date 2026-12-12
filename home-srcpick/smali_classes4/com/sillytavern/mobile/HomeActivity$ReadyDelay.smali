@@ -1,0 +1,254 @@
+.class public final Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;
+.super Ljava/lang/Object;
+.source "HomeActivity.kt"
+
+
+# interfaces
+.implements Ljava/lang/Runnable;
+
+
+# annotations
+.annotation system Ldalvik/annotation/EnclosingMethod;
+    value = Lcom/sillytavern/mobile/HomeActivity$startBootPolling$1;->run()V
+.end annotation
+
+.annotation system Ldalvik/annotation/InnerClass;
+    accessFlags = 0x19
+    name = "ReadyDelay"
+.end annotation
+
+
+# instance fields
+.field private prevMb:J
+
+.field private sampleCount:I
+
+.field private stableCount:I
+
+.field private readyPending:I
+
+.field final synthetic $st:Lorg/json/JSONObject;
+
+.field final synthetic this$0:Lcom/sillytavern/mobile/HomeActivity;
+
+
+# direct methods
+.method public constructor <init>(Lcom/sillytavern/mobile/HomeActivity;Lorg/json/JSONObject;)V
+    .locals 3
+    .param p1, "activity"    # Lcom/sillytavern/mobile/HomeActivity;
+    .param p2, "st"    # Lorg/json/JSONObject;
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput-object p1, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->this$0:Lcom/sillytavern/mobile/HomeActivity;
+
+    iput-object p2, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->$st:Lorg/json/JSONObject;
+
+    # v0 = int（两个计数值）；v1/v2 = long（prevMb），严格分开
+    const/4 v0, 0x0
+
+    iput v0, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sampleCount:I
+
+    iput v0, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
+
+    # readyPending 默认 false（v0 此时仍为 0）
+    iput v0, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->readyPending:I
+
+    const-wide/16 v1, 0x0
+
+    iput-wide v1, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->prevMb:J
+
+    return-void
+.end method
+
+
+# virtual methods
+.method public final run()V
+    .locals 15
+
+    # ============ 寄存器类型分区（严禁跨区复用）============
+    #   v0      : object  home（全程不变）
+    #   v1      : int     bootTickerRunning
+    #   v2 /v3  : long    curMb
+    #   v4 /v5  : long    prevMb
+    #   v6 /v7  : long    diff
+    #   v8 /v9  : long    临时常量（0 / 3 / 500ms）
+    #   v10     : int     sampleCount
+    #   v11     : int     stableCount
+    #   v12     : int     临时 int 常量（3 / 20 / 0 / 1）
+    #   v13     : object  临时控件（TextView / Button / Handler）
+    #   v14     : object  临时字符串（CharSequence）
+    #   p0=v15  : object  this（Runnable）；v1 守卫后释放，复用为 cmp-long 结果
+    # 上一版 VerifyError：iget-wide v4 占 v4/v5，随后把 v5 当 int 用 →
+    # v5 同时是 Long(Low Half) 和 Integer，被 verifier 拒绝。本版按上表隔离。
+
+    # ---- 守卫：已停止/重启则不切换 ----
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->this$0:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getBootTickerRunning$p(Lcom/sillytavern/mobile/HomeActivity;)Z
+
+    move-result v1
+
+    # 守卫：bootTickerRunning==false（已停止/重启）才放弃切换。
+    # 上一版误写为 if-nez（运行时返回、停止时执行），方向颠倒导致
+    # 正常冷启动后 run() 每次首行即返回，永不采样/调度 → 永久卡「准备中」。
+    if-eqz v1, :cond_done
+
+    # ---- [稳定后延迟500ms] 若已进入 pending，本次调度到期直接切换 ----
+    # 用独立 int 寄存器 v11，避免与守卫 boolean 的 v1 混型
+    iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->readyPending:I
+
+    if-eqz v11, :cond_begin_sample
+
+    goto :cond_set_ready
+
+    :cond_begin_sample
+    # ---- curMb → v2/v3 ----
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$memoryMb(Lcom/sillytavern/mobile/HomeActivity;)J
+
+    move-result-wide v2
+
+    # ---- prevMb → v4/v5 ----
+    iget-wide v4, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->prevMb:J
+
+    # ---- sampleCount → v10 ----
+    iget v10, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sampleCount:I
+
+    # 首次采样无参照 → 不计稳定
+    if-eqz v10, :cond_first
+
+    # ---- diff = abs(cur - prev) → v6/v7 ----
+    sub-long v6, v2, v4
+
+    const-wide/16 v8, 0x0
+
+    cmp-long v1, v6, v8
+
+    if-gez v1, :cond_abs_neg
+
+    goto :cond_abs_done
+
+    :cond_abs_neg
+    neg-long v6, v6
+
+    :cond_abs_done
+    # ---- 阈值 3MB → v8/v9 ----
+    const/16 v12, 0x3
+
+    int-to-long v8, v12
+
+    cmp-long v1, v6, v8
+
+    # cmp>0 即 diff>3MB → 不稳定；否则落入稳定
+    if-gtz v1, :cond_unstable
+
+    :cond_stable
+    iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
+
+    add-int/lit8 v11, v11, 0x1
+
+    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
+
+    goto :cond_record
+
+    :cond_unstable
+    const/4 v11, 0x0
+
+    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
+
+    goto :cond_record
+
+    :cond_first
+    const/4 v11, 0x0
+
+    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
+
+    :cond_record
+    # ---- 记录本次采样 ----
+    iput-wide v2, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->prevMb:J
+
+    add-int/lit8 v10, v10, 0x1
+
+    iput v10, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sampleCount:I
+
+    # ---- 连续 3 次稳定？----
+    iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
+
+    const/4 v12, 0x3
+
+    if-lt v11, v12, :cond_check_timeout
+
+    # [稳定后延迟500ms] 达标不立即切换，先进入 pending
+    goto :cond_to_pending
+
+    :cond_set_ready
+    # 标题
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getStatusTitle$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/widget/TextView;
+
+    move-result-object v13
+
+    if-eqz v13, :cond_title_done
+
+    const-string v14, "\u5df2\u5c31\u7eea \u00b7 \u70b9\u8fdb\u5165\u542f\u52a8"
+
+    check-cast v14, Ljava/lang/CharSequence;
+
+    invoke-virtual {v13, v14}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :cond_title_done
+    # 按钮
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getEnterBtn$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/widget/Button;
+
+    move-result-object v13
+
+    if-eqz v13, :cond_done
+
+    const-string v14, "\u8fdb\u5165\u9152\u9986"
+
+    check-cast v14, Ljava/lang/CharSequence;
+
+    invoke-virtual {v13, v14}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+
+    const/4 v12, 0x1
+
+    invoke-virtual {v13, v12}, Landroid/widget/Button;->setEnabled(Z)V
+
+    return-void
+
+    :cond_check_timeout
+    # 20 次（约 10 秒）仍不稳定 → 强制切换（同样延迟 500ms）
+    const/16 v12, 0x14
+
+    if-lt v10, v12, :cond_wait
+
+    goto :cond_to_pending
+
+    :cond_to_pending
+    # [稳定后延迟500ms] 标记 pending，500ms 后再调度一次直接切换 UI
+    const/4 v12, 0x1
+
+    iput v12, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->readyPending:I
+
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getBootHandler$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/os/Handler;
+
+    move-result-object v13
+
+    const-wide/16 v8, 0x1f4
+
+    invoke-virtual {v13, p0, v8, v9}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    return-void
+
+    :cond_wait
+    # ---- 未稳定：500ms 后再采样 ----
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getBootHandler$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/os/Handler;
+
+    move-result-object v13
+
+    const-wide/16 v8, 0x1f4
+
+    invoke-virtual {v13, p0, v8, v9}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    :cond_done
+    return-void
+.end method

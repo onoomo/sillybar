@@ -30,7 +30,13 @@
 # instance fields
 .field private appUrl:Ljava/lang/String;
 
-.field private volatile browserAttached:Z
+.field public volatile browserAttached:Z
+
+# [闪屏修复] 显示策略当前态：0=未初始化 1=隐藏已应用 2=显示已应用
+.field public volatile displayPolicyState:I
+
+# [就绪驱动] 页面真正加载完成(onPageFinished)后才允许attach显示，消除进入酒馆闪屏
+.field public volatile pageFinished:Z
 
 .field private filePathCallback:Landroid/webkit/ValueCallback;
     .annotation system Ldalvik/annotation/Signature;
@@ -64,11 +70,14 @@
 
 .field private serverPort:I
 
+# [根治广播拉起自杀] 动态注册的 STOP_NODE 接收器
+.field private stopReceiver:Landroid/content/BroadcastReceiver;
+
 .field private silentBoot:Z
 
 .field private status:Landroid/widget/TextView;
 
-.field private webView:Landroid/webkit/WebView;
+.field public webView:Landroid/webkit/WebView;
 
 
 # direct methods
@@ -3881,13 +3890,10 @@
 .method private showBrowser()V
     .locals 7
 
-    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
-
-    move-result-object v5
-
-    const/4 v6, 0x0
-
-    invoke-virtual {v5, v6}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+    # [闪屏修复] 原此处调用 window.setBackgroundDrawable(null)：窗口已可见时修改背景
+    # 会触发窗口 relayout / Surface 重建，表现为首页被黑屏遮挡约 0.4 秒
+    # （预热流程中 showBrowser 恰在服务就绪时执行，与录屏 3.3s 处黑屏时间点吻合）。
+    # 主题本身即全透明（windowBackground=transparent），该调用纯冗余，删除。
 
     .line 1177
     new-instance v0, Landroid/webkit/WebView;
@@ -3895,6 +3901,12 @@
     invoke-direct {v0, p0}, Landroid/webkit/WebView;-><init>(Landroid/content/Context;)V
 
     iput-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
+
+    # [消除进入酒馆白屏] WebView 背景设为透明，与主窗口 TransparentTheme 一致：
+    # attach 首帧不闪白、不闪黑，前端 loader 就绪后立即显示（无需制作图片）
+    const v3, 0x0
+
+    invoke-virtual {v0, v3}, Landroid/webkit/WebView;->setBackgroundColor(I)V
 
     .line 1178
     iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
@@ -6935,41 +6947,11 @@
 .end method
 
 .method synthetic lambda$showBrowser$10$com-sillytavern-mobile-MainActivity()V
-    .locals 3
+    .locals 1
 
-    new-instance v0, Ljava/io/File;
+    # [显示策略统一入口] 400ms 兜底与 onResume / onPageFinished / onNewIntent 共用同一判定
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->applyDisplayPolicy()V
 
-    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
-
-    move-result-object v1
-
-    const-string v2, "silent_boot.flag"
-
-    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
-
-    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
-
-    move-result v0
-
-    if-nez v0, :cond_0
-
-    .line 1263
-    iget-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
-
-    if-nez v0, :cond_0
-
-    .line 1264
-    const/4 v0, 0x1
-
-    iput-boolean v0, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
-
-    .line 1265
-    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
-
-    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
-
-    .line 1267
-    :cond_0
     return-void
 .end method
 
@@ -7307,7 +7289,23 @@
 .end method
 
 .method public onBackPressed()V
-    .locals 2
+    .locals 6
+
+    # [显示许可] 离开酒馆即撤销上屏凭据：
+    # 之后 :node 进程被复用/重建时不会再自行把 WebView 贴上来（根治"关闭了还进"）。
+    # File.delete() 不抛受检异常，直接顺序执行；使用全新寄存器 v3/v4/v5 避免污染 v0(Intent)
+    new-instance v3, Ljava/io/File;
+
+    invoke-virtual {p0}, Landroid/content/Context;->getFilesDir()Ljava/io/File;
+
+    move-result-object v4
+
+    const-string v5, "tavern_show.flag"
+
+    invoke-direct {v3, v4, v5}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v3}, Ljava/io/File;->delete()Z
+    nop
 
     new-instance v0, Landroid/content/Intent;
 
@@ -7329,6 +7327,41 @@
 
     .line 149
     invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
+
+    # [根治广播拉起自杀] 动态注册 STOP_NODE 接收器：
+    # 静态注册在 :node 进程时，广播会拉起已死进程执行 killProcess 自杀，导致打开应用/进入闪一下。
+    # 改为动态注册后，进程存活时才接收；进程已死则广播无人接收，不会拉起进程。
+    new-instance v0, Lcom/sillytavern/mobile/NodeStopReceiver;
+
+    invoke-direct {v0}, Lcom/sillytavern/mobile/NodeStopReceiver;-><init>()V
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->stopReceiver:Landroid/content/BroadcastReceiver;
+
+    new-instance v0, Landroid/content/IntentFilter;
+
+    const-string v1, "com.sillytavern.mobile.STOP_NODE"
+
+    invoke-direct {v0, v1}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->stopReceiver:Landroid/content/BroadcastReceiver;
+
+    # Android 13+ 需 RECEIVER_NOT_EXPORTED(2)，低版本无此重载，用 try/catch 回退
+    :try_start_reg
+    const/4 v2, 0x2
+
+    invoke-virtual {p0, v1, v0, v2}, Lcom/sillytavern/mobile/MainActivity;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;I)Landroid/content/Intent;
+    :try_end_reg
+    .catchall {:try_start_reg .. :try_end_reg} :catch_reg
+
+    goto :goto_reg_done
+
+    :catch_reg
+    move-exception v2
+
+    invoke-virtual {p0, v1, v0}, Lcom/sillytavern/mobile/MainActivity;->registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
+
+    :goto_reg_done
+    nop
 
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getIntent()Landroid/content/Intent;
 
@@ -7457,6 +7490,23 @@
 
     .line 1472
     :cond_0
+    # [根治广播拉起自杀] 注销动态接收器
+    :try_start_unreg
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->stopReceiver:Landroid/content/BroadcastReceiver;
+
+    if-eqz v0, :cond_no_unreg
+
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->unregisterReceiver(Landroid/content/BroadcastReceiver;)V
+
+    const/4 v0, 0x0
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->stopReceiver:Landroid/content/BroadcastReceiver;
+
+    :cond_no_unreg
+    :try_end_unreg
+    .catchall {:try_start_unreg .. :try_end_unreg} :catch_unreg
+
+    :catch_unreg
     invoke-super {p0}, Landroid/app/Activity;->onDestroy()V
 
     .line 1473
@@ -7603,19 +7653,28 @@
     return-void
 .end method
 
-.method protected onResume()V
-    .locals 3
+.method public final applyDisplayPolicy()V
+    .locals 4
 
-    .line 1451
-    invoke-super {p0}, Landroid/app/Activity;->onResume()V
+    # ============================================================
+    # [显示策略统一入口] 唯一决定 WebView 是否可见
+    #   tavern_show.flag 存在 = 允许显示（点了「进入酒馆」/ 开关开启自动进入）
+    #   不存在             = 禁止显示（后台预热 / 开关关闭），并复位残留可见状态
+    # 任何回调（onResume / onNewIntent / onPageFinished / 400ms 兜底）都只调本方法。
+    # [闪屏修复] 本方法幂等化：displayPolicyState 记录已应用的策略态，
+    # 状态未变化时直接返回，不再反复 addFlags/clearFlags/setBackgroundDrawable
+    # —— 每次窗口操作都会触发 relayout，是预热期闪黑屏的来源之一。
+    # 另：窗口背景全部交由 TransparentTheme（全透明），本方法不再触碰背景。
+    # ============================================================
 
+    # 读许可文件 → v0 = 是否允许
     new-instance v0, Ljava/io/File;
 
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getFilesDir()Ljava/io/File;
 
     move-result-object v1
 
-    const-string v2, "silent_boot.flag"
+    const-string v2, "tavern_show.flag"
 
     invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
@@ -7623,29 +7682,127 @@
 
     move-result v0
 
-    if-nez v0, :cond_0
+    # v1 = 当前策略态（0=未初始化 1=隐藏已应用 2=显示已应用）
+    iget v1, p0, Lcom/sillytavern/mobile/MainActivity;->displayPolicyState:I
 
-    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
+    if-eqz v0, :cond_hide
 
-    if-eqz v0, :cond_0
+    # ================= 允许显示 =================
+    const/16 v2, 0x2
 
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
+    if-eq v1, v2, :cond_show_flags_done
 
-    if-nez v1, :cond_0
-
-    const/4 v1, 0x1
-
-    iput-boolean v1, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
-
+    # 首次进入显示态：清触摸穿透标志（仅此一次）
     invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
 
-    move-result-object v1
+    move-result-object v3
+
+    const/16 v2, 0x10
+
+    invoke-virtual {v3, v2}, Landroid/view/Window;->clearFlags(I)V
+
+    const/16 v2, 0x2
+
+    iput v2, p0, Lcom/sillytavern/mobile/MainActivity;->displayPolicyState:I
+
+    :cond_show_flags_done
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
+
+    if-eqz v1, :cond_done
+
+    iget-boolean v2, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
+
+    if-nez v2, :cond_show_visible
+
+    # [就绪驱动] 页面未真正加载完成时不 attach，等 onPageFinished 再显示（避免闪白）
+    iget-boolean v2, p0, Lcom/sillytavern/mobile/MainActivity;->pageFinished:Z
+
+    if-eqz v2, :cond_done
+
+    const/4 v2, 0x1
+
+    iput-boolean v2, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
+
+    const/16 v2, 0x0
+
+    invoke-virtual {v1, v2}, Landroid/webkit/WebView;->setVisibility(I)V
+
+    invoke-virtual {p0, v1}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+
+    goto :cond_done
+
+    :cond_show_visible
+    # 已 attach：只需确保 VISIBLE（复位预热态的 GONE）
+    const/16 v2, 0x0
+
+    invoke-virtual {v1, v2}, Landroid/webkit/WebView;->setVisibility(I)V
+
+    goto :cond_done
+
+    # ================= 禁止显示 =================
+    :cond_hide
+    const/16 v2, 0x1
+
+    if-eq v1, v2, :cond_done
+
+    # 首次进入隐藏态：设触摸穿透 + 复位残留可见 WebView（仅此一次）
+    # 透明叠在首页之上时绝不能吞掉触摸，否则首页点不动
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->getWindow()Landroid/view/Window;
+
+    move-result-object v3
+
+    const/16 v2, 0x10
+
+    invoke-virtual {v3, v2}, Landroid/view/Window;->addFlags(I)V
+
+    # WebView 若已创建：隐藏并复位 attach 状态
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity;->webView:Landroid/webkit/WebView;
+
+    if-eqz v1, :cond_hide_mark
+
+    const/16 v2, 0x8
+
+    invoke-virtual {v1, v2}, Landroid/webkit/WebView;->setVisibility(I)V
 
     const/4 v2, 0x0
 
-    invoke-virtual {v1, v2}, Landroid/view/Window;->setBackgroundDrawable(Landroid/graphics/drawable/Drawable;)V
+    iput-boolean v2, p0, Lcom/sillytavern/mobile/MainActivity;->browserAttached:Z
 
-    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/MainActivity;->setContentView(Landroid/view/View;)V
+    :cond_hide_mark
+    const/16 v2, 0x1
+
+    iput v2, p0, Lcom/sillytavern/mobile/MainActivity;->displayPolicyState:I
+
+    :cond_done
+    return-void
+.end method
+
+.method protected onNewIntent(Landroid/content/Intent;)V
+    .locals 1
+
+    invoke-super {p0, p1}, Landroid/app/Activity;->onNewIntent(Landroid/content/Intent;)V
+
+    invoke-virtual {p0, p1}, Landroid/app/Activity;->setIntent(Landroid/content/Intent;)V
+
+    # [关键] :node 进程复用时 startActivity 不会重新触发 onResume，
+    # 这里补一次显示策略判定，保证"点进入酒馆"能立刻显示、"开关关闭"能立刻隐藏
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->applyDisplayPolicy()V
+
+    return-void
+.end method
+
+.method protected onResume()V
+    .locals 3
+
+    .line 1451
+    invoke-super {p0}, Landroid/app/Activity;->onResume()V
+
+    # [显示策略统一入口] 唯一决定 WebView 是否可见：
+    #   tavern_show.flag 存在 = 允许显示（用户点了「进入酒馆」/ 开关开启自动进入）
+    #   不存在             = 禁止显示（后台预热 / 开关关闭），并强制复位残留可见状态
+    # 旧的双向协议（silent_boot.flag 存在=预热/不存在=显示）在此彻底移除，
+    # 避免"开关关闭却仍然进入酒馆"这类非确定性行为。
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/MainActivity;->applyDisplayPolicy()V
 
     .line 1453
     :cond_0
