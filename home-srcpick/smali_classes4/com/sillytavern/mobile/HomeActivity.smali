@@ -315,6 +315,8 @@
 
 .field private sheetFixedBox:Landroid/widget/LinearLayout;
 
+.field private sheetScrollRows:I
+
 .field private batteryBtn:Landroid/widget/Button;
 
 .field private bootAttempts:I
@@ -16801,6 +16803,19 @@
 
     move-object/from16 v2, p3
 
+    # [Foxium显示7行] 默认标志0(用原220dp高度); v1=this
+    const/4 v0, 0x0
+    iput v0, v1, Lcom/sillytavern/mobile/HomeActivity;->sheetScrollRows:I
+    # 仅当标题为 Foxium 维护工具时设为7行; v3 临时存 title(p1)
+    move-object/from16 v3, p1
+    const-string v0, "Foxium \u7ef4\u62a4\u5de5\u5177"
+    invoke-virtual {v3, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :cond_not_fox
+    const/16 v0, 0x7
+    iput v0, v1, Lcom/sillytavern/mobile/HomeActivity;->sheetScrollRows:I
+    :cond_not_fox
+
     new-instance v0, Landroid/app/Dialog;
 
     move-object v3, v1
@@ -21996,8 +22011,15 @@
     const/4 v1, 0x0
     invoke-virtual {v0, v1}, Landroid/widget/ScrollView;->setScrollbarFadingEnabled(Z)V
 
-    # 滚动区固定 220dp: 配合源头分流, 底部固定按钮(删除/进入/取消)始终可见
+    # [Foxium显示7行] 读取标志: 7->448dp(7行*64dp), 其余保持220dp
+    iget v1, p0, Lcom/sillytavern/mobile/HomeActivity;->sheetScrollRows:I
+    const/4 v2, 0x7
+    if-ne v1, v2, :cond_rows_default
+    const/high16 v1, 0x43e00000    # 448.0f
+    goto :cond_rows_dp
+    :cond_rows_default
     const/high16 v1, 0x435c0000    # 220.0f
+    :cond_rows_dp
     move-object/from16 v6, p0
     invoke-direct {v6, v1}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
     move-result v1
