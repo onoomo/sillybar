@@ -2880,9 +2880,11 @@
     # [玻璃透明] 下载源/救援存档/修复酒馆/完全重置行: 填充透明仅边框
     const v3, 0x0
 
-    sget v4, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+    const/4 v4, 0x0
 
-    invoke-direct {p0, v3, v4, v2}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    sget v6, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+
+    invoke-direct {p0, v3, v6, v2}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
 
     move-result-object v3
 
@@ -8490,9 +8492,9 @@
     const v2, 0x0
 
     const/high16 v3, 0x41200000    # 10.0f
-    sget v0, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+    sget v6, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
 
-    invoke-direct {p0, v2, v0, v3}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    invoke-direct {p0, v2, v6, v3}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
 
     move-result-object v2
 
