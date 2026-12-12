@@ -755,7 +755,7 @@
 .end method
 
 .method public onStartCommand(Landroid/content/Intent;II)I
-    .locals 2
+    .locals 4
 
     # [LAN总闸] LAN关闭: 取消心跳+移除通知+自我停止, 不显示状态栏通知
     invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
@@ -766,6 +766,31 @@
 
     invoke-static {p0}, Lcom/sillytavern/mobile/KeepAliveAlarmReceiver;->cancel(Landroid/content/Context;)V
 
+    # [防崩溃] startForegroundService 启动后 5 秒内必须 startForeground, 否则系统抛
+    # ForegroundServiceDidNotStartInTimeException。这里先立即 startForeground 满足约束,
+    # 随后 stopForeground 移除通知: LAN 关闭时通知不会停留, 用户看不到。
+    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->buildNotification()Landroid/app/Notification;
+
+    move-result-object v1
+
+    const/16 v2, 0x3e9
+
+    sget v3, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v0, 0x1f
+
+    if-lt v3, v0, :cond_off_two
+
+    const/high16 v3, 0x40000000    # 2.0f
+
+    invoke-virtual {p0, v2, v1, v3}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;I)V
+
+    goto :goto_off_started
+
+    :cond_off_two
+    invoke-virtual {p0, v2, v1}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;)V
+
+    :goto_off_started
     const/4 v0, 0x1
 
     invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/KeepAliveService;->stopForeground(I)V

@@ -3531,7 +3531,8 @@
 
     .line 1484
     .local v2, "toggle":Landroid/widget/LinearLayout;
-    sget v3, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 高级折叠标题: 填充透明仅边框
+    const v3, 0x0
 
     const/high16 v4, 0x41200000    # 10.0f
 
@@ -4924,7 +4925,8 @@
 
     .line 289
     .local v0, "c":Landroid/widget/LinearLayout;
-    sget v1, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 运行环境外框: 填充透明仅边框
+    const v1, 0x0
 
     sget v2, Lcom/sillytavern/mobile/HomeActivity;->ACCENT:I
 
@@ -5545,7 +5547,8 @@
     move-result-object v2
 
     .local v2, "toggle":Landroid/widget/LinearLayout;
-    sget v3, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 简单设置折叠标题: 填充透明仅边框
+    const v3, 0x0
 
     const/high16 v4, 0x41200000    # 10.0f
 
@@ -11169,7 +11172,8 @@
     invoke-virtual {v0, v3, v1, v2, v1}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
     .line 2421
-    sget v2, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [玻璃透明] 局域网/列表行: 填充透明仅边框
+    const v2, 0x0
 
     const/high16 v3, 0x41200000    # 10.0f
 
