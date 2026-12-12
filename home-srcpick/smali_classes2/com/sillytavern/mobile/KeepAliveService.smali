@@ -4,7 +4,7 @@
 
 
 # static fields
-.field private static final CHANNEL_ID:Ljava/lang/String; = "st_lan_keepalive"
+.field private static final CHANNEL_ID:Ljava/lang/String; = "st_lan_keepalive_v4"
 
 .field private static final NOTIFY_ID:I = 0x3e9
 
@@ -73,7 +73,7 @@
     .line 63
     new-instance v1, Landroid/app/Notification$Builder;
 
-    const-string v2, "st_lan_keepalive"
+    const-string v2, "st_lan_keepalive_v4"
 
     invoke-direct {v1, p0, v2}, Landroid/app/Notification$Builder;-><init>(Landroid/content/Context;Ljava/lang/String;)V
 
@@ -290,11 +290,12 @@
     :try_start_0
     new-instance v0, Landroid/app/NotificationChannel;
 
-    const-string v1, "st_lan_keepalive"
+    const-string v1, "st_lan_keepalive_v4"
 
     const-string v2, "\u5c40\u57df\u7f51\u4fdd\u6d3b"
 
-    const/4 v3, 0x2
+    # [状态栏图标] importance 由 LOW(2) 提到 DEFAULT(3): 国产ROM(如vivo)对LOW渠道默认不显示状态栏常驻图标
+    const/4 v3, 0x3
 
     invoke-direct {v0, v1, v2, v3}, Landroid/app/NotificationChannel;-><init>(Ljava/lang/String;Ljava/lang/CharSequence;I)V
 

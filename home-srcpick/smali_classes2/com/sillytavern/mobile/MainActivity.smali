@@ -7699,11 +7699,13 @@
     :cond_0
     if-eqz p1, :cond_1
 
-    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->isLanEnabled()Z
+    # [状态栏通知修复] 授权通知后无条件启动保活服务, 不再看LAN开关(与lambda6解耦逻辑一致)
+    # 原 isLanEnabled() 判断会在LAN关闭时跳过服务启动, 导致通知栏/状态栏无图标
+    nop
 
-    move-result p1
+    nop
 
-    if-eqz p1, :cond_1
+    nop
 
     invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->startKeepAliveServiceInternal()V
 
