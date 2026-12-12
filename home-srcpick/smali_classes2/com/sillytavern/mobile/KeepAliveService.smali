@@ -104,13 +104,7 @@
 
     invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
 
-    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->getStatusText()Ljava/lang/String;
-
-    move-result-object v4
-
-    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v3
+    # [正文精简] 不再拼"已就绪 · "状态前缀, 通知正文只保留电脑访问地址
 
     # [IP] 无条件尝试显示电脑访问地址: 关闭 LAN 时服务会被显式 stopService, 不会残留通知
     # [IP兜底] 心跳广播/冷启动拉起服务时 Intent 不带 lan_url, 此处按当前网络重新解析地址,
@@ -142,7 +136,7 @@
 
     if-eqz v5, :cond_lan_fallback
 
-    const-string v5, " \u00b7 \u7535\u8111\u8bbf\u95ee\uff1a"
+    const-string v5, "\u7535\u8111\u8bbf\u95ee\uff1a"
 
     invoke-virtual {v3, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
@@ -155,7 +149,7 @@
     goto :goto_lan_text
 
     :cond_lan_fallback
-    const-string v5, " \u00b7 \u70b9\u6b64\u8fd4\u56de"
+    const-string v5, "\u70b9\u6b64\u8fd4\u56de"
 
     invoke-virtual {v3, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
