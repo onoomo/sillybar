@@ -87,8 +87,21 @@
 
     .line 67
     :goto_0
+    # [LAN关闭标题] 局域网关闭时标题只显示 SillyTavern, 开启时才显示"局域网服务"
+    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
+
+    move-result v4
+
+    if-eqz v4, :cond_title_off
+
     const-string v2, "SillyTavern \u5c40\u57df\u7f51\u670d\u52a1"
 
+    goto :goto_title_done
+
+    :cond_title_off
+    const-string v2, "SillyTavern"
+
+    :goto_title_done
     invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setContentTitle(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
 
     move-result-object v2
