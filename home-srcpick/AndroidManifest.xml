@@ -33,7 +33,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <service android:exported="false" android:foregroundServiceType="" android:name="com.sillytavern.mobile.KeepAliveService" android:process=":node">
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.sillytavern.mobile.KeepAliveService" android:process=":node">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="LAN access keep-alive for local SillyTavern server"/>
         </service>
         <receiver android:name="com.sillytavern.mobile.KeepAliveAlarmReceiver" android:exported="false" android:process=":node"/>

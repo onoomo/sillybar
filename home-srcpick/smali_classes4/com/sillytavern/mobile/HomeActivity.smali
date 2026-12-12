@@ -21729,6 +21729,42 @@
     invoke-virtual {p0, v0, v1}, Landroid/app/Activity;->requestPermissions([Ljava/lang/String;I)V
 
     :cond_done
+    # [LAN通知冷启动] 已有通知权限时不会再走授权回调, 这里按LAN配置状态主动拉起保活服务,
+    # 覆盖安装/冷启动后LAN仍开但服务未启动导致通知不显示的问题。服务内isLanEnabled会二次判断,
+    # LAN关闭时自动stopSelf, 不会误显示。
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->syncLanNotify()V
+    return-void
+.end method
+
+.method private syncLanNotify()V
+    .locals 3
+
+    :try_start_0
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->readLanJson()Lorg/json/JSONObject;
+
+    move-result-object v0
+
+    const-string v1, "enabled"
+
+    const/4 v2, 0x0
+
+    invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->optBoolean(Ljava/lang/String;Z)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_skip
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->startKeepAliveFromHome()V
+
+    :cond_skip
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    goto :goto_done
+
+    :catchall_0
+    move-exception v0
+
+    :goto_done
     return-void
 .end method
 

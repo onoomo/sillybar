@@ -818,22 +818,9 @@
     .line 79
     const/16 p2, 0x3e9
 
+    # [FGS类型修复] 统一用两参 startForeground: manifest已声明foregroundServiceType=specialUse,
+    # 系统会自动采用manifest声明的类型。避免三参传0x40000000导致的type子集校验崩溃。
     :try_start_0
-    sget p3, Landroid/os/Build$VERSION;->SDK_INT:I
-
-    const/16 v0, 0x22
-
-    if-lt p3, v0, :cond_0
-
-    .line 81
-    const/high16 p3, 0x40000000    # 2.0f
-
-    invoke-virtual {p0, p2, p1, p3}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;I)V
-
-    goto :goto_0
-
-    .line 83
-    :cond_0
     invoke-virtual {p0, p2, p1}, Lcom/sillytavern/mobile/KeepAliveService;->startForeground(ILandroid/app/Notification;)V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
