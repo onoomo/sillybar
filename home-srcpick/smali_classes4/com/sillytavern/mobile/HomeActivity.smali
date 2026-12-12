@@ -13912,6 +13912,13 @@
 
     invoke-virtual {p4, v0}, Lcom/sillytavern/mobile/HomeActivity;->sendBroadcast(Landroid/content/Intent;)V
 
+    # [LAN通知修复] 首页直接拉起保活服务: 已授权通知权限时不会再走权限回调,
+    # 且:node进程可能未运行导致SYNC_LAN广播无人接收。开启LAN后立即启动服务显示通知;
+    # 服务端onStartCommand会按isLanEnabled判断, LAN关闭时自动stopSelf不显示。
+    if-eqz p5, :cond_skip_start_service
+    invoke-direct {p4}, Lcom/sillytavern/mobile/HomeActivity;->startKeepAliveFromHome()V
+    :cond_skip_start_service
+
     .end local v0    # "p":Ljava/lang/String;
     .end local v1    # "portRaw":Ljava/lang/String;
     .end local v2    # "portNum":I
