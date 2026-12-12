@@ -4,7 +4,7 @@
 
 
 # static fields
-.field private static final CHANNEL_ID:Ljava/lang/String; = "st_lan_keepalive_v4"
+.field private static final CHANNEL_ID:Ljava/lang/String; = "st_lan_keepalive_v5"
 
 .field private static final NOTIFY_ID:I = 0x3e9
 
@@ -73,7 +73,7 @@
     .line 63
     new-instance v1, Landroid/app/Notification$Builder;
 
-    const-string v2, "st_lan_keepalive_v4"
+    const-string v2, "st_lan_keepalive_v5"
 
     invoke-direct {v1, p0, v2}, Landroid/app/Notification$Builder;-><init>(Landroid/content/Context;Ljava/lang/String;)V
 
@@ -219,7 +219,7 @@
 
     iget-object v2, p0, Lcom/sillytavern/mobile/KeepAliveService;->statusRunnable:Ljava/lang/Runnable;
 
-    const-wide/16 v3, 0x5dc
+    const-wide/16 v3, 0xbb8
 
     invoke-virtual {v1, v2, v3, v4}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
@@ -379,7 +379,7 @@
     :try_start_0
     new-instance v0, Landroid/app/NotificationChannel;
 
-    const-string v1, "st_lan_keepalive_v4"
+    const-string v1, "st_lan_keepalive_v5"
 
     const-string v2, "\u5c40\u57df\u7f51\u4fdd\u6d3b"
 
@@ -389,9 +389,20 @@
     invoke-direct {v0, v1, v2, v3}, Landroid/app/NotificationChannel;-><init>(Ljava/lang/String;Ljava/lang/CharSequence;I)V
 
     .line 47
-    const-string v1, "\u5f00\u542f\u5c40\u57df\u7f51\u8bbf\u95ee\u65f6\u5e38\u9a7b\uff0c\u4fdd\u8bc1\u7535\u8111\u53ef\u6301\u7eed\u8fde\u63a5\u9152\u9986"
+    const-string v1, "\u9152\u9986\u8fd0\u884c\u4fdd\u6d3b\uff0c\u70b9\u6b64\u8fd4\u56de\u5e94\u7528"
 
     invoke-virtual {v0, v1}, Landroid/app/NotificationChannel;->setDescription(Ljava/lang/String;)V
+
+    # [优化3] 通知静音: 关闭提示音与振动, 不影响状态栏常驻图标
+    const/4 v1, 0x0
+
+    const/4 v2, 0x0
+
+    invoke-virtual {v0, v1, v2}, Landroid/app/NotificationChannel;->setSound(Landroid/net/Uri;Landroid/media/AudioAttributes;)V
+
+    const/4 v1, 0x0
+
+    invoke-virtual {v0, v1}, Landroid/app/NotificationChannel;->enableVibration(Z)V
 
     .line 48
     const-string v1, "notification"
@@ -563,7 +574,7 @@
 
     iget-object v1, p0, Lcom/sillytavern/mobile/KeepAliveService;->statusRunnable:Ljava/lang/Runnable;
 
-    const-wide/16 v2, 0x5dc
+    const-wide/16 v2, 0xbb8
 
     invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
     :try_end_ticker

@@ -221,69 +221,7 @@
 
 .method private static dbg(Ljava/lang/String;)V
     .locals 3
-
-    .line 120
-    :try_start_0
-    new-instance v0, Ljava/io/File;
-
-    const-string v1, "/storage/emulated/0/Android/data/com.sillytavern.mobile/intent_debug.txt"
-
-    invoke-direct {v0, v1}, Ljava/io/File;-><init>(Ljava/lang/String;)V
-
-    .line 121
-    invoke-virtual {v0}, Ljava/io/File;->getParentFile()Ljava/io/File;
-
-    move-result-object v1
-
-    .line 122
-    if-eqz v1, :cond_0
-
-    invoke-virtual {v1}, Ljava/io/File;->mkdirs()Z
-
-    .line 123
-    :cond_0
-    new-instance v1, Ljava/io/FileWriter;
-
-    const/4 v2, 0x1
-
-    invoke-direct {v1, v0, v2}, Ljava/io/FileWriter;-><init>(Ljava/io/File;Z)V
-
-    .line 124
-    new-instance v0, Ljava/lang/StringBuilder;
-
-    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
-
-    invoke-virtual {v0, p0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object p0
-
-    const-string v0, "\n"
-
-    invoke-virtual {p0, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object p0
-
-    invoke-virtual {p0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object p0
-
-    invoke-virtual {v1, p0}, Ljava/io/FileWriter;->write(Ljava/lang/String;)V
-
-    .line 125
-    invoke-virtual {v1}, Ljava/io/FileWriter;->close()V
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    goto :goto_0
-
-    .line 126
-    :catchall_0
-    move-exception p0
-
-    :goto_0
-    nop
-
-    .line 127
+    # [优化2] 关闭调试日志写盘
     return-void
 .end method
 
