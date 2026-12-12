@@ -4523,7 +4523,8 @@
     const/high16 v2, 0x41880000    # 16.0f
     invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextSize(F)V
 
-    sget v2, Lcom/sillytavern/mobile/HomeActivity;->ACCENT:I
+    # [按钮样式] 文字白色
+    const v2, 0xffffffff
     invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextColor(I)V
 
     const-string v2, "sans-serif-medium"
@@ -4532,7 +4533,8 @@
     move-result-object v2
     invoke-virtual {v1, v2}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
 
-    sget v2, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [按钮样式] 玻璃透明填充(仅边框): fill=透明, stroke=HAIRLINE
+    const v2, 0x0
     sget v3, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
     const/high16 v4, 0x41600000    # 14.0f
     invoke-direct {p0, v2, v3, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
@@ -4578,7 +4580,8 @@
     const/high16 v2, 0x41880000    # 16.0f
     invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextSize(F)V
 
-    sget v2, Lcom/sillytavern/mobile/HomeActivity;->ACCENT:I
+    # [按钮样式] 文字白色
+    const v2, 0xffffffff
     invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextColor(I)V
 
     const-string v2, "sans-serif-medium"
@@ -4587,7 +4590,8 @@
     move-result-object v2
     invoke-virtual {v1, v2}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
 
-    sget v2, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    # [按钮样式] 玻璃透明填充(仅边框): fill=透明, stroke=HAIRLINE
+    const v2, 0x0
     sget v3, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
     const/high16 v4, 0x41600000    # 14.0f
     invoke-direct {p0, v2, v3, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;

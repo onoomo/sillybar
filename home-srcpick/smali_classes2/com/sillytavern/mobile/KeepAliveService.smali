@@ -251,7 +251,7 @@
 .method private isLanEnabled()Z
     .locals 4
 
-    # 默认关闭
+    # [多路径] 首页写根目录, 酒馆内面板写 runtimeDir, 任一处 enabled 即算开启
     const/4 v0, 0x0
 
     :try_start_0
@@ -263,45 +263,29 @@
 
     if-eqz v1, :cond_lan_done
 
-    new-instance v2, Ljava/io/File;
+    # 路径1: 根目录 lan-access.json
+    invoke-direct {p0, v1}, Lcom/sillytavern/mobile/KeepAliveService;->lanEnabledAt(Ljava/io/File;)Z
 
-    const-string v3, "lan-access.json"
+    move-result v2
 
-    invoke-direct {v2, v1, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    if-eqz v2, :cond_lan_on
 
-    invoke-virtual {v2}, Ljava/io/File;->isFile()Z
-
-    move-result v1
-
-    if-nez v1, :cond_lan_done
-
-    const/4 v1, 0x1
-
-    const/4 v3, 0x0
-
-    invoke-static {v2, v3, v1, v3}, Lkotlin/io/FilesKt;->readText$default(Ljava/io/File;Ljava/nio/charset/Charset;ILjava/lang/Object;)Ljava/lang/String;
+    # 路径2: runtimeDir lan-access.json
+    invoke-static {v1}, Lcom/sillytavern/mobile/RuntimePaths;->runtimeDir(Ljava/io/File;)Ljava/io/File;
 
     move-result-object v2
 
     if-eqz v2, :cond_lan_done
 
-    const-string v3, "\"enabled\":true"
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/KeepAliveService;->lanEnabledAt(Ljava/io/File;)Z
 
-    invoke-virtual {v2, v3}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+    move-result v2
 
-    move-result v3
+    if-eqz v2, :cond_lan_on
 
-    if-nez v3, :cond_check_space
+    goto :cond_lan_done
 
-    const-string v3, "\"enabled\": true"
-
-    invoke-virtual {v2, v3}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-
-    move-result v3
-
-    :cond_check_space
-    if-eqz v3, :cond_lan_done
-
+    :cond_lan_on
     const/4 v0, 0x1
 
     :cond_lan_done
@@ -314,6 +298,68 @@
     move-exception v1
 
     :goto_lan_done
+    return v0
+.end method
+
+.method private lanEnabledAt(Ljava/io/File;)Z
+    .locals 4
+
+    const/4 v0, 0x0
+
+    :try_start_0
+    if-eqz p1, :cond_at_done
+
+    new-instance v1, Ljava/io/File;
+
+    const-string v2, "lan-access.json"
+
+    invoke-direct {v1, p1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v1}, Ljava/io/File;->isFile()Z
+
+    move-result v2
+
+    if-nez v2, :cond_at_done
+
+    const/4 v2, 0x1
+
+    const/4 v3, 0x0
+
+    invoke-static {v1, v3, v2, v3}, Lkotlin/io/FilesKt;->readText$default(Ljava/io/File;Ljava/nio/charset/Charset;ILjava/lang/Object;)Ljava/lang/String;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_at_done
+
+    const-string v3, "\"enabled\":true"
+
+    invoke-virtual {v1, v3}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v2
+
+    if-nez v2, :cond_at_space
+
+    const-string v3, "\"enabled\": true"
+
+    invoke-virtual {v1, v3}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v2
+
+    :cond_at_space
+    if-eqz v2, :cond_at_done
+
+    const/4 v0, 0x1
+
+    :cond_at_done
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_at
+
+    goto :goto_at_done
+
+    :catchall_at
+    move-exception v1
+
+    :goto_at_done
     return v0
 .end method
 
