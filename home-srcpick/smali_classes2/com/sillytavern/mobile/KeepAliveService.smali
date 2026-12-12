@@ -34,7 +34,7 @@
 .end method
 
 .method private buildNotification()Landroid/app/Notification;
-    .locals 6
+    .locals 8
 
     .line 55
     new-instance v0, Landroid/content/Intent;
@@ -87,6 +87,21 @@
 
     .line 67
     :goto_0
+    # [app图标] 通知栏大图标用应用图标
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+
+    move-result-object v6
+
+    const v7, 0x7f030000
+
+    invoke-static {v6, v7}, Landroid/graphics/BitmapFactory;->decodeResource(Landroid/content/res/Resources;I)Landroid/graphics/Bitmap;
+
+    move-result-object v6
+
+    invoke-virtual {v1, v6}, Landroid/app/Notification$Builder;->setLargeIcon(Landroid/graphics/Bitmap;)Landroid/app/Notification$Builder;
+
+    move-result-object v1
+
     const-string v2, "SillyTavern \u5c40\u57df\u7f51\u670d\u52a1"
 
     invoke-virtual {v1, v2}, Landroid/app/Notification$Builder;->setContentTitle(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;
@@ -146,7 +161,7 @@
     move-result-object v2
 
     .line 69
-    const v3, 0x108009b
+    const v3, 0x7f030000
 
     invoke-virtual {v2, v3}, Landroid/app/Notification$Builder;->setSmallIcon(I)Landroid/app/Notification$Builder;
 

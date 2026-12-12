@@ -21651,6 +21651,122 @@
     invoke-virtual {v8}, Ljava/io/File;->delete()Z
     nop
 
+    # [状态栏通知] 首页前台主动申请通知权限, 避免后台预热 MainActivity 申请被系统丢弃
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->ensureNotificationPermission()V
+
+    return-void
+.end method
+
+.method private ensureNotificationPermission()V
+    .locals 3
+
+    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v1, 0x21
+
+    if-lt v0, v1, :cond_done
+
+    const-string v0, "android.permission.POST_NOTIFICATIONS"
+
+    invoke-virtual {p0, v0}, Landroid/content/Context;->checkSelfPermission(Ljava/lang/String;)I
+
+    move-result v0
+
+    if-nez v0, :cond_done
+
+    const/4 v0, 0x1
+
+    new-array v0, v0, [Ljava/lang/String;
+
+    const/4 v1, 0x0
+
+    const-string v2, "android.permission.POST_NOTIFICATIONS"
+
+    aput-object v2, v0, v1
+
+    const/16 v1, 0x7d2
+
+    invoke-virtual {p0, v0, v1}, Landroid/app/Activity;->requestPermissions([Ljava/lang/String;I)V
+
+    :cond_done
+    return-void
+.end method
+
+.method public onRequestPermissionsResult(I[Ljava/lang/String;[I)V
+    .locals 3
+
+    invoke-super {p0, p1, p2, p3}, Landroid/app/Activity;->onRequestPermissionsResult(I[Ljava/lang/String;[I)V
+
+    const/16 v0, 0x7d2
+
+    if-eq p1, v0, :cond_check
+
+    return-void
+
+    :cond_check
+    array-length v0, p3
+
+    if-lez v0, :cond_granted
+
+    return-void
+
+    :cond_granted
+    const/4 v0, 0x0
+
+    aget v0, p3, v0
+
+    if-eqz v0, :cond_do
+
+    return-void
+
+    :cond_do
+    # 授权成功: 主动拉起 :node 进程保活服务, 让状态栏通知立即显示
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->startKeepAliveFromHome()V
+
+    return-void
+.end method
+
+.method private startKeepAliveFromHome()V
+    .locals 3
+
+    :try_start_0
+    new-instance v0, Landroid/content/Intent;
+
+    const-class v1, Lcom/sillytavern/mobile/KeepAliveService;
+
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+
+    invoke-static {p0}, Lcom/sillytavern/mobile/LanAddr;->buildUrl(Landroid/content/Context;)Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v2, "lan_url"
+
+    invoke-virtual {v0, v2, v1}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
+
+    sget v1, Landroid/os/Build$VERSION;->SDK_INT:I
+
+    const/16 v2, 0x1a
+
+    if-lt v1, v2, :cond_old
+
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->startForegroundService(Landroid/content/Intent;)Landroid/content/ComponentName;
+
+    goto :goto_done
+
+    :cond_old
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->startService(Landroid/content/Intent;)Landroid/content/ComponentName;
+
+    :goto_done
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    goto :goto_ret
+
+    :catchall_0
+    move-exception v0
+
+    :goto_ret
     return-void
 .end method
 
