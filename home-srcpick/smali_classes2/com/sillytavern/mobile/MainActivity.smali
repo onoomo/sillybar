@@ -7049,10 +7049,8 @@
 
     move-result v1
 
-    # [后台保活修复] 不再以 LAN 开关决定是否保活：无论 LAN 开关，始终拉起前台保活服务，
-    # 保证 :node 进程常驻、Node HTTP 服务持续响应局域网网页访问。
-    # 原先 LAN 关闭会走 :cond_1 stopService，导致后台进程被冻结，网页须进入酒馆才可访问。
-    nop
+    # [LAN通知控制] LAN关闭时跳转到 stopService + 取消通知, 不显示状态栏图标
+    if-eqz v1, :cond_1
 
     .line 583
     sget v1, Landroid/os/Build$VERSION;->SDK_INT:I
@@ -7699,13 +7697,12 @@
     :cond_0
     if-eqz p1, :cond_1
 
-    # [状态栏通知修复] 授权通知后无条件启动保活服务, 不再看LAN开关(与lambda6解耦逻辑一致)
-    # 原 isLanEnabled() 判断会在LAN关闭时跳过服务启动, 导致通知栏/状态栏无图标
-    nop
+    # [LAN通知控制] 授权后仍需 LAN 开启才启动保活服务
+    invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->isLanEnabled()Z
 
-    nop
+    move-result p1
 
-    nop
+    if-eqz p1, :cond_1
 
     invoke-direct {p0}, Lcom/sillytavern/mobile/MainActivity;->startKeepAliveServiceInternal()V
 

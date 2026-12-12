@@ -193,6 +193,18 @@
 .method public updateStatusNotification()V
     .locals 5
 
+    # [LAN总闸] LAN关闭: 停止自我刷新, 通知由onDestroy移除
+    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_ticker_lan_on
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/KeepAliveService;->stopSelf()V
+
+    return-void
+
+    :cond_ticker_lan_on
     :try_start_0
     invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->buildNotification()Landroid/app/Notification;
 
@@ -699,6 +711,26 @@
 .method public onStartCommand(Landroid/content/Intent;II)I
     .locals 2
 
+    # [LAN总闸] LAN关闭: 取消心跳+移除通知+自我停止, 不显示状态栏通知
+    invoke-direct {p0}, Lcom/sillytavern/mobile/KeepAliveService;->isLanEnabled()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_lan_on
+
+    invoke-static {p0}, Lcom/sillytavern/mobile/KeepAliveAlarmReceiver;->cancel(Landroid/content/Context;)V
+
+    const/4 v0, 0x1
+
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/KeepAliveService;->stopForeground(I)V
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/KeepAliveService;->stopSelf()V
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_lan_on
     # [LAN地址] 从 Intent 读取访问地址并保存，供通知内容显示
     if-eqz p1, :cond_no_url
 
