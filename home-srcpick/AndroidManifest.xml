@@ -37,6 +37,11 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="LAN access keep-alive for local SillyTavern server"/>
         </service>
         <receiver android:name="com.sillytavern.mobile.KeepAliveAlarmReceiver" android:exported="false" android:process=":node"/>
+        <receiver android:name="com.sillytavern.mobile.PackageRestoreReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
         <activity android:name="com.sillytavern.mobile.CrashActivity" android:exported="false" android:process=":crash" android:theme="@style/AppTheme"/>
 </application>
 </manifest>

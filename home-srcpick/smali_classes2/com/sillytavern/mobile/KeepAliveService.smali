@@ -22,6 +22,9 @@
 
 .field private statusRunnable:Ljava/lang/Runnable;
 
+# [通知去抖] 上一次通知正文: 内容没变就不重复 notify, 避免状态栏每几秒重绘/闪烁
+.field private lastNotifyKey:Ljava/lang/String;
+
 
 # direct methods
 .method public constructor <init>()V
@@ -112,13 +115,19 @@
     # [IP] 无条件尝试显示电脑访问地址: 关闭 LAN 时服务会被显式 stopService, 不会残留通知
     # [IP兜底] 心跳广播/冷启动拉起服务时 Intent 不带 lan_url, 此处按当前网络重新解析地址,
     # 否则通知只会显示"点此返回", 看不到电脑访问地址
-    iget-object v4, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
-
-    if-nez v4, :cond_lan_url_ready
-
+    # [IP实时刷新] 每轮都按当前网卡重算: 换 WiFi/热点后 IP 变了, 通知里的地址跟着变,
+    # 否则缓存一次就永久显示旧 IP, 电脑端打不开。算到空串时保留旧值, 避免切换瞬间闪没。
     invoke-static {p0}, Lcom/sillytavern/mobile/LanAddr;->buildUrl(Landroid/content/Context;)Ljava/lang/String;
 
     move-result-object v4
+
+    if-eqz v4, :cond_lan_url_ready
+
+    invoke-virtual {v4}, Ljava/lang/String;->length()I
+
+    move-result v5
+
+    if-eqz v5, :cond_lan_url_ready
 
     iput-object v4, p0, Lcom/sillytavern/mobile/KeepAliveService;->lanUrl:Ljava/lang/String;
 
@@ -178,6 +187,9 @@
 
     invoke-virtual {v0, v2}, Landroid/app/Notification$Builder;->setOngoing(Z)Landroid/app/Notification$Builder;
 
+    # [去抖] 同一条通知内容更新时不重复提醒: 部分 ROM 每次 notify 都会让状态栏图标闪一下
+    invoke-virtual {v0, v2}, Landroid/app/Notification$Builder;->setOnlyAlertOnce(Z)Landroid/app/Notification$Builder;
+
     .line 72
     invoke-virtual {v1}, Landroid/app/Notification$Builder;->build()Landroid/app/Notification;
 
@@ -196,6 +208,33 @@
 
     move-result-object v0
 
+    # [通知去抖] 正文与上次相同则跳过 notify: 状态文字只在"准备中->已就绪"、
+    # IP 变化这类真实变化时才刷新, 不再每 5 秒把状态栏重绘一遍
+    iget-object v2, v0, Landroid/app/Notification;->extras:Landroid/os/Bundle;
+
+    const-string v3, "android.text"
+
+    invoke-virtual {v2, v3}, Landroid/os/Bundle;->getCharSequence(Ljava/lang/String;)Ljava/lang/CharSequence;
+
+    move-result-object v2
+
+    if-eqz v2, :cond_do_notify
+
+    invoke-virtual {v2}, Ljava/lang/Object;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    iget-object v3, p0, Lcom/sillytavern/mobile/KeepAliveService;->lastNotifyKey:Ljava/lang/String;
+
+    invoke-virtual {v2, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v3
+
+    if-nez v3, :cond_skip_notify
+
+    iput-object v2, p0, Lcom/sillytavern/mobile/KeepAliveService;->lastNotifyKey:Ljava/lang/String;
+
+    :cond_do_notify
     const-string v1, "notification"
 
     invoke-virtual {p0, v1}, Lcom/sillytavern/mobile/KeepAliveService;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
@@ -204,20 +243,20 @@
 
     check-cast v1, Landroid/app/NotificationManager;
 
-    if-eqz v1, :cond_notify_done
+    if-eqz v1, :cond_skip_notify
 
     const/16 v2, 0x3e9
 
     invoke-virtual {v1, v2, v0}, Landroid/app/NotificationManager;->notify(ILandroid/app/Notification;)V
 
-    :cond_notify_done
+    :cond_skip_notify
     iget-object v1, p0, Lcom/sillytavern/mobile/KeepAliveService;->statusHandler:Landroid/os/Handler;
 
     if-eqz v1, :cond_resched_done
 
     iget-object v2, p0, Lcom/sillytavern/mobile/KeepAliveService;->statusRunnable:Ljava/lang/Runnable;
 
-    const-wide/16 v3, 0xbb8
+    const-wide/16 v3, 0x1388
 
     invoke-virtual {v1, v2, v3, v4}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
@@ -796,7 +835,9 @@
 
     .line 89
     :goto_1
-    const/4 p1, 0x1
+    # [启动模式] START_NOT_STICKY: 被系统回收后不自动重建, 避免 LAN 已关还诈尸出通知;
+    # 需要常驻时由 Alarm 心跳与首页 onResume 主动拉起
+    const/4 p1, 0x2
 
     return p1
 .end method

@@ -360,8 +360,9 @@
     # v1=1 表示 ip 为空 -> 返回空串；v1=0 表示有 ip -> 继续拼接
     if-nez v1, :cond_empty
 
-    # [修复端口显示0] 优先从 boot_status.json 读取酒馆实际监听端口
-    const/16 v2, 0x1f40
+    # [端口] 初值 0 = 未知: 只有读到 boot_status.json 的 port 才直接用,
+    # 否则继续回退 SharedPreferences(用户自定义端口), 最后兜底 8190
+    const/4 v2, 0x0
 
     :try_start_0
     const/4 v3, 0x0
@@ -432,15 +433,15 @@
 
     const-string v4, "customPort"
 
-    const/16 v5, 0x1f40
+    const/16 v5, 0x1ffe
 
     invoke-interface {v3, v4, v5}, Landroid/content/SharedPreferences;->getInt(Ljava/lang/String;I)I
 
     move-result v2
 
-    if-lez v2, :cond_port_ok
+    if-gtz v2, :cond_port_ok
 
-    const/16 v2, 0x1f40
+    const/16 v2, 0x1ffe
 
     :cond_port_ok
     new-instance v3, Ljava/lang/StringBuilder;
@@ -482,7 +483,7 @@
     :catchall_0
     move-exception v3
 
-    const/16 v2, 0x1f40
+    const/4 v2, 0x0
 
     goto :goto_port_ready
 
