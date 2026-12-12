@@ -8,7 +8,7 @@ import ipMatching from 'ip-matching';
 import isDocker from 'is-docker';
 
 
-// ===== [ST-LAN] 局域网访问动态配置（悬浮面板实时写入，改完立即生效无需重启）=====
+// ===== [ST-LAN-V3] 局域网访问动态配置（悬浮面板实时写入，改完立即生效无需重启）=====
 // 兼容多个写入位置：酒馆工作目录(process.cwd) 及其上级(files 根目录)，
 // 首页面板写上级、双写补丁写当前目录；任一处 enabled=true 即放行局域网。
 const ST_LAN_CONFIG_PATHS = [
@@ -60,7 +60,7 @@ function stCheckBasicAuth(req) {
     const pw = decoded.slice(idx + 1);
     return u === user && pw === pass;
 }
-// ===== [/ST-LAN] =====
+// ===== [ST-LAN-V3] =====
 
 import { filterValidIpPatterns, getIpFromRequest, getRealOrForwardedIp } from '../express-common.js';
 import { color, getConfigValue, safeReadFileSync } from '../util.js';
@@ -126,7 +126,7 @@ export default async function getWhitelistMiddleware() {
         const forwardedIp = enableForwardedWhitelist && getRealOrForwardedIp(req);
         const userAgent = req.headers['user-agent'];
 
-        // ===== [ST-LAN] 局域网门禁：本机直放，局域网按 lan-access.json 动态控制 =====
+        // ===== [ST-LAN-V3] 局域网门禁：本机直放，局域网按 lan-access.json 动态控制 =====
         {
             const lanCfg = stReadLanConfig();
             const lanEnabled = !!(lanCfg && lanCfg.enabled === true);
@@ -137,18 +137,11 @@ export default async function getWhitelistMiddleware() {
             if (!lanEnabled) {
                 return res.status(403).send(forbiddenWebpage({ ipDetails: clientIp }));
             }
-            // 未设置账号和密码（均为空）时免密放行；仅配置了凭据才要求 Basic Auth。
-            var stCfgUser = lanCfg && lanCfg.username != null ? String(lanCfg.username) : '';
-            var stCfgPass = lanCfg && lanCfg.password != null ? String(lanCfg.password) : '';
-            if (stCfgUser !== '' || stCfgPass !== '') {
-                if (!stCheckBasicAuth(req)) {
-                    res.set('WWW-Authenticate', 'Basic realm="SillyTavern-LAN", charset="UTF-8"');
-                    return res.status(401).send('LAN access requires authentication');
-                }
-            }
+            // [免密] 只要开启了局域网访问就直接放行，不再要求 Basic Auth。
+            // 首页面板的账号/密码仅作可选展示，不作为访问凭据，避免出现 401 打不开。
             return next();
         }
-        // ===== [/ST-LAN] =====
+        // ===== [ST-LAN-V3] =====
 
         /**
          * Checks if an IP address matches any entry in the whitelist.

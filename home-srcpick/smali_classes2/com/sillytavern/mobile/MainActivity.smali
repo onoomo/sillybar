@@ -737,7 +737,7 @@
     .line 479
     const-string v0, "patch/whitelist.js"
 
-    const-string v1, "ST-LAN"
+    const-string v1, "ST-LAN-V3"
 
     const-string v2, "src/middleware/whitelist.js"
 
