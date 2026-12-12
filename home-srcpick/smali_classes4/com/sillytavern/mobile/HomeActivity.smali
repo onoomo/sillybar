@@ -305,6 +305,9 @@
 
 .field private advancedVisible:Z
 
+# [隐藏标题] 首页顶部品牌标题视图(logo+店名), 由 buildBrand 赋值
+.field private brandView:Landroid/view/View;
+
 .field private simpleBody:Landroid/widget/LinearLayout;
 
 .field private simpleChevron:Landroid/widget/TextView;
@@ -966,6 +969,16 @@
 
     .line 41
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->bringHomeToFront()V
+
+    return-void
+.end method
+
+.method public static final synthetic access$toggleHideTitle(Lcom/sillytavern/mobile/HomeActivity;)V
+    .locals 0
+    .param p0, "$this"    # Lcom/sillytavern/mobile/HomeActivity;
+
+    # [隐藏标题] 供点击监听器调用
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->toggleHideTitle()V
 
     return-void
 .end method
@@ -3764,6 +3777,29 @@
 
     invoke-direct/range {v7 .. v12}, Lcom/sillytavern/mobile/HomeActivity;->advancedItem(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
 
+    # [隐藏标题] 高级里追加"隐藏标题"按钮
+    invoke-direct {p0, v6}, Lcom/sillytavern/mobile/HomeActivity;->divider(Landroid/widget/LinearLayout;)V
+
+    sget v11, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+
+    new-instance v7, Lcom/sillytavern/mobile/HomeActivity$buildAdvancedSection$HideTitle;
+
+    invoke-direct {v7, p0}, Lcom/sillytavern/mobile/HomeActivity$buildAdvancedSection$HideTitle;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    move-object v12, v7
+
+    check-cast v12, Lkotlin/jvm/functions/Function0;
+
+    const-string v9, "\u9690\u85cf\u6807\u9898"
+
+    const-string v10, "\u9690\u85cf\u9996\u9875\u9876\u90e8\u6807\u9898\uff0c\u7564\u9762\u4e0a\u79fb\uff1b\u518d\u6b21\u70b9\u51fb\u6062\u590d"
+
+    move-object v8, v6
+
+    move-object v7, p0
+
+    invoke-direct/range {v7 .. v12}, Lcom/sillytavern/mobile/HomeActivity;->advancedItem(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
+
     .line 1509
     move-object v7, v5
 
@@ -4343,7 +4379,100 @@
 
     invoke-virtual {v1, v4, v5}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
+    # [隐藏标题] 保存品牌行引用, 并按偏好应用初始可见性
+    iput-object v1, p0, Lcom/sillytavern/mobile/HomeActivity;->brandView:Landroid/view/View;
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyHideTitle()V
+
     .line 210
+    return-void
+.end method
+
+# [隐藏标题] 按偏好 "hide_title" 应用品牌行可见性 (true=GONE, false=VISIBLE)
+.method private applyHideTitle()V
+    .locals 4
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->brandView:Landroid/view/View;
+
+    if-eqz v0, :cond_done
+
+    const/4 v3, 0x0
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+
+    if-eqz v1, :cond_apply
+
+    const-string v2, "hide_title"
+
+    invoke-interface {v1, v2, v3}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+
+    move-result v3
+
+    :cond_apply
+    if-eqz v3, :cond_show
+
+    const/16 v3, 0x8
+
+    goto :cond_set
+
+    :cond_show
+    const/4 v3, 0x0
+
+    :cond_set
+    invoke-virtual {v0, v3}, Landroid/view/View;->setVisibility(I)V
+
+    :cond_done
+    return-void
+.end method
+
+# [隐藏标题] 切换品牌行隐藏状态并持久化
+.method private toggleHideTitle()V
+    .locals 5
+
+    const/4 v2, 0x0
+
+    const-string v1, "hide_title"
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+
+    if-eqz v0, :cond_flip
+
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+
+    move-result v2
+
+    :cond_flip
+    const/4 v3, 0x1
+
+    xor-int v2, v2, v3
+
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+
+    if-eqz v0, :cond_apply
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+
+    :cond_apply
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyHideTitle()V
+
+    if-nez v2, :cond_hidden
+
+    const-string v4, "\u5df2\u663e\u793a\u6807\u9898"
+
+    goto :cond_toast
+
+    :cond_hidden
+    const-string v4, "\u5df2\u9690\u85cf\u6807\u9898"
+
+    :cond_toast
+    invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+
     return-void
 .end method
 
@@ -8825,6 +8954,12 @@
     const-string v7, ""
     invoke-virtual {v0, v7}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     :cond_lan_text_done
+    # [LAN上移] 显式重算 LAN 判定存入 v6(1=LAN), 供 padding 分支使用
+    const-string v6, "\u5c40\u57df\u7f51\u8bbf\u95ee (LAN)"
+
+    invoke-virtual {p2, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v6
     .line 2383
     const/high16 v1, 0x40800000    # 4.0f
 
@@ -8846,6 +8981,22 @@
 
     move-result v4
 
+    # [LAN上移] LAN 空标题占位改小(top/bottom 22/8dp -> 2/2dp), 让局域网设置整体上移
+    if-eqz v6, :cond_padding_keep
+
+    const/high16 v2, 0x40000000    # 2.0f
+
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+
+    move-result v2
+
+    const/high16 v4, 0x40000000    # 2.0f
+
+    invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+
+    move-result v4
+
+    :cond_padding_keep
     invoke-virtual {v0, v1, v2, v3, v4}, Landroid/widget/TextView;->setPadding(IIII)V
 
     # boundary tag for fold range detection
