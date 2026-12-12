@@ -9,25 +9,37 @@ import isDocker from 'is-docker';
 
 
 // ===== [ST-LAN] 局域网访问动态配置（悬浮面板实时写入，改完立即生效无需重启）=====
-const ST_LAN_CONFIG_PATH = path.join(process.cwd(), 'lan-access.json');
+// 兼容多个写入位置：酒馆工作目录(process.cwd) 及其上级(files 根目录)，
+// 首页面板写上级、双写补丁写当前目录；任一处 enabled=true 即放行局域网。
+const ST_LAN_CONFIG_PATHS = [
+    path.join(process.cwd(), 'lan-access.json'),
+    path.join(path.dirname(process.cwd()), 'lan-access.json'),
+    path.join(process.cwd(), '..', 'lan-access.json'),
+];
 let _stLanCache = { mtime: -1, data: null };
 function stReadLanConfig() {
-    try {
-        const st = fs.statSync(ST_LAN_CONFIG_PATH);
-        const mt = st.mtimeMs;
-        if (_stLanCache.data !== null && _stLanCache.mtime === mt) return _stLanCache.data;
-        let data;
+    let best = null;
+    let bestMtime = -1;
+    for (const cfgPath of ST_LAN_CONFIG_PATHS) {
         try {
-            data = JSON.parse(fs.readFileSync(ST_LAN_CONFIG_PATH, 'utf-8'));
+            const st = fs.statSync(cfgPath);
+            const mt = st.mtimeMs;
+            let data;
+            try {
+                data = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+            } catch (e) {
+                data = null;
+            }
+            if (data != null && mt >= bestMtime) {
+                best = data;
+                bestMtime = mt;
+            }
         } catch (e) {
-            data = null;
+            // 该路径无配置，跳过
         }
-        _stLanCache = { mtime: mt, data: data };
-        return data;
-    } catch (e) {
-        _stLanCache = { mtime: -1, data: null };
-        return null;
     }
+    _stLanCache = { mtime: bestMtime, data: best };
+    return best;
 }
 function stIsLocalIp(ip) {
     if (!ip) return false;

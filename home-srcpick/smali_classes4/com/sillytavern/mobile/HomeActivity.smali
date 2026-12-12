@@ -13243,7 +13243,8 @@
     invoke-virtual {v14, v3}, Landroid/widget/EditText;->setTextSize(F)V
 
     .line 1344
-    sget v15, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+    # [输入框可见] dialog为深色底, INK近黑看不见, 改亮白
+    const v15, 0xffe9e9ed
 
     invoke-virtual {v14, v15}, Landroid/widget/EditText;->setTextColor(I)V
 
@@ -13298,7 +13299,8 @@
     invoke-virtual {v15, v3}, Landroid/widget/EditText;->setTextSize(F)V
 
     .line 1352
-    sget v1, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+    # [输入框可见] 改亮白文字
+    const v1, 0xffe9e9ed
 
     invoke-virtual {v15, v1}, Landroid/widget/EditText;->setTextColor(I)V
 
@@ -13361,7 +13363,8 @@
     invoke-virtual {v1, v3}, Landroid/widget/EditText;->setTextSize(F)V
 
     .line 1361
-    sget v0, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+    # [输入框可见] 改亮白文字
+    const v0, 0xffe9e9ed
 
     invoke-virtual {v1, v0}, Landroid/widget/EditText;->setTextColor(I)V
 
@@ -13820,6 +13823,25 @@
     new-instance v5, Ljava/io/File;
 
     iget-object v6, p4, Lcom/sillytavern/mobile/HomeActivity;->runtimeBase:Ljava/io/File;
+
+    const-string v7, "lan-access.json"
+
+    invoke-direct {v5, v6, v7}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    const/4 v6, 0x2
+
+    const/4 v7, 0x0
+
+    invoke-static {v5, v3, v7, v6, v7}, Lkotlin/io/FilesKt;->writeText$default(Ljava/io/File;Ljava/lang/String;Ljava/nio/charset/Charset;ILjava/lang/Object;)V
+
+    # [LAN门禁修复] 同步写一份到酒馆工作目录(runtimeDir=process.cwd), whitelist.js 从那里读 lan-access.json
+    new-instance v5, Ljava/io/File;
+
+    iget-object v6, p4, Lcom/sillytavern/mobile/HomeActivity;->runtimeBase:Ljava/io/File;
+
+    invoke-static {v6}, Lcom/sillytavern/mobile/RuntimePaths;->runtimeDir(Ljava/io/File;)Ljava/io/File;
+
+    move-result-object v6
 
     const-string v7, "lan-access.json"
 
