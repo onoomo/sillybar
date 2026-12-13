@@ -35,7 +35,7 @@
 
 # virtual methods
 .method public final onClick(Landroid/view/View;)V
-    .locals 2
+    .locals 3
     .param p1, "v"    # Landroid/view/View;
 
     # 翻转总开关状态
@@ -83,5 +83,14 @@
     invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
     :cond_done
+    # [折叠记忆] 保存总开关展开状态 (foldSave 为 public, 跨类用 invoke-virtual)
+    const-string v0, "ui_settings_open"
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/HomeActivity$buildSettingsSection$Click;->this$0:Lcom/sillytavern/mobile/HomeActivity;
+
+    iget-boolean v2, v1, Lcom/sillytavern/mobile/HomeActivity;->settingsVisible:Z
+
+    invoke-virtual {v1, v0, v2}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
+
     return-void
 .end method

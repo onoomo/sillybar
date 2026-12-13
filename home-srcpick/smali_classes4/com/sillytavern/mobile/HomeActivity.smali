@@ -3552,6 +3552,17 @@
     .locals 13
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
+    # [折叠记忆] 读取"高级"展开状态, 默认 true(展开)
+    const-string v0, "ui_advanced_open"
+
+    const/4 v1, 0x1
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
+
+    move-result v1
+
+    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
     .line 1481
     const-string v0, "\u9ad8\u7ea7"
 
@@ -3656,8 +3667,19 @@
 
     .line 1491
     .local v0, "chevron":Landroid/widget/TextView;
+    # [折叠记忆] 箭头跟随advancedVisible: 展开->⌃, 收起->⌄
+    iget-boolean v5, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    if-eqz v5, :adv_init_ch_dn
+
+    const-string v5, "\u2303"
+
+    goto :adv_init_ch_set
+
+    :adv_init_ch_dn
     const-string v5, "\u2304"
 
+    :adv_init_ch_set
     check-cast v5, Ljava/lang/CharSequence;
 
     invoke-virtual {v0, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
@@ -3934,6 +3956,13 @@
 
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
+    # [折叠记忆] 保存"高级"展开状态
+    const-string v0, "ui_advanced_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
+
     .line 1498
     return-void
 .end method
@@ -3987,6 +4016,13 @@
     check-cast v0, Ljava/lang/CharSequence;
 
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    # [折叠记忆] 保存"简单设置"展开状态
+    const-string v0, "ui_simple_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
 
     return-void
 .end method
@@ -4539,6 +4575,51 @@
 # ============ [基础模式] 核心方法 ============
 
 # 应用基础模式可见性: 隐藏 [basicHideStart,basicHideEnd) 的设置区块, 状态卡右侧齿轮显隐
+# ==================== 折叠记忆: 独立 sp 同步落盘 ====================
+# 独立文件 home_fold_mem, 避开 SectionFold 的 fold_state, 防止异步 apply 覆盖
+.method private final foldPrefs()Landroid/content/SharedPreferences;
+    .locals 2
+    const-string v0, "home_fold_mem"
+    const/4 v1, 0x0
+    invoke-virtual {p0, v0, v1}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v0
+    return-object v0
+.end method
+
+# 同步落盘(commit), 供内部类 Click 跨类调用, 必须 public
+.method public final foldSave(Ljava/lang/String;Z)V
+    .locals 2
+    :try_start_0
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->foldPrefs()Landroid/content/SharedPreferences;
+    move-result-object v0
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    return-void
+    :catchall_0
+    move-exception v0
+    return-void
+.end method
+
+.method private final foldLoad(Ljava/lang/String;Z)Z
+    .locals 2
+    :try_start_0
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->foldPrefs()Landroid/content/SharedPreferences;
+    move-result-object v0
+    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+    move-result v1
+    return v1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    :catchall_0
+    move-exception v0
+    return p2
+.end method
+
 .method private applyBasicMode()V
     .locals 7
 
@@ -5991,8 +6072,15 @@
     .locals 12
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
-    # settingsVisible 默认 true(展开)
-    const/4 v0, 0x1
+    # [折叠记忆] 读取总开关展开状态, 默认 true(展开)
+    const-string v0, "ui_settings_open"
+
+    const/4 v1, 0x1
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
+
+    move-result v0
+
     iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsVisible:Z
 
     # --- toggle 行: 顶部留 16dp ---
@@ -6051,7 +6139,14 @@
     invoke-direct {p0, v4, v5, v6, v7}, Lcom/sillytavern/mobile/HomeActivity;->label(Landroid/view/ViewGroup;FIZ)Landroid/widget/TextView;
     move-result-object v4
     .local v4, "chevron":Landroid/widget/TextView;
+    # [折叠记忆] 箭头跟随settingsVisible: 展开->⌃, 收起->⌄
+    iget-boolean v5, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsVisible:Z
+    if-eqz v5, :set_init_ch_dn
     const-string v5, "\u2303"
+    goto :set_init_ch_set
+    :set_init_ch_dn
+    const-string v5, "\u2304"
+    :set_init_ch_set
     check-cast v5, Ljava/lang/CharSequence;
     invoke-virtual {v4, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
     iput-object v4, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsChevron:Landroid/widget/TextView;
@@ -6075,17 +6170,44 @@
     .local v7, "settingsBody":Landroid/widget/LinearLayout;
     const/4 v8, 0x1
     invoke-virtual {v7, v8}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    # [视觉包裹] settingsBody 边框容器: 透明填充 + HAIRLINE 细边框 + 8dp圆角,
+    # 让"简单设置/高级"视觉上被"设置"框包住
+    const v8, 0x0
+    sget v9, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+    const/high16 v10, 0x41000000    # 8.0f
+    invoke-direct {p0, v8, v9, v10}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    move-result-object v8
+    invoke-virtual {v7, v8}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    # 内边距 10dp
+    const/high16 v8, 0x41200000    # 10.0f
+    invoke-direct {p0, v8}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v8
+    invoke-virtual {v7, v8, v8, v8, v8}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+
     iput-object v7, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsBody:Landroid/widget/LinearLayout;
 
-    # 初始可见性: settingsVisible=true -> VISIBLE
+    # [折叠记忆] 初始可见性跟随settingsVisible: 展开->VISIBLE(0), 收起->GONE(8)
     const/4 v8, 0x0
+    iget-boolean v9, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsVisible:Z
+    if-eqz v9, :set_init_body_go
+    const/16 v8, 0x8
+    :set_init_body_go
     invoke-virtual {v7, v8}, Landroid/widget/LinearLayout;->setVisibility(I)V
 
-    # body 加入 root
+    # body 加入 root: 左右缩进12dp + 顶部2dp, 形成从属于"设置"的包裹框
     const/4 v8, -0x1
     const/4 v9, -0x2
     new-instance v10, Landroid/widget/LinearLayout$LayoutParams;
     invoke-direct {v10, v8, v9}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/high16 v8, 0x41400000    # 12.0f
+    invoke-direct {p0, v8}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v11
+    iput v11, v10, Landroid/widget/LinearLayout$LayoutParams;->leftMargin:I
+    iput v11, v10, Landroid/widget/LinearLayout$LayoutParams;->rightMargin:I
+    const/4 v11, 0x2
+    iput v11, v10, Landroid/widget/LinearLayout$LayoutParams;->topMargin:I
     check-cast v10, Landroid/view/ViewGroup$LayoutParams;
     invoke-virtual {p1, v7, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
@@ -6099,6 +6221,17 @@
 .method private final buildSimpleSettingsSection(Landroid/widget/LinearLayout;)V
     .locals 13
     .param p1, "root"    # Landroid/widget/LinearLayout;
+
+    # [折叠记忆] 读取"简单设置"展开状态, 默认 true(展开)
+    const-string v0, "ui_simple_open"
+
+    const/4 v1, 0x1
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
+
+    move-result v1
+
+    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
     # ================= "简单设置" 大卡片 toggle (仿 buildAdvancedSection) =================
     const-string v0, "\u7b80\u5355\u8bbe\u7f6e"
@@ -6191,8 +6324,19 @@
     move-result-object v0
 
     .local v0, "chevron":Landroid/widget/TextView;
+    # [折叠记忆] 箭头跟随simpleVisible: 展开->⌃, 收起->⌄
+    iget-boolean v5, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    if-eqz v5, :ss_init_ch_dn
+
+    const-string v5, "\u2303"
+
+    goto :ss_init_ch_set
+
+    :ss_init_ch_dn
     const-string v5, "\u2304"
 
+    :ss_init_ch_set
     check-cast v5, Ljava/lang/CharSequence;
 
     invoke-virtual {v0, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
