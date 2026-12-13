@@ -4539,7 +4539,7 @@
 
     # 齿轮可见性: 基础模式(非0)->VISIBLE(0); 否则 GONE(8)
     const/16 v3, 0x8
-    if-nez v0, :cond_gear_vis
+    if-eqz v0, :cond_gear_vis
     const/4 v3, 0x0
     :cond_gear_vis
     # v3 = gear visibility
@@ -22006,6 +22006,10 @@
 
     invoke-virtual {v2, v4, v6, v3, v7}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
+    # [基础模式] root 垂直居中: 内容不足一屏时(基础模式隐藏三区块后), 配合 ScrollView fillViewport 生效
+    const/16 v3, 0x10
+    invoke-virtual {v2, v3}, Landroid/widget/LinearLayout;->setGravity(I)V
+
     .line 147
     move-object v3, v2
 
@@ -22024,6 +22028,10 @@
     invoke-direct {v4, v6, v7}, Landroid/view/ViewGroup$LayoutParams;-><init>(II)V
 
     invoke-virtual {v1, v3, v4}, Landroid/widget/ScrollView;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # [基础模式] ScrollView fillViewport=true: 内容不足一屏时让 root 撑满视口, 使 root gravity 垂直居中生效
+    const/4 v3, 0x1
+    invoke-virtual {v1, v3}, Landroid/widget/ScrollView;->setFillViewport(Z)V
 
     .line 149
     move-object v3, v1
