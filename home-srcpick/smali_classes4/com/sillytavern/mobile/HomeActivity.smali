@@ -328,6 +328,13 @@
 
 .field private simpleVisible:Z
 
+# [总设置开关] 包裹"简单设置"+"高级"的总折叠容器与状态
+.field private settingsBody:Landroid/widget/LinearLayout;
+
+.field private settingsChevron:Landroid/widget/TextView;
+
+.field private settingsVisible:Z
+
 .field private switching:Z
 
 .field private sheetFixedBox:Landroid/widget/LinearLayout;
@@ -4579,6 +4586,25 @@
     if-eqz v2, :cond_done
     invoke-virtual {v2, v3}, Landroid/view/View;->setVisibility(I)V
     :cond_done
+    # [总设置开关] 非基础模式时按 settingsVisible 恢复 settingsBody 可见性。
+    # 上面的遍历会把区间内所有子 view(含 settingsBody) 强制设 VISIBLE,
+    # 若不恢复, 退出基础模式/重建后总开关的折叠状态会被冲掉。
+    if-nez v0, :cond_restore_done
+
+    iget-object v2, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsBody:Landroid/widget/LinearLayout;
+    if-eqz v2, :cond_restore_done
+    iget-boolean v5, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsVisible:Z
+    if-eqz v5, :cond_restore_hide
+    const/4 v5, 0x0
+    goto :cond_restore_set
+
+    :cond_restore_hide
+    const/16 v5, 0x8
+
+    :cond_restore_set
+    invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setVisibility(I)V
+
+    :cond_restore_done
     return-void
 .end method
 
@@ -5955,6 +5981,122 @@
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->attachGearButton(Landroid/widget/LinearLayout;)V
 
     .line 234
+    return-void
+.end method
+
+# ============ [总设置开关] 用一个"设置"折叠包裹 简单设置+高级 ============
+# 只控制 settingsBody 容器整体可见性, 不触碰两个子折叠各自的 visible 状态, 避免互相覆盖
+.method private final buildSettingsSection(Landroid/widget/LinearLayout;)V
+    .locals 12
+    .param p1, "root"    # Landroid/widget/LinearLayout;
+
+    # settingsVisible 默认 true(展开)
+    const/4 v0, 0x1
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsVisible:Z
+
+    # --- toggle 行: 顶部留 16dp ---
+    const/16 v1, 0x10
+    invoke-direct {p0, p1, v1}, Lcom/sillytavern/mobile/HomeActivity;->row(Landroid/widget/LinearLayout;I)Landroid/widget/LinearLayout;
+    move-result-object v1
+    .local v1, "toggle":Landroid/widget/LinearLayout;
+
+    # 背景: 透明填充 + INK 边框 + 10dp 圆角(与子卡片风格统一)
+    const v2, 0x0
+    sget v3, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+    const/high16 v4, 0x41200000    # 10.0f
+    invoke-direct {p0, v2, v3, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    # padding 14,16,14,16
+    const/high16 v2, 0x41600000    # 14.0f
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v3
+    const/high16 v4, 0x41800000    # 16.0f
+    invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v5
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v6
+    invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v7
+    invoke-virtual {v1, v3, v5, v6, v7}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+
+    # 标题 "设置" (19sp, INK, bold)
+    move-object v3, v1
+    check-cast v3, Landroid/view/ViewGroup;
+    const/high16 v4, 0x41700000    # 15.0f
+    sget v5, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+    const/4 v6, 0x1
+    invoke-direct {p0, v3, v4, v5, v6}, Lcom/sillytavern/mobile/HomeActivity;->label(Landroid/view/ViewGroup;FIZ)Landroid/widget/TextView;
+    move-result-object v3
+    .local v3, "t":Landroid/widget/TextView;
+    const-string v4, "\u8bbe\u7f6e"
+    check-cast v4, Ljava/lang/CharSequence;
+    invoke-virtual {v3, v4}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    new-instance v4, Landroid/widget/LinearLayout$LayoutParams;
+    const/4 v5, 0x0
+    const/4 v6, -0x2
+    const/high16 v7, 0x3f800000    # 1.0f
+    invoke-direct {v4, v5, v6, v7}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+    check-cast v4, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {v3, v4}, Landroid/widget/TextView;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+
+    # chevron (18sp, MUTED): 默认展开 -> ⌃
+    move-object v4, v1
+    check-cast v4, Landroid/view/ViewGroup;
+    const/high16 v5, 0x41900000    # 18.0f
+    sget v6, Lcom/sillytavern/mobile/HomeActivity;->MUTED:I
+    const/4 v7, 0x0
+    invoke-direct {p0, v4, v5, v6, v7}, Lcom/sillytavern/mobile/HomeActivity;->label(Landroid/view/ViewGroup;FIZ)Landroid/widget/TextView;
+    move-result-object v4
+    .local v4, "chevron":Landroid/widget/TextView;
+    const-string v5, "\u2303"
+    check-cast v5, Ljava/lang/CharSequence;
+    invoke-virtual {v4, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    iput-object v4, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsChevron:Landroid/widget/TextView;
+
+    # 点击监听
+    const/4 v5, 0x1
+    invoke-virtual {v1, v5}, Landroid/widget/LinearLayout;->setClickable(Z)V
+    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$buildSettingsSection$Click;
+    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$buildSettingsSection$Click;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    check-cast v5, Landroid/view/View$OnClickListener;
+    invoke-virtual {v1, v5}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    # toggle 加入 root
+    const/4 v5, -0x1
+    const/4 v6, -0x2
+    new-instance v7, Landroid/widget/LinearLayout$LayoutParams;
+    invoke-direct {v7, v5, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    check-cast v7, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {p1, v1, v7}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # --- settingsBody 容器(vertical) ---
+    new-instance v7, Landroid/widget/LinearLayout;
+    move-object v8, p0
+    check-cast v8, Landroid/content/Context;
+    invoke-direct {v7, v8}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    .local v7, "settingsBody":Landroid/widget/LinearLayout;
+    const/4 v8, 0x1
+    invoke-virtual {v7, v8}, Landroid/widget/LinearLayout;->setOrientation(I)V
+    iput-object v7, p0, Lcom/sillytavern/mobile/HomeActivity;->settingsBody:Landroid/widget/LinearLayout;
+
+    # 初始可见性: settingsVisible=true -> VISIBLE
+    const/4 v8, 0x0
+    invoke-virtual {v7, v8}, Landroid/widget/LinearLayout;->setVisibility(I)V
+
+    # body 加入 root
+    const/4 v8, -0x1
+    const/4 v9, -0x2
+    new-instance v10, Landroid/widget/LinearLayout$LayoutParams;
+    invoke-direct {v10, v8, v9}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    check-cast v10, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {p1, v7, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    # --- 把 简单设置 + 高级 构建进 settingsBody(而非 root) ---
+    invoke-direct {p0, v7}, Lcom/sillytavern/mobile/HomeActivity;->buildSimpleSettingsSection(Landroid/widget/LinearLayout;)V
+    invoke-direct {p0, v7}, Lcom/sillytavern/mobile/HomeActivity;->buildAdvancedSection(Landroid/widget/LinearLayout;)V
+
     return-void
 .end method
 
@@ -22322,10 +22464,8 @@
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildLanSection(Landroid/widget/LinearLayout;)V
 
     .line 170
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildSimpleSettingsSection(Landroid/widget/LinearLayout;)V
-
-    .line 173
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildAdvancedSection(Landroid/widget/LinearLayout;)V
+    # [总设置开关] 用一个"设置"折叠包裹 简单设置+高级(构建进 settingsBody 容器)
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildSettingsSection(Landroid/widget/LinearLayout;)V
 
     # [基础模式] 记录隐藏区间终点并应用持久化状态
     invoke-direct {p0, v2},Lcom/sillytavern/mobile/HomeActivity;->applyBasicModeForRoot(Landroid/widget/LinearLayout;)V
