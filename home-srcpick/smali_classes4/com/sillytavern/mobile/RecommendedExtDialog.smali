@@ -4,11 +4,11 @@
 
 
 # static fields
-.field private static final NAMES:[Ljava/lang/String;
+.field public static final NAMES:[Ljava/lang/String;
 
-.field private static final URLS:[Ljava/lang/String;
+.field public static final URLS:[Ljava/lang/String;
 
-.field private static final DIRS:[Ljava/lang/String;
+.field public static final DIRS:[Ljava/lang/String;
 
 
 # direct methods

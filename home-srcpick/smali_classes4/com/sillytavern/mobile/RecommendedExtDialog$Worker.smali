@@ -62,11 +62,16 @@
     :try_start_0
     iget-object v0, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->activity:Lcom/sillytavern/mobile/HomeActivity;
 
-    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getBridge$p(Lcom/sillytavern/mobile/HomeActivity;)Lcom/sillytavern/mobile/BackupBridge;
+    # 用当前激活版本目录重建 bridge, 避免切换版本后仍作用于旧目录
+    new-instance v2, Lcom/sillytavern/mobile/BackupBridge;
 
-    move-result-object v0
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getRuntimeBase$p(Lcom/sillytavern/mobile/HomeActivity;)Ljava/io/File;
 
-    invoke-static {v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNull(Ljava/lang/Object;)V
+    move-result-object v3
+
+    invoke-direct {v2, v3}, Lcom/sillytavern/mobile/BackupBridge;-><init>(Ljava/io/File;)V
+
+    move-object v0, v2
 
     # which 索引
     iget v1, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->which:I
