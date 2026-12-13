@@ -121,7 +121,11 @@
 
     invoke-static {v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNull(Ljava/lang/Object;)V
 
-    invoke-virtual {v0, p1, p2}, Lcom/sillytavern/mobile/BackupBridge;->installExtension(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-static {p0}, Lcom/sillytavern/mobile/HomeActivity;->access$getRuntimeBase$p(Lcom/sillytavern/mobile/HomeActivity;)Ljava/io/File;
+
+    move-result-object v1
+
+    invoke-static {v0, p1, p2, v1}, Lcom/sillytavern/mobile/ExtInstaller;->install(Lcom/sillytavern/mobile/BackupBridge;Ljava/lang/String;Ljava/lang/String;Ljava/io/File;)Ljava/lang/String;
 
     move-result-object v0
 

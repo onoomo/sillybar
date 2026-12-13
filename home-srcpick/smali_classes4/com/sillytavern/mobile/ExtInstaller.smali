@@ -91,6 +91,22 @@
 .method public static install(Lcom/sillytavern/mobile/BackupBridge;Ljava/lang/String;Ljava/lang/String;Ljava/io/File;)Ljava/lang/String;
     .locals 12
 
+    # 非 GitHub 地址(如 gitee)不套镜像, 直接下载
+    const-string v2, "github.com"
+
+    invoke-virtual {p1, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v2
+
+    if-eqz v2, :goto_is_github
+
+    invoke-virtual {p0, p1, p2}, Lcom/sillytavern/mobile/BackupBridge;->installExtension(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    return-object v2
+
+    :goto_is_github
     # v0 = 候选前缀数组, 共 6 个: [0]=上次成功的源, [1..4]=公共镜像, [5]=直连
     const/4 v0, 0x6
 

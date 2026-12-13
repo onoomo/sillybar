@@ -8175,6 +8175,103 @@
     return-void
 .end method
 
+.method private static final memGroupOpen(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
+    .locals 4
+
+    :try_start_0
+    invoke-static {p0}, Lcom/sillytavern/mobile/HomeActivity;->access$getPrefs$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/content/SharedPreferences;
+
+    move-result-object v0
+
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v2, "extGroup_"
+
+    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    invoke-virtual {v1, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-interface {v0, v2, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+
+    move-result v3
+
+    return v3
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    :catchall_0
+    move-exception v0
+
+    return p2
+.end method
+
+.method private static final memGroupSave(Lcom/sillytavern/mobile/HomeActivity;Landroid/view/View;Z)V
+    .locals 4
+
+    :try_start_0
+    invoke-virtual {p1}, Landroid/view/View;->getTag()Ljava/lang/Object;
+
+    move-result-object v0
+
+    if-nez v0, :cond_ok
+
+    return-void
+
+    :cond_ok
+    check-cast v0, Ljava/lang/String;
+
+    invoke-static {p0}, Lcom/sillytavern/mobile/HomeActivity;->access$getPrefs$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/content/SharedPreferences;
+
+    move-result-object v1
+
+    invoke-interface {v1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v1
+
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v3, "extGroup_"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-interface {v1, v2, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v1
+
+    invoke-interface {v1}, Landroid/content/SharedPreferences$Editor;->apply()V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    return-void
+
+    :catchall_0
+    move-exception v0
+
+    return-void
+.end method
+
 .method private static final extensionSheet$addGroup(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/LinearLayout;Landroid/app/Dialog;Ljava/lang/String;Ljava/util/List;Z)V
     .locals 17
     .param p0, "this$0"    # Lcom/sillytavern/mobile/HomeActivity;
@@ -8362,6 +8459,13 @@
     .local v15, "body":Landroid/widget/LinearLayout;
     invoke-virtual {v15, v0}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
+    # 记录分组标题, 供折叠状态持久化使用
+    move-object v1, v15
+
+    check-cast v1, Landroid/view/View;
+
+    invoke-virtual {v1, v12}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+
     .line 1808
     new-instance v0, Lkotlin/jvm/internal/Ref$BooleanRef;
 
@@ -8372,6 +8476,14 @@
     move/from16 v5, p5
 
     .local v6, "open":Lkotlin/jvm/internal/Ref$BooleanRef;
+    move-object/from16 v0, p0
+
+    move-object/from16 v1, p3
+
+    invoke-static {v0, v1, v5}, Lcom/sillytavern/mobile/HomeActivity;->memGroupOpen(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
+
+    move-result v5
+
     iput-boolean v5, v6, Lkotlin/jvm/internal/Ref$BooleanRef;->element:Z
 
     .line 1825
@@ -8498,6 +8610,8 @@
     xor-int/lit8 v0, v0, 0x1
 
     iput-boolean v0, p0, Lkotlin/jvm/internal/Ref$BooleanRef;->element:Z
+
+    invoke-static {p4, p1, v0}, Lcom/sillytavern/mobile/HomeActivity;->memGroupSave(Lcom/sillytavern/mobile/HomeActivity;Landroid/view/View;Z)V
 
     move-object v0, p1
 
