@@ -13014,9 +13014,15 @@
 
     .line 1753
     :try_start_0
-    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->bridge:Lcom/sillytavern/mobile/BackupBridge;
+    # [动态扩展数] 用当前 runtimeBase 重建 bridge，确保扩展管理列表/删除作用于切换后的激活目录，
+    # 而不是 onCreate 时固定下来的旧目录（否则切完整版后弹窗仍显示精简版的 8 个）。
+    new-instance v0, Lcom/sillytavern/mobile/BackupBridge;
 
-    invoke-static {v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNull(Ljava/lang/Object;)V
+    iget-object v1, p0, Lcom/sillytavern/mobile/HomeActivity;->runtimeBase:Ljava/io/File;
+
+    invoke-direct {v0, v1}, Lcom/sillytavern/mobile/BackupBridge;-><init>(Ljava/io/File;)V
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->bridge:Lcom/sillytavern/mobile/BackupBridge;
 
     invoke-virtual {v0}, Lcom/sillytavern/mobile/BackupBridge;->listExtensions()Ljava/lang/String;
 
@@ -21853,8 +21859,10 @@
 
     invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
 
+    # count 有效 -> 动态拼接；无效 -> 兜底写死。两条路径各自完整 append，不共享收尾。
     if-ltz v0, :cond_fb
 
+    # ---- 动态分支 ----
     if-eqz v1, :cond_slim_dyn
 
     const-string v3, "\u7ea6 81MB \u00b7 "
@@ -21873,7 +21881,7 @@
 
     move-result-object v2
 
-    goto :goto_done_dyn
+    goto :goto_finish_dyn
 
     :cond_slim_dyn
     const-string v3, "\u7ea6 41MB \u00b7 \u6838\u5fc3\u529f\u80fd + "
@@ -21892,23 +21900,25 @@
 
     move-result-object v2
 
-    goto :goto_done_dyn
+    goto :goto_finish_dyn
 
+    # ---- 兜底分支 ----
     :cond_fb
     if-eqz v1, :cond_slim_fb
 
     const-string v3, "\u7ea6 81MB \u00b7 14 \u4e2a\u6269\u5c55 + \u672c\u5730\u6a21\u578b + \u8bed\u97f3\u4f9d\u8d56"
 
-    goto :goto_done_dyn
+    goto :goto_fb_append
 
     :cond_slim_fb
     const-string v3, "\u7ea6 41MB \u00b7 \u6838\u5fc3\u529f\u80fd + 8 \u4e2a\u6269\u5c55"
 
-    :goto_done_dyn
+    :goto_fb_append
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object v2
 
+    :goto_finish_dyn
     invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
 
     move-result-object v2
