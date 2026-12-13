@@ -3544,10 +3544,10 @@
     .locals 13
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
-    # [折叠记忆] 恢复"高级"上次的展开状态
+    # [折叠记忆] 恢复"高级"上次的展开状态(默认展开)
     const-string v0, "ui_advanced_open"
 
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+    const/4 v1, 0x1
 
     invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
 
@@ -3709,7 +3709,7 @@
 
     if-eqz v6, :cond_0
 
-    move v6, v1
+    const/4 v6, 0x0
 
     goto :goto_0
 
@@ -6114,10 +6114,10 @@
     .locals 13
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
-    # [折叠记忆] 恢复"简单设置"上次的展开状态
+    # [折叠记忆] 恢复"简单设置"上次的展开状态(默认展开)
     const-string v0, "ui_simple_open"
 
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+    const/4 v1, 0x1
 
     invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
 
@@ -6261,7 +6261,7 @@
 
     if-eqz v6, :cond_ss0
 
-    move v6, v1
+    const/4 v6, 0x0
 
     goto :goto_ss0
 
@@ -22933,7 +22933,7 @@
     # [折叠记忆] 回到前台重读持久状态并立即对齐视图, 避免使用过期的内存值
     const-string v0, "ui_simple_open"
 
-    const/4 v1, 0x0
+    const/4 v1, 0x1
 
     invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
 
@@ -22943,7 +22943,7 @@
 
     const-string v0, "ui_advanced_open"
 
-    const/4 v1, 0x0
+    const/4 v1, 0x1
 
     invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
 
