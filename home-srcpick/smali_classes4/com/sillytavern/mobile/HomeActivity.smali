@@ -14061,6 +14061,11 @@
 
     invoke-virtual {v14, v15}, Landroid/widget/EditText;->setTextColor(I)V
 
+    # [hint灰色] 三行提示文字由近黑改为灰色
+    const v15, 0xff9e9e9e
+
+    invoke-virtual {v14, v15}, Landroid/widget/EditText;->setHintTextColor(I)V
+
     .line 1345
     move-object v15, v14
 
@@ -14116,6 +14121,11 @@
     const v1, 0xffe9e9ed
 
     invoke-virtual {v15, v1}, Landroid/widget/EditText;->setTextColor(I)V
+
+    # [hint灰色] 三行提示文字由近黑改为灰色
+    const v1, 0xff9e9e9e
+
+    invoke-virtual {v15, v1}, Landroid/widget/EditText;->setHintTextColor(I)V
 
     .line 1353
     move-object v1, v15
@@ -14180,6 +14190,11 @@
     const v0, 0xffe9e9ed
 
     invoke-virtual {v1, v0}, Landroid/widget/EditText;->setTextColor(I)V
+
+    # [hint灰色] 三行提示文字由近黑改为灰色
+    const v0, 0xff9e9e9e
+
+    invoke-virtual {v1, v0}, Landroid/widget/EditText;->setHintTextColor(I)V
 
     .line 1362
     move-object v0, v1
