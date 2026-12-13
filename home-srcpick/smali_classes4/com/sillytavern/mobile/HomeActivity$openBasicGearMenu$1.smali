@@ -78,9 +78,12 @@
     return-void
 
     :cond_off
-    # index 0 -> 开启局域网
-    const/4 v1, 0x1
-    invoke-virtual {v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->setLanEnabledSimple(Z)V
+    # index 0 -> 开启局域网: 复用 LAN 入口的"提栈+延迟弹窗"机制(LanMenuOpener),
+    # 弹出完整局域网配置弹窗(开关/用户名/密码/端口), 保证输入框能拿到焦点、输入法可弹出。
+    # 直接调 openLanMenu 会因透明预热 MainActivity 持有窗口焦点导致输入法被丢弃。
+    new-instance v1, Lcom/sillytavern/mobile/HomeActivity$buildLanSection$1;
+    invoke-direct {v1, v0}, Lcom/sillytavern/mobile/HomeActivity$buildLanSection$1;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    invoke-virtual {v1}, Lcom/sillytavern/mobile/HomeActivity$buildLanSection$1;->invoke()V
     return-void
 
     :cond_restore
