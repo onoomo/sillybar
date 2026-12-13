@@ -4566,6 +4566,116 @@
 
 # ============ [基础模式] 核心方法 ============
 
+# [折叠修复] 基础模式遍历会把折叠 body 强制设为可见, 这里按记忆重新应用折叠状态
+.method private final applyFoldVisibility()V
+    .locals 7
+
+    const/4 v0, 0x0
+
+    const/16 v1, 0x8
+
+    iget-boolean v2, p0, Lcom/sillytavern/mobile/HomeActivity;->basicMode:Z
+
+    # ---- 简单设置 body ----
+    iget-object v3, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleBody:Landroid/widget/LinearLayout;
+
+    if-nez v3, :simple_done
+
+    if-eqz v2, :simple_flag
+
+    move v4, v1
+
+    goto :simple_set
+
+    :simple_flag
+    iget-boolean v4, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    if-eqz v4, :simple_open
+
+    move v4, v1
+
+    goto :simple_set
+
+    :simple_open
+    move v4, v0
+
+    :simple_set
+    invoke-virtual {v3, v4}, Landroid/widget/LinearLayout;->setVisibility(I)V
+
+    :simple_done
+    # ---- 高级 body ----
+    iget-object v3, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedBody:Landroid/widget/LinearLayout;
+
+    if-nez v3, :adv_done
+
+    if-eqz v2, :adv_flag
+
+    move v4, v1
+
+    goto :adv_set
+
+    :adv_flag
+    iget-boolean v4, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    if-eqz v4, :adv_open
+
+    move v4, v1
+
+    goto :adv_set
+
+    :adv_open
+    move v4, v0
+
+    :adv_set
+    invoke-virtual {v3, v4}, Landroid/widget/LinearLayout;->setVisibility(I)V
+
+    :adv_done
+    # ---- 箭头跟随状态 ----
+    iget-object v5, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleChevron:Landroid/widget/TextView;
+
+    if-eqz v5, :ch1_done
+
+    iget-boolean v6, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    if-eqz v6, :ch1_up
+
+    const-string v6, "\u2304"
+
+    goto :ch1_set
+
+    :ch1_up
+    const-string v6, "\u2303"
+
+    :ch1_set
+    check-cast v6, Ljava/lang/CharSequence;
+
+    invoke-virtual {v5, v6}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :ch1_done
+    iget-object v5, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedChevron:Landroid/widget/TextView;
+
+    if-eqz v5, :ch2_done
+
+    iget-boolean v6, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    if-eqz v6, :ch2_up
+
+    const-string v6, "\u2304"
+
+    goto :ch2_set
+
+    :ch2_up
+    const-string v6, "\u2303"
+
+    :ch2_set
+    check-cast v6, Ljava/lang/CharSequence;
+
+    invoke-virtual {v5, v6}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :ch2_done
+    return-void
+.end method
+
 # 应用基础模式可见性: 隐藏 [basicHideStart,basicHideEnd) 的设置区块, 状态卡右侧齿轮显隐
 .method private applyBasicMode()V
     .locals 7
@@ -4615,6 +4725,7 @@
     if-eqz v2, :cond_done
     invoke-virtual {v2, v3}, Landroid/view/View;->setVisibility(I)V
     :cond_done
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyFoldVisibility()V
     return-void
 .end method
 
