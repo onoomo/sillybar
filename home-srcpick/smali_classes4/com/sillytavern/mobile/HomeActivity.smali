@@ -16326,23 +16326,12 @@
 
     invoke-direct {v14}, Ljava/lang/StringBuilder;-><init>()V
 
-    invoke-static {v1, v9}, Lkotlin/jvm/internal/Intrinsics;->areEqual(Ljava/lang/Object;Ljava/lang/Object;)Z
+    # [动态扩展数] 用真实 count 生成描述；v1 = 当前版本("full"/"slim")
+    invoke-direct {v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->extDescDynamic(Ljava/lang/String;)Ljava/lang/String;
 
-    move-result v15
-
-    if-eqz v15, :cond_c
-
-    .line 411
-    const-string v15, "\u7ea6 81MB \u00b7 14 \u4e2a\u6269\u5c55 + \u672c\u5730\u6a21\u578b + \u8bed\u97f3\u4f9d\u8d56"
-
-    goto :goto_8
-
-    .line 412
-    :cond_c
-    const-string v15, "\u7ea6 41MB \u00b7 \u6838\u5fc3\u529f\u80fd + 8 \u4e2a\u6269\u5c55"
+    move-result-object v15
 
     .line 410
-    :goto_8
     invoke-virtual {v14, v15}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object v14
@@ -21799,6 +21788,132 @@
     const-string v0, "slim"
 
     return-object v0
+.end method
+
+    # [动态扩展数] 读取当前激活版本实例目录里实际安装的扩展数量（内置 + third-party）。
+    # 每次调用都用当前 runtimeBase 重新构造 bridge，确保切换版本后读到的是新目录而非旧目录。
+    # 返回 -1 表示读取失败，调用方据此回退到写死的兜底数字。
+.method private final extensionCount()I
+    .locals 6
+
+    const/4 v5, -0x1
+
+    :try_start_0
+    new-instance v0, Lcom/sillytavern/mobile/BackupBridge;
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/HomeActivity;->runtimeBase:Ljava/io/File;
+
+    invoke-direct {v0, v1}, Lcom/sillytavern/mobile/BackupBridge;-><init>(Ljava/io/File;)V
+
+    invoke-virtual {v0}, Lcom/sillytavern/mobile/BackupBridge;->listExtensions()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->parse(Ljava/lang/String;)Lorg/json/JSONObject;
+
+    move-result-object v3
+
+    const-string v4, "count"
+
+    const/4 v2, -0x1
+
+    invoke-virtual {v3, v4, v2}, Lorg/json/JSONObject;->optInt(Ljava/lang/String;I)I
+
+    move-result v5
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    goto :goto_0
+
+    :catchall_0
+    move-exception v0
+
+    const/4 v5, -0x1
+
+    :goto_0
+    return v5
+.end method
+
+    # [动态扩展数] 生成运行环境描述：数量有效时用真实 count，否则回退到写死兜底值。
+    # 由 variant 决定用 full 还是 slim 的文案模板。
+.method private final extDescDynamic(Ljava/lang/String;)Ljava/lang/String;
+    .locals 6
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->extensionCount()I
+
+    move-result v0
+
+    const-string v1, "full"
+
+    invoke-static {v1, p1}, Lkotlin/jvm/internal/Intrinsics;->areEqual(Ljava/lang/Object;Ljava/lang/Object;)Z
+
+    move-result v1
+
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    if-ltz v0, :cond_fb
+
+    if-eqz v1, :cond_slim_dyn
+
+    const-string v3, "\u7ea6 81MB \u00b7 "
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    const-string v3, " \u4e2a\u6269\u5c55 + \u672c\u5730\u6a21\u578b + \u8bed\u97f3\u4f9d\u8d56"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    goto :goto_done_dyn
+
+    :cond_slim_dyn
+    const-string v3, "\u7ea6 41MB \u00b7 \u6838\u5fc3\u529f\u80fd + "
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    const-string v3, " \u4e2a\u6269\u5c55"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    goto :goto_done_dyn
+
+    :cond_fb
+    if-eqz v1, :cond_slim_fb
+
+    const-string v3, "\u7ea6 81MB \u00b7 14 \u4e2a\u6269\u5c55 + \u672c\u5730\u6a21\u578b + \u8bed\u97f3\u4f9d\u8d56"
+
+    goto :goto_done_dyn
+
+    :cond_slim_fb
+    const-string v3, "\u7ea6 41MB \u00b7 \u6838\u5fc3\u529f\u80fd + 8 \u4e2a\u6269\u5c55"
+
+    :goto_done_dyn
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    return-object v2
 .end method
 
 
