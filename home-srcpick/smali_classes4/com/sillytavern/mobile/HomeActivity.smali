@@ -3984,13 +3984,28 @@
 .end method
 
 .method public static synthetic $r8$lambda$ClearSwitchingFlag(Lcom/sillytavern/mobile/HomeActivity;)V
-    .locals 1
+    .locals 2
     .param p0, "this$0"    # Lcom/sillytavern/mobile/HomeActivity;
 
     const/4 v0, 0x0
 
     iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->switching:Z
 
+    # [修复切换卡住] 切换流程把 bootPolling 置 false 且从不恢复，
+    # 导致 refreshStatus 的 bootPolling/bootTickerRunning/serverReady 门控全部拦截，
+    # title 无法从"切换中·请稍后"恢复。这里直接恢复运行中标题，绕过门控。
+    # detail("已运行X分钟")由 startRuntimeTicker 每秒独立刷新，不受影响。
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->statusTitle:Landroid/widget/TextView;
+
+    if-eqz v0, :cond_skip_title
+
+    const-string v1, "\u5df2\u5c31\u7eea \u00b7 \u53ef\u8fdb\u5165\u9152\u9986"
+
+    check-cast v1, Ljava/lang/CharSequence;
+
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    :cond_skip_title
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->refreshStatus()V
 
     return-void
