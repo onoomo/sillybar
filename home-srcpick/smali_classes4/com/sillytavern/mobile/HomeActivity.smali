@@ -3933,17 +3933,17 @@
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setVisibility(I)V
 
     :adv_body_done
-    # [折叠] 箭头跟随
+    # [折叠] 箭头跟随: 展开->⌃(2303), 收起->⌄(2304), 与 applyFoldVisibility 一致
     iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
 
-    if-eqz v0, :adv_ch_up
+    if-eqz v0, :adv_ch_dn
 
-    const-string v0, "\u2304"
+    const-string v0, "\u2303"
 
     goto :adv_ch_set
 
-    :adv_ch_up
-    const-string v0, "\u2303"
+    :adv_ch_dn
+    const-string v0, "\u2304"
 
     :adv_ch_set
     check-cast v0, Ljava/lang/CharSequence;
@@ -3995,17 +3995,17 @@
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setVisibility(I)V
 
     :ss_body_done
-    # [折叠] 箭头跟随
+    # [折叠] 箭头跟随: 展开->⌃(2303), 收起->⌄(2304), 与 applyFoldVisibility 一致
     iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
-    if-eqz v0, :ss_ch_up
+    if-eqz v0, :ss_ch_dn
 
-    const-string v0, "\u2304"
+    const-string v0, "\u2303"
 
     goto :ss_ch_set
 
-    :ss_ch_up
-    const-string v0, "\u2303"
+    :ss_ch_dn
+    const-string v0, "\u2304"
 
     :ss_ch_set
     check-cast v0, Ljava/lang/CharSequence;
@@ -8351,7 +8351,7 @@
     return-void
 .end method
 
-# [折叠记忆] 专用 sp 文件, 同步落盘, 不受其它配置初始化时序影响
+# [折叠记忆] 旧 sp 读取器, 仅用于从老版本迁移折叠状态
 .method private final foldPrefs()Landroid/content/SharedPreferences;
     .locals 2
 
@@ -8366,24 +8366,48 @@
     return-object v0
 .end method
 
-# [折叠记忆] 同步落盘(commit), 避免 apply 异步在进程回收时丢状态
-.method private final foldSave(Ljava/lang/String;Z)V
+# [折叠记忆] 独立 flag 文件存储: 直接把 p1(key) 当文件名写到 getFilesDir(),
+# 彻底绕开 SharedPreferences 的 apply/commit 时序、多进程缓存、被其它代码误清等问题
+.method private final foldFile(Ljava/lang/String;)Ljava/io/File;
     .locals 2
 
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v0
+
+    new-instance v1, Ljava/io/File;
+
+    invoke-direct {v1, v0, p1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    return-object v1
+.end method
+
+# [折叠记忆] 同步写 flag 文件: 展开写 '1', 收起写 '0', close() 即落盘
+.method private final foldSave(Ljava/lang/String;Z)V
+    .locals 3
+
     :try_start_0
-    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->foldPrefs()Landroid/content/SharedPreferences;
+    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/HomeActivity;->foldFile(Ljava/lang/String;)Ljava/io/File;
 
     move-result-object v0
 
-    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    new-instance v1, Ljava/io/FileOutputStream;
 
-    move-result-object v0
+    invoke-direct {v1, v0}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
 
-    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+    if-eqz p2, :write_zero
 
-    move-result-object v0
+    const/16 v2, 0x31
 
-    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    goto :write_byte
+
+    :write_zero
+    const/16 v2, 0x30
+
+    :write_byte
+    invoke-virtual {v1, v2}, Ljava/io/FileOutputStream;->write(I)V
+
+    invoke-virtual {v1}, Ljava/io/FileOutputStream;->close()V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
@@ -8395,22 +8419,61 @@
     return-void
 .end method
 
-# [折叠记忆] 读取折叠状态
+# [折叠记忆] 读 flag 文件: 文件不存在返回默认值 p2; '1'->true, 其它->false
 .method private final foldLoad(Ljava/lang/String;Z)Z
-    .locals 2
+    .locals 4
 
     :try_start_0
+    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/HomeActivity;->foldFile(Ljava/lang/String;)Ljava/io/File;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Ljava/io/File;->exists()Z
+
+    move-result v1
+
+    if-nez v1, :no_file
+
+    new-instance v2, Ljava/io/FileInputStream;
+
+    invoke-direct {v2, v0}, Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V
+
+    invoke-virtual {v2}, Ljava/io/FileInputStream;->read()I
+
+    move-result v3
+
+    invoke-virtual {v2}, Ljava/io/FileInputStream;->close()V
+
+    const/16 v2, 0x31
+
+    if-ne v3, v2, :is_true
+
+    const/4 v3, 0x0
+
+    return v3
+
+    :is_true
+    const/4 v3, 0x1
+
+    return v3
+
+    :no_file
+    # 文件不存在: 回退读旧 sp(升级迁移), 并把读到的值写入文件完成迁移
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->foldPrefs()Landroid/content/SharedPreferences;
 
     move-result-object v0
 
     invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
 
-    move-result v1
+    move-result v3
+
+    invoke-direct {p0, p1, v3}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
+
+    return v3
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    return v1
+    return p2
 
     :catchall_0
     move-exception v0
