@@ -8423,6 +8423,23 @@
     move-result-object v0
 
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->commit()Z
+
+    # 同步双写到旧 home sp, 兼容任何仍从旧位置恢复的构建
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+
+    if-eqz v0, :legacy_done
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->commit()Z
+
+    :legacy_done
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
@@ -8434,7 +8451,7 @@
     return-void
 .end method
 
-# [折叠记忆] 读取折叠状态
+# [折叠记忆] 读取折叠状态: 新 sp 优先, 缺失时回退旧 home sp
 .method private final foldLoad(Ljava/lang/String;Z)Z
     .locals 2
 
@@ -8443,13 +8460,33 @@
 
     move-result-object v0
 
+    invoke-interface {v0, p1}, Landroid/content/SharedPreferences;->contains(Ljava/lang/String;)Z
+
+    move-result v1
+
+    if-nez v1, :fallback
+
     invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
 
     move-result v1
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
     return v1
+
+    :fallback
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+
+    if-eqz v0, :default
+
+    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+
+    move-result v1
+
+    return v1
+
+    :default
+    return p2
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
     :catchall_0
     move-exception v0
@@ -22953,7 +22990,7 @@
 .end method
 
 .method protected onResume()V
-    .locals 0
+    .locals 2
 
     .line 1470
     invoke-super {p0}, Landroid/app/Activity;->onResume()V
@@ -22969,7 +23006,27 @@
     # LAN 关闭时不会启动。
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->syncLanNotify()V
 
-    # [折叠记忆] 回到前台重新对齐一次折叠视图, 防止刷新流程改写可见性
+    # [折叠记忆] 回到前台重读持久状态并立即对齐视图, 避免使用过期的内存值
+    const-string v0, "ui_simple_open"
+
+    const/4 v1, 0x0
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
+
+    move-result v1
+
+    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    const-string v0, "ui_advanced_open"
+
+    const/4 v1, 0x0
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
+
+    move-result v1
+
+    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyFoldVisibility()V
 
     .line 1473
