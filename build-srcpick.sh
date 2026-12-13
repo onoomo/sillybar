@@ -73,6 +73,12 @@ echo "  核心文件 bootstrap.cjs MD5: $CORE_MD5"
 if [ "$CORE_MD5" != "d095568fe681f2b78a45cbeb1426c0e4" ]; then
   echo "  ERROR: 核心酒馆文件被改动，拒绝构建"; exit 1
 fi
+# 静态校验 smali：拦截跨类访问非public字段 / invoke-direct 误调 virtual 方法
+# （对应曾出现的 IllegalAccessError / IncompatibleClassChangeError 线上崩溃）
+echo "  ---- smali 静态校验 ----"
+python3 "$ROOT/scripts/verify_smali.py" "$SRC" || {
+  echo "  ERROR: smali 静态校验未通过，拒绝构建"; exit 1
+}
 
 # ---------- 2. 重打包 ----------
 echo "=== [2/6] apktool 重打包 ==="
@@ -160,5 +166,11 @@ if bad:
     print("  ERROR: .so 未页对齐:", bad); sys.exit(1)
 print("  .so 4096 页对齐: OK")
 PY
+# 统一交付路径：固定复制到 /workspace/SillyBar-srcpick.apk，避免 out/ 与交付路径两处混淆
+DELIVER="/workspace/SillyBar-srcpick.apk"
+if [ -d /workspace ]; then
+  cp "$APK" "$DELIVER"
+  echo "  交付副本: $DELIVER (MD5 $(md5sum "$DELIVER" | awk '{print $1}'))"
+fi
 echo ""
 echo "=== 构建完成: $APK ==="

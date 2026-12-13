@@ -32,8 +32,8 @@ public final class RuntimeFetcher {
     private static final int PART_COUNT = 49;
     private static final int CONCURRENT_PARTS = 2;
     private static final int CHUNKS_PER_PART = 8;
-    private static final int CONNECT_TIMEOUT = 15000;
-    private static final int READ_TIMEOUT = 30000;
+    private static final int CONNECT_TIMEOUT = 4000;
+    private static final int READ_TIMEOUT = 4000;
     /** 同时在飞的 HTTP 连接上限：16 任务经闸门排队，实际并发受控，防源站限流断流。 */
     private static final int MAX_ACTIVE_CONN = 16;
     private static final Semaphore NET_GATE = new Semaphore(MAX_ACTIVE_CONN);

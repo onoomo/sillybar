@@ -12,6 +12,7 @@ on:
     branches: [main]
     paths:
       - 'home-srcpick/**'
+      - 'scripts/**'
       - 'build-srcpick.sh'
       - '.github/workflows/build-srcpick.yml'
 
@@ -53,6 +54,9 @@ jobs:
           else
             echo "未配置 KEYSTORE_B64，构建脚本将回退到仓库内置 signing/release.jks.b64 固定签名（可覆盖安装）"
           fi
+
+      - name: Verify smali (静态校验，拦截跨类访问/invoke类型崩溃)
+        run: python3 scripts/verify_smali.py home-srcpick
 
       - name: Build APK
         env:

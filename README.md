@@ -40,6 +40,19 @@ bash build-home.sh
 
 以下为原有官方联网版（无首页）构建说明：
 
+## ⚠️ 源码真源说明（改动前必读）
+
+本仓库存在两套源码，**当前交付的 APK 只由 `home-srcpick/` 构建**：
+
+| 路径 | 性质 | 是否影响产物 |
+|---|---|---|
+| `home-srcpick/smali_classes*/` | **唯一真源**，反编译后的 smali，`build-srcpick.sh` 直接打包 | ✅ 改这里才生效 |
+| `src/**/*.java` / `*.kt` | 历史 Java 源码，仅供阅读/参考 | ❌ 改这里**不生效** |
+
+- 要改首页/下载器/桥接逻辑，必须改 `home-srcpick/` 下对应的 `.smali`。
+- `src/` 里的 Java 仅作对照，与 smali 内容可能不完全同步；改动 smali 时建议顺手同步对应 Java 以免误导（但编译产物只认 smali）。
+- 构建前 `build-srcpick.sh` 会用 `scripts/verify_smali.py` 做静态校验，拦截跨类访问非 public 字段、invoke 指令类型错误等易崩溃问题。
+
 ## 目录结构
 
 ```

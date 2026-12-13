@@ -8,7 +8,7 @@
 
 .field private static final CONCURRENT_PARTS:I = 0x2
 
-.field private static final CONNECT_TIMEOUT:I = 0x3a98
+.field private static final CONNECT_TIMEOUT:I = 0xfa0
 
 .field private static final DOWNLOAD_LOCK:Ljava/lang/Object;
 
@@ -24,7 +24,7 @@
 
 .field private static final PART_COUNT:I = 0x31
 
-.field private static final READ_TIMEOUT:I = 0x7530
+.field private static final READ_TIMEOUT:I = 0xfa0
 
 .field private static final doneBytes:Ljava/util/concurrent/atomic/AtomicLong;
 
@@ -385,6 +385,11 @@
     move-result-object p0
 
     invoke-static {p0}, Lcom/sillytavern/mobile/MirrorConfig;->reorder([Ljava/lang/String;)[Ljava/lang/String;
+
+    move-result-object p0
+
+    # [探测最快源] 按实测延迟重排(全程兜底,失败保持原顺序)
+    invoke-static {p0}, Lcom/sillytavern/mobile/MirrorConfig;->probeFastest([Ljava/lang/String;)[Ljava/lang/String;
 
     move-result-object p0
 
@@ -2754,13 +2759,13 @@
     .catchall {:try_start_1 .. :try_end_1} :catchall_c
 
     .line 321
-    const/16 v0, 0x3a98
+    const/16 v0, 0xfa0
 
     :try_start_2
     invoke-virtual {v10, v0}, Ljava/net/HttpURLConnection;->setConnectTimeout(I)V
 
     .line 322
-    const/16 v0, 0x7530
+    const/16 v0, 0xfa0
 
     invoke-virtual {v10, v0}, Ljava/net/HttpURLConnection;->setReadTimeout(I)V
     :try_end_2
@@ -3999,13 +4004,13 @@
     .catchall {:try_start_1 .. :try_end_1} :catchall_6
 
     .line 437
-    const/16 v0, 0x3a98
+    const/16 v0, 0xfa0
 
     :try_start_2
     invoke-virtual {v11, v0}, Ljava/net/HttpURLConnection;->setConnectTimeout(I)V
 
     .line 438
-    const/16 v0, 0x7530
+    const/16 v0, 0xfa0
 
     invoke-virtual {v11, v0}, Ljava/net/HttpURLConnection;->setReadTimeout(I)V
 

@@ -995,6 +995,78 @@
     return-void
 .end method
 
+# [崩溃日志导出] 供点击监听器调用的静态桥
+.method public static final synthetic access$exportCrashLog(Lcom/sillytavern/mobile/HomeActivity;)V
+    .locals 0
+    .param p0, "$this"    # Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->exportCrashLog()V
+
+    return-void
+.end method
+
+# [崩溃日志导出] 读崩溃日志 -> 复制到剪贴板 -> Toast 提示；全程兜底不崩溃
+.method private final exportCrashLog()V
+    .locals 5
+    :try_start_0
+    const-string v0, "/sdcard/Download/sillybar_crash.txt"
+
+    new-instance v1, Ljava/io/File;
+
+    invoke-direct {v1, v0}, Ljava/io/File;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v1}, Ljava/io/File;->isFile()Z
+
+    move-result v2
+
+    if-eqz v2, :cond_fail
+
+    const/4 v3, 0x0
+
+    invoke-static {v1, v3, v3, v3}, Lkotlin/io/FilesKt;->readText$default(Ljava/io/File;Ljava/nio/charset/Charset;ILjava/lang/Object;)Ljava/lang/String;
+
+    move-result-object v2
+
+    if-nez v2, :cond_fail
+
+    const-string v1, "clipboard"
+
+    invoke-virtual {p0, v1}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v1
+
+    check-cast v1, Landroid/content/ClipboardManager;
+
+    if-eqz v1, :cond_fail
+
+    const-string v3, "SillyBar \u5d29\u6e83\u65e5\u5fd7"
+
+    invoke-static {v3, v2}, Landroid/content/ClipData;->newPlainText(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;
+
+    move-result-object v2
+
+    invoke-virtual {v1, v2}, Landroid/content/ClipboardManager;->setPrimaryClip(Landroid/content/ClipData;)V
+
+    const-string v1, "\u5d29\u6e83\u65e5\u5fd7\u5df2\u590d\u5236\uff0c\u53ef\u7c98\u8d34\u53d1\u7ed9\u6211"
+
+    invoke-direct {p0, v1}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+
+    return-void
+
+    :cond_fail
+    const-string v1, "\u6682\u65e0\u5d29\u6e83\u65e5\u5fd7\u6216\u5bfc\u51fa\u5931\u8d25"
+
+    invoke-direct {p0, v1}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+
+    return-void
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    :catchall_0
+    move-exception v0
+    return-void
+.end method
+
 .method public static final synthetic access$toggleHideTitle(Lcom/sillytavern/mobile/HomeActivity;)V
     .locals 0
     .param p0, "$this"    # Lcom/sillytavern/mobile/HomeActivity;
@@ -3860,6 +3932,29 @@
     const-string v9, "\u57fa\u7840"
 
     const-string v10, "\u9690\u85cf\u5c40\u57df\u7f51/\u7b80\u5355\u8bbe\u7f6e/\u9ad8\u7ea7\uff0c\u72b6\u6001\u5361\u53f3\u4fa7\u51fa\u73b0\u9f7f\u8f6e\uff1b\u518d\u6b21\u70b9\u51fb\u6062\u539f"
+
+    move-object v8, v6
+
+    move-object v7, p0
+
+    invoke-direct/range {v7 .. v12}, Lcom/sillytavern/mobile/HomeActivity;->advancedItem(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
+
+    # [崩溃日志导出] 高级里追加"导出崩溃日志"按钮(基础按钮下面)
+    invoke-direct {p0, v6}, Lcom/sillytavern/mobile/HomeActivity;->divider(Landroid/widget/LinearLayout;)V
+
+    sget v11, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+
+    new-instance v7, Lcom/sillytavern/mobile/HomeActivity$buildAdvancedSection$ExportCrash;
+
+    invoke-direct {v7, p0}, Lcom/sillytavern/mobile/HomeActivity$buildAdvancedSection$ExportCrash;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    move-object v12, v7
+
+    check-cast v12, Lkotlin/jvm/functions/Function0;
+
+    const-string v9, "\u5bfc\u51fa\u5d29\u6e83\u65e5\u5fd7"
+
+    const-string v10, "\u5c06\u5d29\u6e83\u5806\u6808\u590d\u5236\u5230\u526a\u8d34\u677f\uff0c\u53ef\u7c98\u8d34\u53d1\u7ed9\u6211\u6392\u67e5\u95ee\u9898"
 
     move-object v8, v6
 
