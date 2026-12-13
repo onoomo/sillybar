@@ -3544,17 +3544,6 @@
     .locals 13
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
-    # [折叠记忆] 恢复"高级"上次的展开状态(默认展开)
-    const-string v0, "ui_advanced_open"
-
-    const/4 v1, 0x1
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
-
-    move-result v1
-
-    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
     .line 1481
     const-string v0, "\u9ad8\u7ea7"
 
@@ -3572,14 +3561,12 @@
 
     .line 1484
     .local v2, "toggle":Landroid/widget/LinearLayout;
-    # [折叠卡片] 高级折叠标题: 透明填充 + 细边框 + 10dp 圆角
+    # [玻璃透明] 高级折叠标题: 填充透明仅边框
     const v3, 0x0
 
     const/high16 v4, 0x41200000    # 10.0f
 
-    sget v5, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
-
-    invoke-direct {p0, v3, v5, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    invoke-direct {p0, v3, v1, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
 
     move-result-object v3
 
@@ -3661,19 +3648,8 @@
 
     .line 1491
     .local v0, "chevron":Landroid/widget/TextView;
-    # [折叠记忆] 箭头与展开状态保持一致
-    iget-boolean v5, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    if-eqz v5, :cond_av_dn
-
-    const-string v5, "\u2303"
-
-    goto :goto_av_ch
-
-    :cond_av_dn
     const-string v5, "\u2304"
 
-    :goto_av_ch
     check-cast v5, Ljava/lang/CharSequence;
 
     invoke-virtual {v0, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
@@ -3690,13 +3666,6 @@
     invoke-direct {v5, p0, v0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda27;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/TextView;)V
 
     invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    # [折叠诊断] 长按显示内存/存档状态
-    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$FoldLongAdv;
-
-    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$FoldLongAdv;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
-
-    invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setOnLongClickListener(Landroid/view/View$OnLongClickListener;)V
 
     .line 1499
     new-instance v5, Landroid/widget/LinearLayout;
@@ -3716,7 +3685,7 @@
 
     if-eqz v6, :cond_0
 
-    const/4 v6, 0x0
+    move v6, v1
 
     goto :goto_0
 
@@ -3913,59 +3882,51 @@
 
     invoke-static {p1, v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNullParameter(Ljava/lang/Object;Ljava/lang/String;)V
 
-    # [折叠] 翻转"高级"状态
+    .line 1495
     iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
 
     xor-int/lit8 v0, v0, 0x1
 
     iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
 
-    # [折叠] 直接操作 body 可见性(绕过 applyFoldVisibility, 确保点击立即生效)
+    .line 1496
     iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedBody:Landroid/widget/LinearLayout;
 
-    if-eqz v0, :adv_body_done
+    if-eqz v0, :cond_1
 
     iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
 
-    if-eqz v1, :adv_body_hide
+    if-eqz v1, :cond_0
 
     const/4 v1, 0x0
 
-    goto :adv_body_set
+    goto :goto_0
 
-    :adv_body_hide
+    :cond_0
     const/16 v1, 0x8
 
-    :adv_body_set
+    :goto_0
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setVisibility(I)V
 
-    :adv_body_done
-    # [折叠] 箭头跟随: 展开->⌃(2303), 收起->⌄(2304), 与 applyFoldVisibility 一致
+    .line 1497
+    :cond_1
     iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
 
-    if-eqz v0, :adv_ch_dn
+    if-eqz v0, :cond_2
 
     const-string v0, "\u2303"
 
-    goto :adv_ch_set
+    goto :goto_1
 
-    :adv_ch_dn
+    :cond_2
     const-string v0, "\u2304"
 
-    :adv_ch_set
+    :goto_1
     check-cast v0, Ljava/lang/CharSequence;
 
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
-    # [折叠记忆] 同步 chevron 字段, 并持久化
-    iput-object p1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedChevron:Landroid/widget/TextView;
-
-    const-string v0, "ui_advanced_open"
-
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
-
+    .line 1498
     return-void
 .end method
 
@@ -3975,155 +3936,49 @@
     .param p1, "$chevron"    # Landroid/widget/TextView;
     .param p2, "it"    # Landroid/view/View;
 
-    # [折叠] 翻转"简单设置"状态
+    # toggle simpleVisible
     iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
     xor-int/lit8 v0, v0, 0x1
 
     iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
-    # [折叠] 直接操作 body 可见性(绕过 applyFoldVisibility, 确保点击立即生效)
+    # toggle simpleBody visibility
     iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleBody:Landroid/widget/LinearLayout;
 
-    if-eqz v0, :ss_body_done
+    if-eqz v0, :cond_ss1
 
     iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
-    if-eqz v1, :ss_body_hide
+    if-eqz v1, :cond_ss0
 
     const/4 v1, 0x0
 
-    goto :ss_body_set
+    goto :goto_ss0
 
-    :ss_body_hide
+    :cond_ss0
     const/16 v1, 0x8
 
-    :ss_body_set
+    :goto_ss0
     invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setVisibility(I)V
 
-    :ss_body_done
-    # [折叠] 箭头跟随: 展开->⌃(2303), 收起->⌄(2304), 与 applyFoldVisibility 一致
+    :cond_ss1
+    # chevron: visible -> up(2303), hidden -> down(2304)
     iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
-    if-eqz v0, :ss_ch_dn
+    if-eqz v0, :cond_ss2
 
     const-string v0, "\u2303"
 
-    goto :ss_ch_set
+    goto :goto_ss1
 
-    :ss_ch_dn
+    :cond_ss2
     const-string v0, "\u2304"
 
-    :ss_ch_set
+    :goto_ss1
     check-cast v0, Ljava/lang/CharSequence;
 
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    # [折叠记忆] 同步 chevron 字段, 并持久化
-    iput-object p1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleChevron:Landroid/widget/TextView;
-
-    const-string v0, "ui_simple_open"
-
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
-
-    return-void
-.end method
-
-# [折叠诊断] 长按折叠标题时显示: key | 当前界面状态 | flag文件内容
-.method public static synthetic $r8$lambda$FoldDebug(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)V
-    .locals 4
-
-    const/4 v3, -0x1
-
-    :try_start_0
-    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
-
-    move-result-object v0
-
-    new-instance v1, Ljava/io/File;
-
-    invoke-direct {v1, v0, p1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
-
-    new-instance v2, Ljava/io/FileInputStream;
-
-    invoke-direct {v2, v1}, Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V
-
-    invoke-virtual {v2}, Ljava/io/FileInputStream;->read()I
-
-    move-result v3
-
-    invoke-virtual {v2}, Ljava/io/FileInputStream;->close()V
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    goto :build_text
-
-    :catchall_0
-    move-exception v0
-
-    :build_text
-    new-instance v0, Ljava/lang/StringBuilder;
-
-    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
-
-    invoke-virtual {v0, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    const-string v1, " | 界面:"
-
-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    if-eqz p2, :mem_on
-
-    const-string v1, "收起"
-
-    goto :mem_set
-
-    :mem_on
-    const-string v1, "展开"
-
-    :mem_set
-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    const-string v1, " | 存档:"
-
-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    const/16 v1, 0x31
-
-    if-ne v3, v1, :f_zero
-
-    const-string v1, "1展开"
-
-    goto :f_set
-
-    :f_zero
-    const/16 v1, 0x30
-
-    if-ne v3, v1, :f_none
-
-    const-string v1, "0收起"
-
-    goto :f_set
-
-    :f_none
-    const-string v1, "无"
-
-    :f_set
-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v1
-
-    const/4 v2, 0x0
-
-    invoke-static {p0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
-
-    move-result-object v0
-
-    invoke-virtual {v0}, Landroid/widget/Toast;->show()V
 
     return-void
 .end method
@@ -4675,116 +4530,6 @@
 
 # ============ [基础模式] 核心方法 ============
 
-# [折叠修复] 基础模式遍历会把折叠 body 强制设为可见, 这里按记忆重新应用折叠状态
-.method private final applyFoldVisibility()V
-    .locals 7
-
-    const/4 v0, 0x0
-
-    const/16 v1, 0x8
-
-    iget-boolean v2, p0, Lcom/sillytavern/mobile/HomeActivity;->basicMode:Z
-
-    # ---- 简单设置 body ----
-    iget-object v3, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleBody:Landroid/widget/LinearLayout;
-
-    if-nez v3, :simple_done
-
-    if-eqz v2, :simple_flag
-
-    move v4, v1
-
-    goto :simple_set
-
-    :simple_flag
-    iget-boolean v4, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    if-eqz v4, :simple_open
-
-    move v4, v0
-
-    goto :simple_set
-
-    :simple_open
-    move v4, v1
-
-    :simple_set
-    invoke-virtual {v3, v4}, Landroid/widget/LinearLayout;->setVisibility(I)V
-
-    :simple_done
-    # ---- 高级 body ----
-    iget-object v3, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedBody:Landroid/widget/LinearLayout;
-
-    if-nez v3, :adv_done
-
-    if-eqz v2, :adv_flag
-
-    move v4, v1
-
-    goto :adv_set
-
-    :adv_flag
-    iget-boolean v4, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    if-eqz v4, :adv_open
-
-    move v4, v0
-
-    goto :adv_set
-
-    :adv_open
-    move v4, v1
-
-    :adv_set
-    invoke-virtual {v3, v4}, Landroid/widget/LinearLayout;->setVisibility(I)V
-
-    :adv_done
-    # ---- 箭头跟随状态 ----
-    iget-object v5, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleChevron:Landroid/widget/TextView;
-
-    if-eqz v5, :ch1_done
-
-    iget-boolean v6, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    if-eqz v6, :ch1_up
-
-    const-string v6, "\u2303"
-
-    goto :ch1_set
-
-    :ch1_up
-    const-string v6, "\u2304"
-
-    :ch1_set
-    check-cast v6, Ljava/lang/CharSequence;
-
-    invoke-virtual {v5, v6}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    :ch1_done
-    iget-object v5, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedChevron:Landroid/widget/TextView;
-
-    if-eqz v5, :ch2_done
-
-    iget-boolean v6, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    if-eqz v6, :ch2_up
-
-    const-string v6, "\u2303"
-
-    goto :ch2_set
-
-    :ch2_up
-    const-string v6, "\u2304"
-
-    :ch2_set
-    check-cast v6, Ljava/lang/CharSequence;
-
-    invoke-virtual {v5, v6}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    :ch2_done
-    return-void
-.end method
-
 # 应用基础模式可见性: 隐藏 [basicHideStart,basicHideEnd) 的设置区块, 状态卡右侧齿轮显隐
 .method private applyBasicMode()V
     .locals 7
@@ -4834,7 +4579,6 @@
     if-eqz v2, :cond_done
     invoke-virtual {v2, v3}, Landroid/view/View;->setVisibility(I)V
     :cond_done
-    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyFoldVisibility()V
     return-void
 .end method
 
@@ -6218,17 +5962,6 @@
     .locals 13
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
-    # [折叠记忆] 恢复"简单设置"上次的展开状态(默认展开)
-    const-string v0, "ui_simple_open"
-
-    const/4 v1, 0x1
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
-
-    move-result v1
-
-    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
     # ================= "简单设置" 大卡片 toggle (仿 buildAdvancedSection) =================
     const-string v0, "\u7b80\u5355\u8bbe\u7f6e"
 
@@ -6243,14 +5976,12 @@
     move-result-object v2
 
     .local v2, "toggle":Landroid/widget/LinearLayout;
-    # [折叠卡片] 简单设置折叠标题: 透明填充 + 细边框 + 10dp 圆角
+    # [玻璃透明] 简单设置折叠标题: 填充透明仅边框
     const v3, 0x0
 
     const/high16 v4, 0x41200000    # 10.0f
 
-    sget v5, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
-
-    invoke-direct {p0, v3, v5, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    invoke-direct {p0, v3, v1, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
 
     move-result-object v3
 
@@ -6322,19 +6053,8 @@
     move-result-object v0
 
     .local v0, "chevron":Landroid/widget/TextView;
-    # [折叠记忆] 箭头与展开状态保持一致
-    iget-boolean v5, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    if-eqz v5, :cond_ss_ch_up
-
-    const-string v5, "\u2303"
-
-    goto :goto_ss_ch
-
-    :cond_ss_ch_up
     const-string v5, "\u2304"
 
-    :goto_ss_ch
     check-cast v5, Ljava/lang/CharSequence;
 
     invoke-virtual {v0, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
@@ -6348,13 +6068,6 @@
     invoke-direct {v5, p0, v0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda53;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/TextView;)V
 
     invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    # [折叠诊断] 长按显示内存/存档状态
-    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$FoldLongSimple;
-
-    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$FoldLongSimple;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
-
-    invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setOnLongClickListener(Landroid/view/View$OnLongClickListener;)V
 
     # body
     new-instance v5, Landroid/widget/LinearLayout;
@@ -6372,7 +6085,7 @@
 
     if-eqz v6, :cond_ss0
 
-    const/4 v6, 0x0
+    move v6, v1
 
     goto :goto_ss0
 
@@ -8462,181 +8175,6 @@
     return-void
 .end method
 
-# [折叠记忆] 旧 sp 读取器, 仅用于从老版本迁移折叠状态
-.method private final foldPrefs()Landroid/content/SharedPreferences;
-    .locals 2
-
-    const-string v0, "fold_state"
-
-    const/4 v1, 0x0
-
-    invoke-virtual {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
-
-    move-result-object v0
-
-    return-object v0
-.end method
-
-# [折叠记忆] 独立 flag 文件存储: 直接把 p1(key) 当文件名写到 getFilesDir(),
-# 彻底绕开 SharedPreferences 的 apply/commit 时序、多进程缓存、被其它代码误清等问题
-.method private final foldFile(Ljava/lang/String;)Ljava/io/File;
-    .locals 2
-
-    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
-
-    move-result-object v0
-
-    new-instance v1, Ljava/io/File;
-
-    invoke-direct {v1, v0, p1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
-
-    return-object v1
-.end method
-
-# [折叠记忆] 同步写 flag 文件: 展开写 '1', 收起写 '0', close() 即落盘
-.method private final foldSave(Ljava/lang/String;Z)V
-    .locals 3
-
-    :try_start_0
-    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/HomeActivity;->foldFile(Ljava/lang/String;)Ljava/io/File;
-
-    move-result-object v0
-
-    new-instance v1, Ljava/io/FileOutputStream;
-
-    invoke-direct {v1, v0}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
-
-    if-eqz p2, :write_zero
-
-    const/16 v2, 0x31
-
-    goto :write_byte
-
-    :write_zero
-    const/16 v2, 0x30
-
-    :write_byte
-    invoke-virtual {v1, v2}, Ljava/io/FileOutputStream;->write(I)V
-
-    invoke-virtual {v1}, Ljava/io/FileOutputStream;->close()V
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    return-void
-
-    :catchall_0
-    move-exception v0
-
-    return-void
-.end method
-
-# [折叠记忆] 读 flag 文件: 文件不存在返回默认值 p2; '1'->true, 其它->false
-.method private final foldLoad(Ljava/lang/String;Z)Z
-    .locals 4
-
-    :try_start_0
-    invoke-direct {p0, p1}, Lcom/sillytavern/mobile/HomeActivity;->foldFile(Ljava/lang/String;)Ljava/io/File;
-
-    move-result-object v0
-
-    invoke-virtual {v0}, Ljava/io/File;->exists()Z
-
-    move-result v1
-
-    if-nez v1, :no_file
-
-    new-instance v2, Ljava/io/FileInputStream;
-
-    invoke-direct {v2, v0}, Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V
-
-    invoke-virtual {v2}, Ljava/io/FileInputStream;->read()I
-
-    move-result v3
-
-    invoke-virtual {v2}, Ljava/io/FileInputStream;->close()V
-
-    const/16 v2, 0x31
-
-    if-ne v3, v2, :is_true
-
-    const/4 v3, 0x0
-
-    return v3
-
-    :is_true
-    const/4 v3, 0x1
-
-    return v3
-
-    :no_file
-    # 文件不存在: 回退读旧 sp(升级迁移), 并把读到的值写入文件完成迁移
-    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->foldPrefs()Landroid/content/SharedPreferences;
-
-    move-result-object v0
-
-    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
-
-    move-result v3
-
-    invoke-direct {p0, p1, v3}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
-
-    return v3
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    return p2
-
-    :catchall_0
-    move-exception v0
-
-    return p2
-.end method
-
-.method private final showError(Ljava/lang/String;)V
-    .locals 3
-    .param p1, "msg"    # Ljava/lang/String;
-
-    :try_start_0
-    new-instance v0, Landroid/app/AlertDialog$Builder;
-
-    move-object v1, p0
-
-    check-cast v1, Landroid/content/Context;
-
-    invoke-direct {v0, v1}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
-
-    const-string v1, "\u6269\u5c55\u7ba1\u7406"
-
-    check-cast v1, Ljava/lang/CharSequence;
-
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
-    move-object v1, p1
-
-    check-cast v1, Ljava/lang/CharSequence;
-
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
-    const-string v1, "\u77e5\u9053\u4e86"
-
-    check-cast v1, Ljava/lang/CharSequence;
-
-    const/4 v2, 0x0
-
-    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-
-    invoke-virtual {v0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    return-void
-
-    :catchall_0
-    move-exception v0
-
-    return-void
-.end method
-
 .method private static final memGroupOpen(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
     .locals 4
 
@@ -8681,7 +8219,7 @@
     .locals 4
 
     :try_start_0
-    invoke-virtual {p1}, Landroid/view/View;->getContentDescription()Ljava/lang/CharSequence;
+    invoke-virtual {p1}, Landroid/view/View;->getTag()Ljava/lang/Object;
 
     move-result-object v0
 
@@ -8690,9 +8228,7 @@
     return-void
 
     :cond_ok
-    invoke-interface {v0}, Ljava/lang/CharSequence;->toString()Ljava/lang/String;
-
-    move-result-object v0
+    check-cast v0, Ljava/lang/String;
 
     invoke-static {p0}, Lcom/sillytavern/mobile/HomeActivity;->access$getPrefs$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/content/SharedPreferences;
 
@@ -8923,12 +8459,12 @@
     .local v15, "body":Landroid/widget/LinearLayout;
     invoke-virtual {v15, v0}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    # 记录分组标题(挂在可点击的 header 上), 供折叠状态持久化使用
-    move-object v1, v9
+    # 记录分组标题, 供折叠状态持久化使用
+    move-object v1, v15
 
     check-cast v1, Landroid/view/View;
 
-    invoke-virtual {v1, v12}, Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V
+    invoke-virtual {v1, v12}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
 
     .line 1808
     new-instance v0, Lkotlin/jvm/internal/Ref$BooleanRef;
@@ -9075,7 +8611,7 @@
 
     iput-boolean v0, p0, Lkotlin/jvm/internal/Ref$BooleanRef;->element:Z
 
-    invoke-static {p4, p6, v0}, Lcom/sillytavern/mobile/HomeActivity;->memGroupSave(Lcom/sillytavern/mobile/HomeActivity;Landroid/view/View;Z)V
+    invoke-static {p4, p1, v0}, Lcom/sillytavern/mobile/HomeActivity;->memGroupSave(Lcom/sillytavern/mobile/HomeActivity;Landroid/view/View;Z)V
 
     move-object v0, p1
 
@@ -13710,9 +13246,9 @@
 
     if-eqz v4, :cond_2
 
-    const-string v4, "\u5f53\u524d\u7248\u672c\u76ee\u5f55\u91cc\u6ca1\u8bfb\u5230\u6269\u5c55\u3002\u5982\u679c\u4f60\u786e\u5b9e\u88c5\u8fc7\uff0c\u8bf7\u5148\u91cd\u542f\u9152\u9986\u540e\u518d\u8bd5\u3002"
+    const-string v4, "\u672a\u53d1\u73b0\u5df2\u5b89\u88c5\u7684\u6269\u5c55"
 
-    invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->showError(Ljava/lang/String;)V
+    invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
 
     return-void
 
@@ -13763,7 +13299,7 @@
 
     move-result-object v1
 
-    invoke-direct {p0, v1}, Lcom/sillytavern/mobile/HomeActivity;->showError(Ljava/lang/String;)V
+    invoke-direct {p0, v1}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
 
     .line 1768
     .end local v0    # "t":Ljava/lang/Throwable;
@@ -23066,29 +22602,8 @@
     return-void
 .end method
 
-.method protected onPause()V
-    .locals 2
-
-    # [折叠记忆] 离开页面时把当前折叠状态同步落盘(commit), 防止进程被回收丢失
-    const-string v0, "ui_simple_open"
-
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
-
-    const-string v0, "ui_advanced_open"
-
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
-
-    invoke-super {p0}, Landroid/app/Activity;->onPause()V
-
-    return-void
-.end method
-
 .method protected onResume()V
-    .locals 2
+    .locals 0
 
     .line 1470
     invoke-super {p0}, Landroid/app/Activity;->onResume()V
@@ -23103,29 +22618,6 @@
     # 仅 onCreate 时同步无法覆盖"回到首页通知已消失"的场景。syncLanNotify 内部按 enabled 判定,
     # LAN 关闭时不会启动。
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->syncLanNotify()V
-
-    # [折叠记忆] 回到前台重读持久状态并立即对齐视图, 避免使用过期的内存值
-    const-string v0, "ui_simple_open"
-
-    const/4 v1, 0x1
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
-
-    move-result v1
-
-    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    const-string v0, "ui_advanced_open"
-
-    const/4 v1, 0x1
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
-
-    move-result v1
-
-    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyFoldVisibility()V
 
     .line 1473
     return-void
