@@ -329,11 +329,12 @@
 .field private simpleVisible:Z
 
 # [总设置开关] 包裹"简单设置"+"高级"的总折叠容器与状态
-.field private settingsBody:Landroid/widget/LinearLayout;
+# public: 供内部类 buildSettingsSection$Click 跨类访问(否则 IllegalAccessError)
+.field public settingsBody:Landroid/widget/LinearLayout;
 
-.field private settingsChevron:Landroid/widget/TextView;
+.field public settingsChevron:Landroid/widget/TextView;
 
-.field private settingsVisible:Z
+.field public settingsVisible:Z
 
 .field private switching:Z
 
