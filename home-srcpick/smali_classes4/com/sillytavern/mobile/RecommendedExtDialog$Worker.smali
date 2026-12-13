@@ -82,6 +82,10 @@
     if-eqz v2, :cond_del
 
     # ============ 安装 ============
+    const-string v2, "\u6b63\u5728\u4e0b\u8f7d\u5b89\u88c5\uff0c\u8bf7\u7a0d\u5019\u2026"
+
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->postToast(Ljava/lang/String;)V
+
     sget-object v2, Lcom/sillytavern/mobile/RecommendedExtDialog;->URLS:[Ljava/lang/String;
 
     aget-object v2, v2, v1
@@ -90,7 +94,7 @@
 
     aget-object v3, v3, v1
 
-    invoke-virtual {v0, v2, v3}, Lcom/sillytavern/mobile/BackupBridge;->installExtension(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-static {v0, v2, v3}, Lcom/sillytavern/mobile/ExtInstaller;->install(Lcom/sillytavern/mobile/BackupBridge;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v2
 
