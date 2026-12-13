@@ -3549,7 +3549,7 @@
 
     iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
 
-    invoke-static {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->prefGet(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
 
     move-result v1
 
@@ -3953,7 +3953,7 @@
 
     iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
 
-    invoke-static {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->prefPut(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)V
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
 
     .line 1498
     return-void
@@ -4014,7 +4014,7 @@
 
     iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
-    invoke-static {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->prefPut(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)V
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
 
     return-void
 .end method
@@ -6114,7 +6114,7 @@
 
     iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
-    invoke-static {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->prefGet(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldLoad(Ljava/lang/String;Z)Z
 
     move-result v1
 
@@ -8388,6 +8388,73 @@
     move-exception v0
 
     return-void
+.end method
+
+# [折叠记忆-独立存储] 专用 sp 文件, 不受 this.prefs 初始化时序影响
+.method private final foldPrefs()Landroid/content/SharedPreferences;
+    .locals 2
+
+    const-string v0, "fold_state"
+
+    const/4 v1, 0x0
+
+    invoke-virtual {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+# [折叠记忆] 同步落盘(commit), 避免 apply 异步在进程回收时丢状态
+.method private final foldSave(Ljava/lang/String;Z)V
+    .locals 2
+
+    :try_start_0
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->foldPrefs()Landroid/content/SharedPreferences;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    return-void
+
+    :catchall_0
+    move-exception v0
+
+    return-void
+.end method
+
+# [折叠记忆] 读取折叠状态
+.method private final foldLoad(Ljava/lang/String;Z)Z
+    .locals 2
+
+    :try_start_0
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->foldPrefs()Landroid/content/SharedPreferences;
+
+    move-result-object v0
+
+    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+
+    move-result v1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    return v1
+
+    :catchall_0
+    move-exception v0
+
+    return p2
 .end method
 
 .method private final showError(Ljava/lang/String;)V
@@ -22864,6 +22931,27 @@
     return-void
 .end method
 
+.method protected onPause()V
+    .locals 2
+
+    # [折叠记忆] 离开页面时把当前折叠状态同步落盘(commit), 防止进程被回收丢失
+    const-string v0, "ui_simple_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
+
+    const-string v0, "ui_advanced_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
+
+    invoke-super {p0}, Landroid/app/Activity;->onPause()V
+
+    return-void
+.end method
+
 .method protected onResume()V
     .locals 0
 
@@ -22880,6 +22968,9 @@
     # 仅 onCreate 时同步无法覆盖"回到首页通知已消失"的场景。syncLanNotify 内部按 enabled 判定,
     # LAN 关闭时不会启动。
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->syncLanNotify()V
+
+    # [折叠记忆] 回到前台重新对齐一次折叠视图, 防止刷新流程改写可见性
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyFoldVisibility()V
 
     .line 1473
     return-void
