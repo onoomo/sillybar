@@ -6063,13 +6063,8 @@
     check-cast v5, Landroid/view/View$OnClickListener;
     invoke-virtual {v1, v5}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
 
-    # toggle 加入 root
-    const/4 v5, -0x1
-    const/4 v6, -0x2
-    new-instance v7, Landroid/widget/LinearLayout$LayoutParams;
-    invoke-direct {v7, v5, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-    check-cast v7, Landroid/view/ViewGroup$LayoutParams;
-    invoke-virtual {p1, v1, v7}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    # toggle 已由 row(p1, top) 内部 addView 到 root, 此处不可重复 addView
+    # (否则 IllegalStateException: child already has a parent)
 
     # --- settingsBody 容器(vertical) ---
     new-instance v7, Landroid/widget/LinearLayout;
