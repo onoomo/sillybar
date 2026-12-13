@@ -1,0 +1,146 @@
+.class public final Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;
+.super Ljava/lang/Object;
+.source "RecommendedExtDialog.java"
+
+# interfaces
+.implements Ljava/lang/Runnable;
+
+
+# instance fields
+.field private final synthetic activity:Lcom/sillytavern/mobile/HomeActivity;
+
+.field private final synthetic checked:Z
+
+.field private final synthetic which:I
+
+
+# direct methods
+.method public constructor <init>(Lcom/sillytavern/mobile/HomeActivity;IZ)V
+    .locals 0
+    .param p1, "activity"    # Lcom/sillytavern/mobile/HomeActivity;
+    .param p2, "which"    # I
+    .param p3, "checked"    # Z
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput-object p1, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->activity:Lcom/sillytavern/mobile/HomeActivity;
+
+    iput p2, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->which:I
+
+    iput-boolean p3, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->checked:Z
+
+    return-void
+.end method
+
+# 回主线程 toast
+.method private final postToast(Ljava/lang/String;)V
+    .locals 3
+    .param p1, "msg"    # Ljava/lang/String;
+
+    new-instance v0, Lcom/sillytavern/mobile/RecommendedExtDialog$ToastRun;
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->activity:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-direct {v0, v1, p1}, Lcom/sillytavern/mobile/RecommendedExtDialog$ToastRun;-><init>(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;)V
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->activity:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-static {v1}, Lcom/sillytavern/mobile/HomeActivity;->access$getUi$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/os/Handler;
+
+    move-result-object v1
+
+    invoke-virtual {v1, v0}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
+
+    return-void
+.end method
+
+
+# virtual methods
+.method public run()V
+    .locals 10
+
+    :try_start_0
+    iget-object v0, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->activity:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getBridge$p(Lcom/sillytavern/mobile/HomeActivity;)Lcom/sillytavern/mobile/BackupBridge;
+
+    move-result-object v0
+
+    invoke-static {v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNull(Ljava/lang/Object;)V
+
+    # which 索引
+    iget v1, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->which:I
+
+    # ---- checked ? 安装 : 删除 ----
+    iget-boolean v2, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->checked:Z
+
+    if-eqz v2, :cond_del
+
+    # ============ 安装 ============
+    sget-object v2, Lcom/sillytavern/mobile/RecommendedExtDialog;->URLS:[Ljava/lang/String;
+
+    aget-object v2, v2, v1
+
+    sget-object v3, Lcom/sillytavern/mobile/RecommendedExtDialog;->DIRS:[Ljava/lang/String;
+
+    aget-object v3, v3, v1
+
+    invoke-virtual {v0, v2, v3}, Lcom/sillytavern/mobile/BackupBridge;->installExtension(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    iget-object v3, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->activity:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-static {v3, v2}, Lcom/sillytavern/mobile/HomeActivity;->access$parse(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;)Lorg/json/JSONObject;
+
+    move-result-object v2
+
+    const-string v3, "ok"
+
+    const/4 v4, 0x0
+
+    invoke-virtual {v2, v3, v4}, Lorg/json/JSONObject;->optBoolean(Ljava/lang/String;Z)Z
+
+    move-result v2
+
+    if-eqz v2, :cond_fail
+
+    const-string v2, "\u5b89\u88c5\u6210\u529f\uff0c\u91cd\u542f\u9152\u9986\u751f\u6548"
+
+    goto :goto_toast
+
+    :cond_fail
+    const-string v2, "\u5b89\u88c5\u5931\u8d25\uff0c\u8bf7\u68c0\u67e5\u7f51\u7edc"
+
+    goto :goto_toast
+
+    :cond_del
+    # ============ 删除 ============
+    sget-object v2, Lcom/sillytavern/mobile/RecommendedExtDialog;->DIRS:[Ljava/lang/String;
+
+    aget-object v2, v2, v1
+
+    invoke-virtual {v0, v2}, Lcom/sillytavern/mobile/BackupBridge;->forceDeleteExtension(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    const-string v2, "\u5df2\u5220\u9664\uff0c\u91cd\u542f\u9152\u9986\u751f\u6548"
+
+    :goto_toast
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->postToast(Ljava/lang/String;)V
+
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    goto :goto_done
+
+    :catchall_0
+    move-exception v0
+
+    const-string v2, "\u64cd\u4f5c\u5931\u8d25"
+
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->postToast(Ljava/lang/String;)V
+
+    :goto_done
+    return-void
+.end method

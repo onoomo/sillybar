@@ -7989,167 +7989,106 @@
     invoke-virtual {v10, v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
     .line 1843
-    new-instance v0, Landroid/widget/Button;
-
+    # ===== [改造] 底部横向双按钮: 左"推荐扩展" 右"添加扩展" =====
+    new-instance v14, Landroid/widget/LinearLayout;
     move-object v1, v7
-
     check-cast v1, Landroid/content/Context;
+    invoke-direct {v14, v1}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    const/4 v1, 0x0
+    invoke-virtual {v14, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    invoke-direct {v0, v1}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+    # 容器加入根 box: match_parent x wrap_content, topMargin 10dp
+    const/16 v3, 0xa
+    invoke-direct {v7, v11, v2, v3}, Lcom/sillytavern/mobile/HomeActivity;->lp(III)Landroid/widget/LinearLayout$LayoutParams;
+    move-result-object v1
+    check-cast v1, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {v10, v14, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    move-object v1, v0
-
-    .line 1844
-    .local v1, "add":Landroid/widget/Button;
-    const-string v0, "\uff0b \u6dfb\u52a0\u6269\u5c55\uff08zip \u76f4\u94fe\uff09"
-
+    # ---------- 左: 推荐扩展 ----------
+    new-instance v1, Landroid/widget/Button;
+    move-object v2, v7
+    check-cast v2, Landroid/content/Context;
+    invoke-direct {v1, v2}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+    const-string v0, "\u63a8\u8350\u6269\u5c55"
     check-cast v0, Ljava/lang/CharSequence;
-
     invoke-virtual {v1, v0}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
-
-    .line 1845
     invoke-virtual {v1, v13}, Landroid/widget/Button;->setAllCaps(Z)V
-
-    .line 1846
     const/4 v0, 0x0
-
     invoke-virtual {v1, v0}, Landroid/widget/Button;->setStateListAnimator(Landroid/animation/StateListAnimator;)V
-
-    .line 1847
-    const/4 v2, 0x0
-
-    invoke-virtual {v1, v2}, Landroid/widget/Button;->setElevation(F)V
-
-    .line 1848
-    const/high16 v3, 0x41700000    # 15.0f
-
-    invoke-virtual {v1, v3}, Landroid/widget/Button;->setTextSize(F)V
-
-    .line 1849
-    sget v4, Lcom/sillytavern/mobile/HomeActivity;->ACCENT:I
-
-    invoke-virtual {v1, v4}, Landroid/widget/Button;->setTextColor(I)V
-
-    .line 1850
-    const-string v4, "sans-serif-medium"
-
-    invoke-static {v4, v9}, Landroid/graphics/Typeface;->create(Ljava/lang/String;I)Landroid/graphics/Typeface;
-
-    move-result-object v4
-
-    invoke-virtual {v1, v4}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
-
-    .line 1851
-    sget v4, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
-
-    sget v5, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
-
-    const/high16 v6, 0x41400000    # 12.0f
-
-    invoke-direct {v7, v4, v5, v6}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
-
-    move-result-object v4
-
-    invoke-virtual {v1, v4}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
-
-    .line 1852
-    new-instance v4, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda14;
-
-    invoke-direct {v4, v8, v7}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda14;-><init>(Landroid/app/Dialog;Lcom/sillytavern/mobile/HomeActivity;)V
-
-    invoke-virtual {v1, v4}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    .line 1856
-    move-object v4, v1
-
-    check-cast v4, Landroid/view/View;
-
-    const/high16 v5, 0x42400000    # 48.0f
-
-    invoke-direct {v7, v5}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
-
-    move-result v5
-
-    const/16 v6, 0xa
-
-    invoke-direct {v7, v11, v5, v6}, Lcom/sillytavern/mobile/HomeActivity;->lp(III)Landroid/widget/LinearLayout$LayoutParams;
-
-    move-result-object v5
-
-    check-cast v5, Landroid/view/ViewGroup$LayoutParams;
-
-    invoke-virtual {v10, v4, v5}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
-
-    .line 1858
-    new-instance v4, Landroid/widget/Button;
-
-    move-object v5, v7
-
-    check-cast v5, Landroid/content/Context;
-
-    invoke-direct {v4, v5}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
-
-    .line 1859
-    .local v4, "cancel":Landroid/widget/Button;
-    const-string v5, "\u5173\u95ed"
-
-    check-cast v5, Ljava/lang/CharSequence;
-
-    invoke-virtual {v4, v5}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
-
-    .line 1860
-    invoke-virtual {v4, v13}, Landroid/widget/Button;->setAllCaps(Z)V
-
-    .line 1861
-    invoke-virtual {v4, v0}, Landroid/widget/Button;->setStateListAnimator(Landroid/animation/StateListAnimator;)V
-
-    .line 1862
-    invoke-virtual {v4, v2}, Landroid/widget/Button;->setElevation(F)V
-
-    .line 1863
-    invoke-virtual {v4, v3}, Landroid/widget/Button;->setTextSize(F)V
-
-    .line 1864
-    sget v0, Lcom/sillytavern/mobile/HomeActivity;->MUTED:I
-
-    invoke-virtual {v4, v0}, Landroid/widget/Button;->setTextColor(I)V
-
-    .line 1865
-    sget v0, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
-
-    const/high16 v2, 0x41400000    # 12.0f
-
-    invoke-direct {v7, v0, v13, v2}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
-
-    move-result-object v0
-
-    invoke-virtual {v4, v0}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
-
-    .line 1866
-    new-instance v0, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda15;
-
-    invoke-direct {v0, v8}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda15;-><init>(Landroid/app/Dialog;)V
-
-    invoke-virtual {v4, v0}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    .line 1867
-    move-object v0, v4
-
-    check-cast v0, Landroid/view/View;
-
-    const/high16 v2, 0x42380000    # 46.0f
-
-    invoke-direct {v7, v2}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
-
-    move-result v2
-
-    invoke-direct {v7, v11, v2, v6}, Lcom/sillytavern/mobile/HomeActivity;->lp(III)Landroid/widget/LinearLayout$LayoutParams;
-
+    invoke-virtual {v1, v13}, Landroid/widget/Button;->setElevation(F)V
+    const/high16 v2, 0x41700000    # 15.0f
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextSize(F)V
+    sget v2, Lcom/sillytavern/mobile/HomeActivity;->ACCENT:I
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextColor(I)V
+    const-string v2, "sans-serif-medium"
+    invoke-static {v2, v9}, Landroid/graphics/Typeface;->create(Ljava/lang/String;I)Landroid/graphics/Typeface;
     move-result-object v2
-
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
+    sget v2, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    sget v3, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+    const/high16 v4, 0x41400000    # 12.0f
+    invoke-direct {v7, v2, v3, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    new-instance v2, Lcom/sillytavern/mobile/RecommendedExtDialog$RecClick;
+    invoke-direct {v2, v7, v8}, Lcom/sillytavern/mobile/RecommendedExtDialog$RecClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/app/Dialog;)V
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    # lp: width=0, height=48dp, weight=1
+    const/4 v2, 0x0
+    const/high16 v3, 0x42400000    # 48.0f
+    invoke-direct {v7, v3}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v3
+    new-instance v4, Landroid/widget/LinearLayout$LayoutParams;
+    invoke-direct {v4, v2, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/high16 v5, 0x3f800000    # 1.0f
+    iput v5, v4, Landroid/widget/LinearLayout$LayoutParams;->weight:F
+    const/16 v5, 0x6
+    const/4 v2, 0x0
+    invoke-virtual {v4, v2, v2, v2, v5}, Landroid/widget/LinearLayout$LayoutParams;->setMargins(IIII)V
+    move-object v2, v4
     check-cast v2, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {v14, v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    invoke-virtual {v10, v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    # ---------- 右: 添加扩展 ----------
+    new-instance v1, Landroid/widget/Button;
+    move-object v2, v7
+    check-cast v2, Landroid/content/Context;
+    invoke-direct {v1, v2}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+    const-string v0, "\u6dfb\u52a0\u6269\u5c55"
+    check-cast v0, Ljava/lang/CharSequence;
+    invoke-virtual {v1, v0}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+    invoke-virtual {v1, v13}, Landroid/widget/Button;->setAllCaps(Z)V
+    const/4 v0, 0x0
+    invoke-virtual {v1, v0}, Landroid/widget/Button;->setStateListAnimator(Landroid/animation/StateListAnimator;)V
+    invoke-virtual {v1, v13}, Landroid/widget/Button;->setElevation(F)V
+    const/high16 v2, 0x41700000    # 15.0f
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextSize(F)V
+    sget v2, Lcom/sillytavern/mobile/HomeActivity;->ACCENT:I
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTextColor(I)V
+    const-string v2, "sans-serif-medium"
+    invoke-static {v2, v9}, Landroid/graphics/Typeface;->create(Ljava/lang/String;I)Landroid/graphics/Typeface;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
+    sget v2, Lcom/sillytavern/mobile/HomeActivity;->CARD:I
+    sget v3, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+    const/high16 v4, 0x41400000    # 12.0f
+    invoke-direct {v7, v2, v3, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    move-result-object v2
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    new-instance v2, Lcom/sillytavern/mobile/RecommendedExtDialog$AddClick;
+    invoke-direct {v2, v7, v8}, Lcom/sillytavern/mobile/RecommendedExtDialog$AddClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/app/Dialog;)V
+    invoke-virtual {v1, v2}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    new-instance v4, Landroid/widget/LinearLayout$LayoutParams;
+    invoke-direct {v4, v2, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    const/high16 v5, 0x3f800000    # 1.0f
+    iput v5, v4, Landroid/widget/LinearLayout$LayoutParams;->weight:F
+    const/16 v5, 0x6
+    const/4 v2, 0x0
+    invoke-virtual {v4, v2, v2, v2, v5}, Landroid/widget/LinearLayout$LayoutParams;->setMargins(IIII)V
+    move-object v2, v4
+    check-cast v2, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {v14, v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
 
     .line 1869
     move-object v0, v10
@@ -14972,6 +14911,24 @@
     return-object v3
 .end method
 
+.method public final showRecommendedExtensions()V
+    .locals 1
+
+    # [推荐扩展] 打开原生勾选弹窗，勾选即按 GitHub 直链下载安装到酒馆扩展目录
+    invoke-static {p0}, Lcom/sillytavern/mobile/RecommendedExtDialog;->show(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    return-void
+.end method
+
+.method public final promptAddExtensionPublic()V
+    .locals 1
+
+    # [添加扩展] 供底部按钮 lambda 调用的公开转发
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->promptAddExtension()V
+
+    return-void
+.end method
+
 .method private final promptAddExtension()V
     .locals 8
 
@@ -15901,9 +15858,9 @@
 
     .line 877
     :cond_2
-    # 切换中不覆盖"切换中·请稍后"文字, 避免闪动
+    # 切换中不覆盖"切换中·请稍后"文字, 避免闪动 [修复] if-eqz->if-nez: 切换中(true)跳过, 清除后正常恢复
     iget-boolean v4, p0, Lcom/sillytavern/mobile/HomeActivity;->switching:Z
-    if-eqz v4, :cond_3
+    if-nez v4, :cond_3
 
     iget-object v4, p0, Lcom/sillytavern/mobile/HomeActivity;->statusTitle:Landroid/widget/TextView;
 
@@ -15917,9 +15874,9 @@
 
     .line 878
     :cond_3
-    # 切换中不覆盖"正在切换运行环境,请稍后"文字, 避免闪动
+    # 切换中不覆盖"正在切换运行环境,请稍后"文字, 避免闪动 [修复] if-eqz->if-nez
     iget-boolean v4, p0, Lcom/sillytavern/mobile/HomeActivity;->switching:Z
-    if-eqz v4, :cond_d
+    if-nez v4, :cond_d
 
     iget-object v4, p0, Lcom/sillytavern/mobile/HomeActivity;->statusDetail:Landroid/widget/TextView;
 
