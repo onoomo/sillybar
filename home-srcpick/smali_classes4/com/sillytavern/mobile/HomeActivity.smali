@@ -3691,6 +3691,13 @@
 
     invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
 
+    # [折叠诊断] 长按显示内存/存档状态
+    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$FoldLongAdv;
+
+    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$FoldLongAdv;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setOnLongClickListener(Landroid/view/View$OnLongClickListener;)V
+
     .line 1499
     new-instance v5, Landroid/widget/LinearLayout;
 
@@ -4020,6 +4027,103 @@
     iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
     invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
+
+    return-void
+.end method
+
+# [折叠诊断] 长按折叠标题时显示: key | 当前界面状态 | flag文件内容
+.method public static synthetic $r8$lambda$FoldDebug(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)V
+    .locals 4
+
+    const/4 v3, -0x1
+
+    :try_start_0
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v0
+
+    new-instance v1, Ljava/io/File;
+
+    invoke-direct {v1, v0, p1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    new-instance v2, Ljava/io/FileInputStream;
+
+    invoke-direct {v2, v1}, Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V
+
+    invoke-virtual {v2}, Ljava/io/FileInputStream;->read()I
+
+    move-result v3
+
+    invoke-virtual {v2}, Ljava/io/FileInputStream;->close()V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    goto :build_text
+
+    :catchall_0
+    move-exception v0
+
+    :build_text
+    new-instance v0, Ljava/lang/StringBuilder;
+
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v0, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v1, " | 界面:"
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    if-eqz p2, :mem_on
+
+    const-string v1, "收起"
+
+    goto :mem_set
+
+    :mem_on
+    const-string v1, "展开"
+
+    :mem_set
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v1, " | 存档:"
+
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const/16 v1, 0x31
+
+    if-ne v3, v1, :f_zero
+
+    const-string v1, "1展开"
+
+    goto :f_set
+
+    :f_zero
+    const/16 v1, 0x30
+
+    if-ne v3, v1, :f_none
+
+    const-string v1, "0收起"
+
+    goto :f_set
+
+    :f_none
+    const-string v1, "无"
+
+    :f_set
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    const/4 v2, 0x0
+
+    invoke-static {p0, v1, v2}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Landroid/widget/Toast;->show()V
 
     return-void
 .end method
@@ -6244,6 +6348,13 @@
     invoke-direct {v5, p0, v0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda53;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/TextView;)V
 
     invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    # [折叠诊断] 长按显示内存/存档状态
+    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$FoldLongSimple;
+
+    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$FoldLongSimple;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    invoke-virtual {v2, v5}, Landroid/widget/LinearLayout;->setOnLongClickListener(Landroid/view/View$OnLongClickListener;)V
 
     # body
     new-instance v5, Landroid/widget/LinearLayout;
