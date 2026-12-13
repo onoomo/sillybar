@@ -3544,6 +3544,17 @@
     .locals 13
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
+    # [折叠记忆] 恢复"高级"上次的展开状态
+    const-string v0, "ui_advanced_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    invoke-static {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->prefGet(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
+
+    move-result v1
+
+    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
     .line 1481
     const-string v0, "\u9ad8\u7ea7"
 
@@ -3648,8 +3659,19 @@
 
     .line 1491
     .local v0, "chevron":Landroid/widget/TextView;
+    # [折叠记忆] 箭头与展开状态保持一致
+    iget-boolean v5, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    if-eqz v5, :cond_av_dn
+
+    const-string v5, "\u2303"
+
+    goto :goto_av_ch
+
+    :cond_av_dn
     const-string v5, "\u2304"
 
+    :goto_av_ch
     check-cast v5, Ljava/lang/CharSequence;
 
     invoke-virtual {v0, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
@@ -3926,6 +3948,13 @@
 
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
+    # [折叠记忆] 记住"高级"的展开状态
+    const-string v0, "ui_advanced_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    invoke-static {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->prefPut(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)V
+
     .line 1498
     return-void
 .end method
@@ -3979,6 +4008,13 @@
     check-cast v0, Ljava/lang/CharSequence;
 
     invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    # [折叠记忆] 记住"简单设置"的展开状态
+    const-string v0, "ui_simple_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    invoke-static {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->prefPut(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)V
 
     return-void
 .end method
@@ -5962,6 +5998,17 @@
     .locals 13
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
+    # [折叠记忆] 恢复"简单设置"上次的展开状态
+    const-string v0, "ui_simple_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    invoke-static {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->prefGet(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
+
+    move-result v1
+
+    iput-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
     # ================= "简单设置" 大卡片 toggle (仿 buildAdvancedSection) =================
     const-string v0, "\u7b80\u5355\u8bbe\u7f6e"
 
@@ -6053,8 +6100,19 @@
     move-result-object v0
 
     .local v0, "chevron":Landroid/widget/TextView;
+    # [折叠记忆] 箭头与展开状态保持一致
+    iget-boolean v5, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    if-eqz v5, :cond_ss_ch_up
+
+    const-string v5, "\u2303"
+
+    goto :goto_ss_ch
+
+    :cond_ss_ch_up
     const-string v5, "\u2304"
 
+    :goto_ss_ch
     check-cast v5, Ljava/lang/CharSequence;
 
     invoke-virtual {v0, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
@@ -8175,6 +8233,97 @@
     return-void
 .end method
 
+.method private static final prefGet(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
+    .locals 2
+
+    :try_start_0
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+
+    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+
+    move-result v1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    return v1
+
+    :catchall_0
+    move-exception v0
+
+    return p2
+.end method
+
+.method private static final prefPut(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)V
+    .locals 3
+
+    :try_start_0
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    return-void
+
+    :catchall_0
+    move-exception v0
+
+    return-void
+.end method
+
+.method private final showError(Ljava/lang/String;)V
+    .locals 3
+    .param p1, "msg"    # Ljava/lang/String;
+
+    :try_start_0
+    new-instance v0, Landroid/app/AlertDialog$Builder;
+
+    move-object v1, p0
+
+    check-cast v1, Landroid/content/Context;
+
+    invoke-direct {v0, v1}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+
+    const-string v1, "\u6269\u5c55\u7ba1\u7406"
+
+    check-cast v1, Ljava/lang/CharSequence;
+
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+
+    move-object v1, p1
+
+    check-cast v1, Ljava/lang/CharSequence;
+
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+
+    const-string v1, "\u77e5\u9053\u4e86"
+
+    check-cast v1, Ljava/lang/CharSequence;
+
+    const/4 v2, 0x0
+
+    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+
+    invoke-virtual {v0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    return-void
+
+    :catchall_0
+    move-exception v0
+
+    return-void
+.end method
+
 .method private static final memGroupOpen(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
     .locals 4
 
@@ -8219,7 +8368,7 @@
     .locals 4
 
     :try_start_0
-    invoke-virtual {p1}, Landroid/view/View;->getTag()Ljava/lang/Object;
+    invoke-virtual {p1}, Landroid/view/View;->getContentDescription()Ljava/lang/CharSequence;
 
     move-result-object v0
 
@@ -8228,7 +8377,9 @@
     return-void
 
     :cond_ok
-    check-cast v0, Ljava/lang/String;
+    invoke-interface {v0}, Ljava/lang/CharSequence;->toString()Ljava/lang/String;
+
+    move-result-object v0
 
     invoke-static {p0}, Lcom/sillytavern/mobile/HomeActivity;->access$getPrefs$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/content/SharedPreferences;
 
@@ -8459,12 +8610,12 @@
     .local v15, "body":Landroid/widget/LinearLayout;
     invoke-virtual {v15, v0}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    # 记录分组标题, 供折叠状态持久化使用
-    move-object v1, v15
+    # 记录分组标题(挂在可点击的 header 上), 供折叠状态持久化使用
+    move-object v1, v9
 
     check-cast v1, Landroid/view/View;
 
-    invoke-virtual {v1, v12}, Landroid/view/View;->setTag(Ljava/lang/Object;)V
+    invoke-virtual {v1, v12}, Landroid/view/View;->setContentDescription(Ljava/lang/CharSequence;)V
 
     .line 1808
     new-instance v0, Lkotlin/jvm/internal/Ref$BooleanRef;
@@ -8611,7 +8762,7 @@
 
     iput-boolean v0, p0, Lkotlin/jvm/internal/Ref$BooleanRef;->element:Z
 
-    invoke-static {p4, p1, v0}, Lcom/sillytavern/mobile/HomeActivity;->memGroupSave(Lcom/sillytavern/mobile/HomeActivity;Landroid/view/View;Z)V
+    invoke-static {p4, p6, v0}, Lcom/sillytavern/mobile/HomeActivity;->memGroupSave(Lcom/sillytavern/mobile/HomeActivity;Landroid/view/View;Z)V
 
     move-object v0, p1
 
@@ -13246,9 +13397,9 @@
 
     if-eqz v4, :cond_2
 
-    const-string v4, "\u672a\u53d1\u73b0\u5df2\u5b89\u88c5\u7684\u6269\u5c55"
+    const-string v4, "\u5f53\u524d\u7248\u672c\u76ee\u5f55\u91cc\u6ca1\u8bfb\u5230\u6269\u5c55\u3002\u5982\u679c\u4f60\u786e\u5b9e\u88c5\u8fc7\uff0c\u8bf7\u5148\u91cd\u542f\u9152\u9986\u540e\u518d\u8bd5\u3002"
 
-    invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+    invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->showError(Ljava/lang/String;)V
 
     return-void
 
@@ -13299,7 +13450,7 @@
 
     move-result-object v1
 
-    invoke-direct {p0, v1}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+    invoke-direct {p0, v1}, Lcom/sillytavern/mobile/HomeActivity;->showError(Ljava/lang/String;)V
 
     .line 1768
     .end local v0    # "t":Ljava/lang/Throwable;
