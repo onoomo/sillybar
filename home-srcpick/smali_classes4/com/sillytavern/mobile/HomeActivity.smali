@@ -4592,12 +4592,12 @@
 
     if-eqz v4, :simple_open
 
-    move v4, v1
+    move v4, v0
 
     goto :simple_set
 
     :simple_open
-    move v4, v0
+    move v4, v1
 
     :simple_set
     invoke-virtual {v3, v4}, Landroid/widget/LinearLayout;->setVisibility(I)V
@@ -4619,12 +4619,12 @@
 
     if-eqz v4, :adv_open
 
-    move v4, v1
+    move v4, v0
 
     goto :adv_set
 
     :adv_open
-    move v4, v0
+    move v4, v1
 
     :adv_set
     invoke-virtual {v3, v4}, Landroid/widget/LinearLayout;->setVisibility(I)V
@@ -4639,12 +4639,12 @@
 
     if-eqz v6, :ch1_up
 
-    const-string v6, "\u2304"
+    const-string v6, "\u2303"
 
     goto :ch1_set
 
     :ch1_up
-    const-string v6, "\u2303"
+    const-string v6, "\u2304"
 
     :ch1_set
     check-cast v6, Ljava/lang/CharSequence;
@@ -4660,12 +4660,12 @@
 
     if-eqz v6, :ch2_up
 
-    const-string v6, "\u2304"
+    const-string v6, "\u2303"
 
     goto :ch2_set
 
     :ch2_up
-    const-string v6, "\u2303"
+    const-string v6, "\u2304"
 
     :ch2_set
     check-cast v6, Ljava/lang/CharSequence;
