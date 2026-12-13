@@ -2,6 +2,7 @@
 .super Ljava/lang/Object;
 .source "RecommendedExtDialog.java"
 
+
 # interfaces
 .implements Landroid/view/View$OnClickListener;
 
@@ -30,18 +31,13 @@
 
 # virtual methods
 .method public onClick(Landroid/view/View;)V
-    .locals 2
+    .locals 1
     .param p1, "v"    # Landroid/view/View;
 
-    :try_start_0
+    # 先关弹窗，再打开推荐扩展列表
     iget-object v0, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$RecClick;->dialog:Landroid/app/Dialog;
 
     invoke-virtual {v0}, Landroid/app/Dialog;->dismiss()V
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    :catchall_0
-    move-exception v0
 
     iget-object v0, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$RecClick;->activity:Lcom/sillytavern/mobile/HomeActivity;
 

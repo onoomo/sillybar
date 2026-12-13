@@ -8078,6 +8078,11 @@
     new-instance v2, Lcom/sillytavern/mobile/RecommendedExtDialog$AddClick;
     invoke-direct {v2, v7, v8}, Lcom/sillytavern/mobile/RecommendedExtDialog$AddClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/app/Dialog;)V
     invoke-virtual {v1, v2}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    # lp: width=0, height=48dp, weight=1 (v2/v3 必须重新赋值为 int)
+    const/4 v2, 0x0
+    const/high16 v3, 0x42400000    # 48.0f
+    invoke-direct {v7, v3}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v3
     new-instance v4, Landroid/widget/LinearLayout$LayoutParams;
     invoke-direct {v4, v2, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
     const/high16 v5, 0x3f800000    # 1.0f
