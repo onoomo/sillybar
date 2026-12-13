@@ -3572,12 +3572,14 @@
 
     .line 1484
     .local v2, "toggle":Landroid/widget/LinearLayout;
-    # [玻璃透明] 高级折叠标题: 填充透明仅边框
+    # [折叠卡片] 高级折叠标题: 透明填充 + 细边框 + 10dp 圆角
     const v3, 0x0
 
     const/high16 v4, 0x41200000    # 10.0f
 
-    invoke-direct {p0, v3, v1, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    sget v5, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+
+    invoke-direct {p0, v3, v5, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
 
     move-result-object v3
 
@@ -3891,7 +3893,7 @@
 .end method
 
 .method private static final buildAdvancedSection$lambda$17(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/TextView;Landroid/view/View;)V
-    .locals 2
+    .locals 1
     .param p0, "this$0"    # Lcom/sillytavern/mobile/HomeActivity;
     .param p1, "$chevron"    # Landroid/widget/TextView;
     .param p2, "it"    # Landroid/view/View;
@@ -3904,117 +3906,24 @@
 
     invoke-static {p1, v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNullParameter(Ljava/lang/Object;Ljava/lang/String;)V
 
-    .line 1495
-    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+    # [折叠统一] 交给统一入口处理"高级"
+    const/4 v0, 0x0
 
-    xor-int/lit8 v0, v0, 0x1
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->foldToggle(Z)V
 
-    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    .line 1496
-    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedBody:Landroid/widget/LinearLayout;
-
-    if-eqz v0, :cond_1
-
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    if-eqz v1, :cond_0
-
-    const/4 v1, 0x0
-
-    goto :goto_0
-
-    :cond_0
-    const/16 v1, 0x8
-
-    :goto_0
-    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setVisibility(I)V
-
-    .line 1497
-    :cond_1
-    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    if-eqz v0, :cond_2
-
-    const-string v0, "\u2303"
-
-    goto :goto_1
-
-    :cond_2
-    const-string v0, "\u2304"
-
-    :goto_1
-    check-cast v0, Ljava/lang/CharSequence;
-
-    invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    # [折叠记忆] 记住"高级"的展开状态
-    const-string v0, "ui_advanced_open"
-
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
-
-    .line 1498
     return-void
 .end method
 
 .method public static synthetic $r8$lambda$SimpleSettingsToggle(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/TextView;Landroid/view/View;)V
-    .locals 2
+    .locals 1
     .param p0, "this$0"    # Lcom/sillytavern/mobile/HomeActivity;
     .param p1, "$chevron"    # Landroid/widget/TextView;
     .param p2, "it"    # Landroid/view/View;
 
-    # toggle simpleVisible
-    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+    # [折叠统一] 交给统一入口处理"简单设置"
+    const/4 v0, 0x1
 
-    xor-int/lit8 v0, v0, 0x1
-
-    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    # toggle simpleBody visibility
-    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleBody:Landroid/widget/LinearLayout;
-
-    if-eqz v0, :cond_ss1
-
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    if-eqz v1, :cond_ss0
-
-    const/4 v1, 0x0
-
-    goto :goto_ss0
-
-    :cond_ss0
-    const/16 v1, 0x8
-
-    :goto_ss0
-    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setVisibility(I)V
-
-    :cond_ss1
-    # chevron: visible -> up(2303), hidden -> down(2304)
-    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    if-eqz v0, :cond_ss2
-
-    const-string v0, "\u2303"
-
-    goto :goto_ss1
-
-    :cond_ss2
-    const-string v0, "\u2304"
-
-    :goto_ss1
-    check-cast v0, Ljava/lang/CharSequence;
-
-    invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    # [折叠记忆] 记住"简单设置"的展开状态
-    const-string v0, "ui_simple_open"
-
-    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->foldToggle(Z)V
 
     return-void
 .end method
@@ -4567,6 +4476,44 @@
 # ============ [基础模式] 核心方法 ============
 
 # [折叠修复] 基础模式遍历会把折叠 body 强制设为可见, 这里按记忆重新应用折叠状态
+# [折叠统一入口] 一次点击的全部逻辑: 翻转状态 -> 持久化 -> 刷新视图
+# p1: true=简单设置, false=高级
+.method private final foldToggle(Z)V
+    .locals 2
+
+    if-eqz p1, :is_advanced
+
+    # ---- 简单设置 ----
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    xor-int/lit8 v0, v0, 0x1
+
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    const-string v1, "ui_simple_open"
+
+    invoke-direct {p0, v1, v0}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
+
+    goto :apply
+
+    :is_advanced
+    # ---- 高级 ----
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    xor-int/lit8 v0, v0, 0x1
+
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    const-string v1, "ui_advanced_open"
+
+    invoke-direct {p0, v1, v0}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
+
+    :apply
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyFoldVisibility()V
+
+    return-void
+.end method
+
 .method private final applyFoldVisibility()V
     .locals 7
 
@@ -6134,12 +6081,14 @@
     move-result-object v2
 
     .local v2, "toggle":Landroid/widget/LinearLayout;
-    # [玻璃透明] 简单设置折叠标题: 填充透明仅边框
+    # [折叠卡片] 简单设置折叠标题: 透明填充 + 细边框 + 10dp 圆角
     const v3, 0x0
 
     const/high16 v4, 0x41200000    # 10.0f
 
-    invoke-direct {p0, v3, v1, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
+    sget v5, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
+
+    invoke-direct {p0, v3, v5, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
 
     move-result-object v3
 
@@ -8344,53 +8293,7 @@
     return-void
 .end method
 
-.method private static final prefGet(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)Z
-    .locals 2
-
-    :try_start_0
-    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
-
-    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
-
-    move-result v1
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    return v1
-
-    :catchall_0
-    move-exception v0
-
-    return p2
-.end method
-
-.method private static final prefPut(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;Z)V
-    .locals 3
-
-    :try_start_0
-    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
-
-    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
-
-    move-result-object v0
-
-    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
-
-    move-result-object v0
-
-    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
-    :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
-
-    return-void
-
-    :catchall_0
-    move-exception v0
-
-    return-void
-.end method
-
-# [折叠记忆-独立存储] 专用 sp 文件, 不受 this.prefs 初始化时序影响
+# [折叠记忆] 专用 sp 文件, 同步落盘, 不受其它配置初始化时序影响
 .method private final foldPrefs()Landroid/content/SharedPreferences;
     .locals 2
 
@@ -8423,23 +8326,6 @@
     move-result-object v0
 
     invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->commit()Z
-
-    # 同步双写到旧 home sp, 兼容任何仍从旧位置恢复的构建
-    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
-
-    if-eqz v0, :legacy_done
-
-    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
-
-    move-result-object v0
-
-    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
-
-    move-result-object v0
-
-    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->commit()Z
-
-    :legacy_done
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
@@ -8451,7 +8337,7 @@
     return-void
 .end method
 
-# [折叠记忆] 读取折叠状态: 新 sp 优先, 缺失时回退旧 home sp
+# [折叠记忆] 读取折叠状态
 .method private final foldLoad(Ljava/lang/String;Z)Z
     .locals 2
 
@@ -8460,33 +8346,13 @@
 
     move-result-object v0
 
-    invoke-interface {v0, p1}, Landroid/content/SharedPreferences;->contains(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-nez v1, :fallback
-
     invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
 
     move-result v1
-
-    return v1
-
-    :fallback
-    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
-
-    if-eqz v0, :default
-
-    invoke-interface {v0, p1, p2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
-
-    move-result v1
-
-    return v1
-
-    :default
-    return p2
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    return v1
 
     :catchall_0
     move-exception v0
