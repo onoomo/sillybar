@@ -3893,7 +3893,7 @@
 .end method
 
 .method private static final buildAdvancedSection$lambda$17(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/TextView;Landroid/view/View;)V
-    .locals 1
+    .locals 2
     .param p0, "this$0"    # Lcom/sillytavern/mobile/HomeActivity;
     .param p1, "$chevron"    # Landroid/widget/TextView;
     .param p2, "it"    # Landroid/view/View;
@@ -3906,24 +3906,120 @@
 
     invoke-static {p1, v0}, Lkotlin/jvm/internal/Intrinsics;->checkNotNullParameter(Ljava/lang/Object;Ljava/lang/String;)V
 
-    # [折叠统一] 交给统一入口处理"高级"
-    const/4 v0, 0x0
+    # [折叠] 翻转"高级"状态
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
 
-    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->foldToggle(Z)V
+    xor-int/lit8 v0, v0, 0x1
+
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    # [折叠] 直接操作 body 可见性(绕过 applyFoldVisibility, 确保点击立即生效)
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedBody:Landroid/widget/LinearLayout;
+
+    if-eqz v0, :adv_body_done
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    if-eqz v1, :adv_body_hide
+
+    const/4 v1, 0x0
+
+    goto :adv_body_set
+
+    :adv_body_hide
+    const/16 v1, 0x8
+
+    :adv_body_set
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setVisibility(I)V
+
+    :adv_body_done
+    # [折叠] 箭头跟随
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    if-eqz v0, :adv_ch_up
+
+    const-string v0, "\u2304"
+
+    goto :adv_ch_set
+
+    :adv_ch_up
+    const-string v0, "\u2303"
+
+    :adv_ch_set
+    check-cast v0, Ljava/lang/CharSequence;
+
+    invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    # [折叠记忆] 同步 chevron 字段, 并持久化
+    iput-object p1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedChevron:Landroid/widget/TextView;
+
+    const-string v0, "ui_advanced_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
 
     return-void
 .end method
 
 .method public static synthetic $r8$lambda$SimpleSettingsToggle(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/TextView;Landroid/view/View;)V
-    .locals 1
+    .locals 2
     .param p0, "this$0"    # Lcom/sillytavern/mobile/HomeActivity;
     .param p1, "$chevron"    # Landroid/widget/TextView;
     .param p2, "it"    # Landroid/view/View;
 
-    # [折叠统一] 交给统一入口处理"简单设置"
-    const/4 v0, 0x1
+    # [折叠] 翻转"简单设置"状态
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
 
-    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->foldToggle(Z)V
+    xor-int/lit8 v0, v0, 0x1
+
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    # [折叠] 直接操作 body 可见性(绕过 applyFoldVisibility, 确保点击立即生效)
+    iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleBody:Landroid/widget/LinearLayout;
+
+    if-eqz v0, :ss_body_done
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    if-eqz v1, :ss_body_hide
+
+    const/4 v1, 0x0
+
+    goto :ss_body_set
+
+    :ss_body_hide
+    const/16 v1, 0x8
+
+    :ss_body_set
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setVisibility(I)V
+
+    :ss_body_done
+    # [折叠] 箭头跟随
+    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    if-eqz v0, :ss_ch_up
+
+    const-string v0, "\u2304"
+
+    goto :ss_ch_set
+
+    :ss_ch_up
+    const-string v0, "\u2303"
+
+    :ss_ch_set
+    check-cast v0, Ljava/lang/CharSequence;
+
+    invoke-virtual {p1, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    # [折叠记忆] 同步 chevron 字段, 并持久化
+    iput-object p1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleChevron:Landroid/widget/TextView;
+
+    const-string v0, "ui_simple_open"
+
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
+
+    invoke-direct {p0, v0, v1}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
 
     return-void
 .end method
@@ -4476,44 +4572,6 @@
 # ============ [基础模式] 核心方法 ============
 
 # [折叠修复] 基础模式遍历会把折叠 body 强制设为可见, 这里按记忆重新应用折叠状态
-# [折叠统一入口] 一次点击的全部逻辑: 翻转状态 -> 持久化 -> 刷新视图
-# p1: true=简单设置, false=高级
-.method private final foldToggle(Z)V
-    .locals 2
-
-    if-eqz p1, :is_advanced
-
-    # ---- 简单设置 ----
-    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    xor-int/lit8 v0, v0, 0x1
-
-    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->simpleVisible:Z
-
-    const-string v1, "ui_simple_open"
-
-    invoke-direct {p0, v1, v0}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
-
-    goto :apply
-
-    :is_advanced
-    # ---- 高级 ----
-    iget-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    xor-int/lit8 v0, v0, 0x1
-
-    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->advancedVisible:Z
-
-    const-string v1, "ui_advanced_open"
-
-    invoke-direct {p0, v1, v0}, Lcom/sillytavern/mobile/HomeActivity;->foldSave(Ljava/lang/String;Z)V
-
-    :apply
-    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyFoldVisibility()V
-
-    return-void
-.end method
-
 .method private final applyFoldVisibility()V
     .locals 7
 
