@@ -17,29 +17,35 @@
 .method public static install(Lcom/sillytavern/mobile/BackupBridge;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     .locals 11
 
-    const/4 v0, 0x4
+    const/4 v0, 0x5
 
     new-array v0, v0, [Ljava/lang/String;
 
     const/4 v1, 0x0
 
-    const-string v2, "https://gh-proxy.com/"
+    const-string v2, "https://ghfast.top/"
 
     aput-object v2, v0, v1
 
     const/4 v1, 0x1
 
-    const-string v2, "https://ghfast.top/"
+    const-string v2, "https://gh-proxy.org/"
 
     aput-object v2, v0, v1
 
     const/4 v1, 0x2
 
-    const-string v2, "https://gh-proxy.org/"
+    const-string v2, "https://ghproxy.net/"
 
     aput-object v2, v0, v1
 
     const/4 v1, 0x3
+
+    const-string v2, "https://gh-proxy.com/"
+
+    aput-object v2, v0, v1
+
+    const/4 v1, 0x4
 
     const-string v2, ""
 

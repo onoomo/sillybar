@@ -736,6 +736,61 @@
     return-object v0
 .end method
 
+.method public isExtensionInstalled(Ljava/lang/String;)Z
+    .locals 6
+
+    new-instance v0, Ljava/io/File;
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/BackupBridge;->extensionsRoot()Ljava/io/File;
+
+    move-result-object v1
+
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v3, "third-party/"
+
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v2
+
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v3
+
+    invoke-direct {v0, v1, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v0}, Ljava/io/File;->isDirectory()Z
+
+    move-result v4
+
+    if-eqz v4, :cond_no
+
+    invoke-virtual {v0}, Ljava/io/File;->list()[Ljava/lang/String;
+
+    move-result-object v4
+
+    if-eqz v4, :cond_no
+
+    array-length v5, v4
+
+    if-lez v5, :cond_no
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_no
+    const/4 v0, 0x0
+
+    return v0
+.end method
+
 .method private static forceDeleteDir(Ljava/io/File;)V
     .locals 4
 

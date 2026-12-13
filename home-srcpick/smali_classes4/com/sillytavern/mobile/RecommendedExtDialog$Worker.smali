@@ -102,13 +102,13 @@
 
     invoke-static {v3, v2}, Lcom/sillytavern/mobile/HomeActivity;->access$parse(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;)Lorg/json/JSONObject;
 
-    move-result-object v2
+    move-result-object v5
 
     const-string v3, "ok"
 
     const/4 v4, 0x0
 
-    invoke-virtual {v2, v3, v4}, Lorg/json/JSONObject;->optBoolean(Ljava/lang/String;Z)Z
+    invoke-virtual {v5, v3, v4}, Lorg/json/JSONObject;->optBoolean(Ljava/lang/String;Z)Z
 
     move-result v2
 
@@ -119,7 +119,13 @@
     goto :goto_toast
 
     :cond_fail
-    const-string v2, "\u5b89\u88c5\u5931\u8d25\uff0c\u8bf7\u68c0\u67e5\u7f51\u7edc"
+    const-string v3, "msg"
+
+    const-string v4, "\u5b89\u88c5\u5931\u8d25"
+
+    invoke-virtual {v5, v3, v4}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
 
     goto :goto_toast
 
@@ -151,5 +157,14 @@
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->postToast(Ljava/lang/String;)V
 
     :goto_done
+    # 清除下载中标记
+    const/4 v0, 0x0
+
+    sget-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->INSTALLING:[Z
+
+    iget v2, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->which:I
+
+    aput-boolean v0, v1, v2
+
     return-void
 .end method

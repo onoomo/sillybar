@@ -10,6 +10,8 @@
 
 .field public static final DIRS:[Ljava/lang/String;
 
+.field public static final INSTALLING:[Z
+
 
 # direct methods
 .method static constructor <clinit>()V
@@ -80,6 +82,11 @@
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->DIRS:[Ljava/lang/String;
 
+    # ---- INSTALLING (下载中标记) ----
+    new-array v1, v0, [Z
+
+    sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->INSTALLING:[Z
+
     return-void
 .end method
 
@@ -92,44 +99,110 @@
 .end method
 
 .method public static show(Lcom/sillytavern/mobile/HomeActivity;)V
-    .locals 6
+    .locals 12
     .param p0, "activity"    # Lcom/sillytavern/mobile/HomeActivity;
 
     const/4 v0, 0x4
 
-    new-array v0, v0, [Z
+    # v1 = 勾选状态
+    new-array v1, v0, [Z
 
-    new-instance v1, Landroid/app/AlertDialog$Builder;
+    # v2 = 带状态前缀的标题
+    new-array v2, v0, [Ljava/lang/CharSequence;
 
-    invoke-direct {v1, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+    # v3 = 指向当前激活目录的 bridge
+    new-instance v3, Lcom/sillytavern/mobile/BackupBridge;
 
-    const-string v2, "\u63a8\u8350\u6269\u5c55  \uff08\u52fe\u9009\u5b89\u88c5 / \u53d6\u6d88\u5220\u9664\uff09"
+    invoke-static {p0}, Lcom/sillytavern/mobile/HomeActivity;->access$getRuntimeBase$p(Lcom/sillytavern/mobile/HomeActivity;)Ljava/io/File;
 
-    check-cast v2, Ljava/lang/CharSequence;
+    move-result-object v4
 
-    invoke-virtual {v1, v2}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-
-    new-instance v2, Lcom/sillytavern/mobile/RecommendedExtDialog$Listener;
-
-    invoke-direct {v2, p0}, Lcom/sillytavern/mobile/RecommendedExtDialog$Listener;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
-
-    sget-object v3, Lcom/sillytavern/mobile/RecommendedExtDialog;->NAMES:[Ljava/lang/String;
-
-    invoke-virtual {v1, v3, v0, v2}, Landroid/app/AlertDialog$Builder;->setMultiChoiceItems([Ljava/lang/CharSequence;[ZLandroid/content/DialogInterface$OnMultiChoiceClickListener;)Landroid/app/AlertDialog$Builder;
-
-    const-string v3, "\u5173\u95ed"
-
-    check-cast v3, Ljava/lang/CharSequence;
+    invoke-direct {v3, v4}, Lcom/sillytavern/mobile/BackupBridge;-><init>(Ljava/io/File;)V
 
     const/4 v4, 0x0
 
-    check-cast v4, Landroid/content/DialogInterface$OnClickListener;
+    :goto_loop
+    if-ge v4, v0, :goto_scan_done
 
-    invoke-virtual {v1, v3, v4}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    sget-object v5, Lcom/sillytavern/mobile/RecommendedExtDialog;->DIRS:[Ljava/lang/String;
 
-    invoke-virtual {v1}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    aget-object v5, v5, v4
+
+    invoke-virtual {v3, v5}, Lcom/sillytavern/mobile/BackupBridge;->isExtensionInstalled(Ljava/lang/String;)Z
+
+    move-result v6
+
+    aput-boolean v6, v1, v4
+
+    sget-object v5, Lcom/sillytavern/mobile/RecommendedExtDialog;->INSTALLING:[Z
+
+    aget-boolean v5, v5, v4
+
+    new-instance v7, Ljava/lang/StringBuilder;
+
+    invoke-direct {v7}, Ljava/lang/StringBuilder;-><init>()V
+
+    if-eqz v5, :cond_not_busy
+
+    const-string v5, "\u23f3 \u4e0b\u8f7d\u4e2d \u00b7 "
+
+    goto :goto_prefix
+
+    :cond_not_busy
+    if-eqz v6, :cond_not_installed
+
+    const-string v5, "\u2705 \u5df2\u4e0b\u8f7d \u00b7 "
+
+    goto :goto_prefix
+
+    :cond_not_installed
+    const-string v5, "\u25cb \u672a\u4e0b\u8f7d \u00b7 "
+
+    :goto_prefix
+    invoke-virtual {v7, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v7
+
+    sget-object v5, Lcom/sillytavern/mobile/RecommendedExtDialog;->NAMES:[Ljava/lang/String;
+
+    aget-object v5, v5, v4
+
+    invoke-virtual {v7, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v7
+
+    invoke-virtual {v7}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
 
     move-result-object v5
+
+    aput-object v5, v2, v4
+
+    add-int/lit8 v4, v4, 0x1
+
+    goto :goto_loop
+
+    :goto_scan_done
+    new-instance v4, Landroid/app/AlertDialog$Builder;
+
+    invoke-direct {v4, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+
+    const-string v5, "\u63a8\u8350\u6269\u5c55"
+
+    invoke-virtual {v4, v5}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+
+    new-instance v5, Lcom/sillytavern/mobile/RecommendedExtDialog$Listener;
+
+    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/RecommendedExtDialog$Listener;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    invoke-virtual {v4, v2, v1, v5}, Landroid/app/AlertDialog$Builder;->setMultiChoiceItems([Ljava/lang/CharSequence;[ZLandroid/content/DialogInterface$OnMultiChoiceClickListener;)Landroid/app/AlertDialog$Builder;
+
+    const-string v5, "\u5173\u95ed"
+
+    const/4 v6, 0x0
+
+    invoke-virtual {v4, v5, v6}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+
+    invoke-virtual {v4}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
 
     return-void
 .end method
