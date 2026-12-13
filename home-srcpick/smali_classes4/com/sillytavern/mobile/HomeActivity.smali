@@ -7998,6 +7998,8 @@
     invoke-virtual {v14, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
     # 容器加入根 box: match_parent x wrap_content, topMargin 10dp
+    # v2 必须显式赋 int 高度(wrap_content=-2)，否则沿用前面对象类型触发 verifier 拒绝
+    const/4 v2, -0x2
     const/16 v3, 0xa
     invoke-direct {v7, v11, v2, v3}, Lcom/sillytavern/mobile/HomeActivity;->lp(III)Landroid/widget/LinearLayout$LayoutParams;
     move-result-object v1
