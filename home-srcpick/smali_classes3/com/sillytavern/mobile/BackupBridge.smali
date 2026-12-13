@@ -6512,7 +6512,7 @@
     check-cast p1, Ljava/net/HttpURLConnection;
 
     .line 558
-    const/16 v4, 0x2ee0
+    const/16 v4, 0x1f40
 
     invoke-virtual {p1, v4}, Ljava/net/HttpURLConnection;->setConnectTimeout(I)V
 

@@ -82,7 +82,7 @@
     if-eqz v2, :cond_del
 
     # ============ 安装 ============
-    const-string v2, "\u6b63\u5728\u4e0b\u8f7d\u5b89\u88c5\uff0c\u8bf7\u7a0d\u5019\u2026"
+    const-string v2, "\u6b63\u5728\u4e0b\u8f7d\uff0c\u5927\u6587\u4ef6\u53ef\u80fd\u9700\u8981\u51e0\u5206\u949f\uff0c\u8bf7\u52ff\u9000\u51fa"
 
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->postToast(Ljava/lang/String;)V
 
@@ -94,7 +94,13 @@
 
     aget-object v3, v3, v1
 
-    invoke-static {v0, v2, v3}, Lcom/sillytavern/mobile/ExtInstaller;->install(Lcom/sillytavern/mobile/BackupBridge;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    iget-object v4, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->activity:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-static {v4}, Lcom/sillytavern/mobile/HomeActivity;->access$getRuntimeBase$p(Lcom/sillytavern/mobile/HomeActivity;)Ljava/io/File;
+
+    move-result-object v4
+
+    invoke-static {v0, v2, v3, v4}, Lcom/sillytavern/mobile/ExtInstaller;->install(Lcom/sillytavern/mobile/BackupBridge;Ljava/lang/String;Ljava/lang/String;Ljava/io/File;)Ljava/lang/String;
 
     move-result-object v2
 

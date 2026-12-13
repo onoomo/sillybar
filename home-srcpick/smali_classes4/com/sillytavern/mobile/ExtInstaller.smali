@@ -12,40 +12,140 @@
     return-void
 .end method
 
-# 依次尝试 直连 -> gh-proxy.com -> ghfast.top -> gh-proxy.org
-# 任一源返回 ok:true 立即返回, 全部失败返回最后一次结果
-.method public static install(Lcom/sillytavern/mobile/BackupBridge;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-    .locals 11
+# 读取上次成功的下载源前缀
+.method private static readPref(Ljava/io/File;)Ljava/lang/String;
+    .locals 4
 
-    const/4 v0, 0x5
+    :try_start_0
+    new-instance v0, Ljava/io/BufferedReader;
+
+    new-instance v1, Ljava/io/InputStreamReader;
+
+    new-instance v2, Ljava/io/FileInputStream;
+
+    invoke-direct {v2, p0}, Ljava/io/FileInputStream;-><init>(Ljava/io/File;)V
+
+    invoke-direct {v1, v2}, Ljava/io/InputStreamReader;-><init>(Ljava/io/InputStream;)V
+
+    invoke-direct {v0, v1}, Ljava/io/BufferedReader;-><init>(Ljava/io/Reader;)V
+
+    invoke-virtual {v0}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v0}, Ljava/io/BufferedReader;->close()V
+
+    if-nez v1, :cond_have
+
+    const-string v3, ""
+
+    return-object v3
+
+    :cond_have
+    invoke-virtual {v1}, Ljava/lang/String;->trim()Ljava/lang/String;
+
+    move-result-object v1
+
+    return-object v1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    :catchall_0
+    move-exception v0
+
+    const-string v3, ""
+
+    return-object v3
+.end method
+
+# 记住成功的下载源前缀
+.method private static writePref(Ljava/io/File;Ljava/lang/String;)V
+    .locals 3
+
+    :try_start_0
+    new-instance v0, Ljava/io/FileOutputStream;
+
+    invoke-direct {v0, p0}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+
+    const-string v1, "UTF-8"
+
+    invoke-virtual {p1, v1}, Ljava/lang/String;->getBytes(Ljava/lang/String;)[B
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Ljava/io/FileOutputStream;->write([B)V
+
+    invoke-virtual {v0}, Ljava/io/FileOutputStream;->close()V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    return-void
+
+    :catchall_0
+    move-exception v0
+
+    return-void
+.end method
+
+# 参数: bridge, 原始URL, 目标目录名, 数据根目录(用于记住下载源)
+.method public static install(Lcom/sillytavern/mobile/BackupBridge;Ljava/lang/String;Ljava/lang/String;Ljava/io/File;)Ljava/lang/String;
+    .locals 12
+
+    # v0 = 候选前缀数组, 共 6 个: [0]=上次成功的源, [1..4]=公共镜像, [5]=直连
+    const/4 v0, 0x6
 
     new-array v0, v0, [Ljava/lang/String;
 
-    const/4 v1, 0x0
+    # v10 = 偏好文件 (可能为 null)
+    const/4 v10, 0x0
 
-    const-string v2, "https://ghfast.top/"
+    if-nez p3, :goto_nopref
+
+    new-instance v10, Ljava/io/File;
+
+    const-string v2, "gh_source.txt"
+
+    invoke-direct {v10, p3, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-static {v10}, Lcom/sillytavern/mobile/ExtInstaller;->readPref(Ljava/io/File;)Ljava/lang/String;
+
+    move-result-object v2
+
+    goto :goto_putpref
+
+    :goto_nopref
+    const-string v2, ""
+
+    :goto_putpref
+    const/4 v1, 0x0
 
     aput-object v2, v0, v1
 
     const/4 v1, 0x1
 
-    const-string v2, "https://gh-proxy.org/"
+    const-string v2, "https://ghfast.top/"
 
     aput-object v2, v0, v1
 
     const/4 v1, 0x2
 
-    const-string v2, "https://ghproxy.net/"
+    const-string v2, "https://gh-proxy.org/"
 
     aput-object v2, v0, v1
 
     const/4 v1, 0x3
 
-    const-string v2, "https://gh-proxy.com/"
+    const-string v2, "https://ghproxy.net/"
 
     aput-object v2, v0, v1
 
     const/4 v1, 0x4
+
+    const-string v2, "https://gh-proxy.com/"
+
+    aput-object v2, v0, v1
+
+    const/4 v1, 0x5
 
     const-string v2, ""
 
@@ -62,11 +162,17 @@
 
     aget-object v2, v0, v1
 
+    # v11 保留原始前缀, 成功后写回
+    move-object v11, v2
+
     invoke-virtual {v2}, Ljava/lang/String;->isEmpty()Z
 
     move-result v6
 
-    if-nez v6, :goto_prefix
+    if-eqz v6, :goto_prefix
+
+    # 空前缀: 索引0说明没有记录, 跳过; 其他位置表示直连
+    if-eqz v1, :goto_next
 
     move-object v2, p1
 
@@ -119,10 +225,16 @@
 
     if-eqz v9, :goto_next
 
+    # 成功: 记住本次生效的前缀, 下次优先用
+    if-eqz v10, :goto_ret_ok
+
+    invoke-static {v10, v11}, Lcom/sillytavern/mobile/ExtInstaller;->writePref(Ljava/io/File;Ljava/lang/String;)V
+
+    :goto_ret_ok
     return-object v7
 
     :catchall_0
-    move-exception v10
+    move-exception v6
 
     :goto_next
     add-int/lit8 v1, v1, 0x1
