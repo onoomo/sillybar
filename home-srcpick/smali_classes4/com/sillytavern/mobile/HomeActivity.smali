@@ -308,6 +308,20 @@
 # [隐藏标题] 首页顶部品牌标题视图(logo+店名), 由 buildBrand 赋值
 .field private brandView:Landroid/view/View;
 
+# [基础模式] 是否处于基础模式(隐藏LAN/简单/高级, 状态卡右侧显示齿轮)
+.field private basicMode:Z
+
+# [基础模式] 状态卡片右侧齿轮按钮
+.field private gearBtn:Landroid/view/View;
+
+# [基础模式] 首页 root 容器引用, 用于整体隐藏设置区块
+.field private homeRoot:Landroid/widget/LinearLayout;
+
+# [基础模式] 需隐藏区块在 root 中的子 View 起止索引(含头不含尾)
+.field private basicHideStart:I
+
+.field private basicHideEnd:I
+
 .field private simpleBody:Landroid/widget/LinearLayout;
 
 .field private simpleChevron:Landroid/widget/TextView;
@@ -3800,6 +3814,29 @@
 
     invoke-direct/range {v7 .. v12}, Lcom/sillytavern/mobile/HomeActivity;->advancedItem(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
 
+    # [基础模式] 高级里追加"基础"按钮(隐藏标题下面)
+    invoke-direct {p0, v6}, Lcom/sillytavern/mobile/HomeActivity;->divider(Landroid/widget/LinearLayout;)V
+
+    sget v11, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+
+    new-instance v7, Lcom/sillytavern/mobile/HomeActivity$buildAdvancedSection$BasicMode;
+
+    invoke-direct {v7, p0}, Lcom/sillytavern/mobile/HomeActivity$buildAdvancedSection$BasicMode;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    move-object v12, v7
+
+    check-cast v12, Lkotlin/jvm/functions/Function0;
+
+    const-string v9, "\u57fa\u7840"
+
+    const-string v10, "\u9690\u85cf\u5c40\u57df\u7f51/\u7b80\u5355\u8bbe\u7f6e/\u9ad8\u7ea7\uff0c\u72b6\u6001\u5361\u53f3\u4fa7\u51fa\u73b0\u9f7f\u8f6e\uff1b\u518d\u6b21\u70b9\u51fb\u6062\u539f"
+
+    move-object v8, v6
+
+    move-object v7, p0
+
+    invoke-direct/range {v7 .. v12}, Lcom/sillytavern/mobile/HomeActivity;->advancedItem(Landroid/widget/LinearLayout;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
+
     .line 1509
     move-object v7, v5
 
@@ -4473,6 +4510,247 @@
     :cond_toast
     invoke-direct {p0, v4}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
 
+    return-void
+.end method
+
+# ============ [基础模式] 核心方法 ============
+
+# 应用基础模式可见性: 隐藏 [basicHideStart,basicHideEnd) 的设置区块, 状态卡右侧齿轮显隐
+.method private applyBasicMode()V
+    .locals 7
+
+    # 读持久化状态 basic_mode
+    const/4 v0, 0x0
+    iget-object v1, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+    if-eqz v1, :cond_read_done
+    const-string v2, "basic_mode"
+    invoke-interface {v1, v2, v0}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+    move-result v0
+    :cond_read_done
+    iput-boolean v0, p0, Lcom/sillytavern/mobile/HomeActivity;->basicMode:Z
+
+    # 区块可见性: 基础模式(非0)->GONE(8); 否则 VISIBLE(0)
+    const/16 v1, 0x8
+    const/4 v2, 0x0
+    if-nez v0, :cond_sec_vis
+    move v1, v2
+    :cond_sec_vis
+    # v1 = sections visibility
+
+    # 齿轮可见性: 基础模式(非0)->VISIBLE(0); 否则 GONE(8)
+    const/16 v3, 0x8
+    if-nez v0, :cond_gear_vis
+    const/4 v3, 0x0
+    :cond_gear_vis
+    # v3 = gear visibility
+
+    # 遍历 homeRoot 的隐藏区间
+    iget-object v4, p0, Lcom/sillytavern/mobile/HomeActivity;->homeRoot:Landroid/widget/LinearLayout;
+    if-eqz v4, :cond_apply_gear
+    iget v5, p0, Lcom/sillytavern/mobile/HomeActivity;->basicHideStart:I
+    iget v6, p0, Lcom/sillytavern/mobile/HomeActivity;->basicHideEnd:I
+    :cond_loop
+    if-ge v5, v6, :cond_apply_gear
+    invoke-virtual {v4, v5}, Landroid/widget/LinearLayout;->getChildAt(I)Landroid/view/View;
+    move-result-object v2
+    if-eqz v2, :cond_next
+    invoke-virtual {v2, v1}, Landroid/view/View;->setVisibility(I)V
+    :cond_next
+    add-int/lit8 v5, v5, 0x1
+    goto :cond_loop
+
+    :cond_apply_gear
+    iget-object v2, p0, Lcom/sillytavern/mobile/HomeActivity;->gearBtn:Landroid/view/View;
+    if-eqz v2, :cond_done
+    invoke-virtual {v2, v3}, Landroid/view/View;->setVisibility(I)V
+    :cond_done
+    return-void
+.end method
+
+# 切换基础模式(高级里"基础"按钮点击)
+.method public final toggleBasicMode()V
+    .locals 4
+
+    const/4 v0, 0x0
+    iget-boolean v1, p0, Lcom/sillytavern/mobile/HomeActivity;->basicMode:Z
+    xor-int/lit8 v1, v1, 0x1
+
+    # 同步持久化(commit, 确保随后 applyBasicMode 重读到新值)
+    iget-object v2, p0, Lcom/sillytavern/mobile/HomeActivity;->prefs:Landroid/content/SharedPreferences;
+    if-eqz v2, :cond_persist_done
+    invoke-interface {v2}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v2
+    if-eqz v2, :cond_persist_done
+    const-string v3, "basic_mode"
+    invoke-interface {v2, v3, v1}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+    move-result-object v2
+    if-eqz v2, :cond_persist_done
+    invoke-interface {v2}, Landroid/content/SharedPreferences$Editor;->commit()Z
+    :cond_persist_done
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyBasicMode()V
+
+    if-nez v1, :cond_off
+    const-string v0, "\u5df2\u8fdb\u5165\u57fa\u7840\u6a21\u5f0f"
+    goto :cond_toast
+    :cond_off
+    const-string v0, "\u5df2\u9000\u51fa\u57fa\u7840\u6a21\u5f0f"
+    :cond_toast
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+    return-void
+.end method
+
+# 齿轮点击: 弹窗(开启局域网/关闭局域网/还原)
+.method public final openBasicGearMenu()V
+    .locals 6
+
+    const-string v1, "\u57fa\u7840\u6a21\u5f0f"
+    const-string v2, "\u5feb\u901f\u64cd\u4f5c"
+
+    const/4 v0, 0x3
+    new-array v3, v0, [Ljava/lang/String;
+
+    const/4 v0, 0x0
+    const-string v4, "\u5f00\u542f\u5c40\u57df\u7f51"
+    aput-object v4, v3, v0
+
+    const/4 v0, 0x1
+    const-string v4, "\u5173\u95ed\u5c40\u57df\u7f51"
+    aput-object v4, v3, v0
+
+    const/4 v0, 0x2
+    const-string v4, "\u8fd8\u539f"
+    aput-object v4, v3, v0
+
+    const/4 v4, -0x1
+
+    new-instance v5, Lcom/sillytavern/mobile/HomeActivity$openBasicGearMenu$1;
+    invoke-direct {v5, p0}, Lcom/sillytavern/mobile/HomeActivity$openBasicGearMenu$1;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    check-cast v5, Lkotlin/jvm/functions/Function1;
+
+    move-object v0, p0
+    invoke-direct/range {v0 .. v5}, Lcom/sillytavern/mobile/HomeActivity;->sheet(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;ILkotlin/jvm/functions/Function1;)V
+    return-void
+.end method
+
+# 简化 LAN 开关: 仅改 enabled 字段(保留账号/密码), 写两处文件并同步通知
+.method public final setLanEnabledSimple(Z)V
+    .locals 7
+    .param p1, "en"    # Z
+
+    :try_start_0
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->readLanJson()Lorg/json/JSONObject;
+    move-result-object v0
+
+    const-string v1, "enabled"
+    invoke-virtual {v0, v1, p1}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
+
+    invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+    move-result-object v2
+
+    # runtimeBase/lan-access.json
+    new-instance v3, Ljava/io/File;
+    iget-object v4, p0, Lcom/sillytavern/mobile/HomeActivity;->runtimeBase:Ljava/io/File;
+    const-string v5, "lan-access.json"
+    invoke-direct {v3, v4, v5}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    const/4 v4, 0x2
+    const/4 v5, 0x0
+    invoke-static {v3, v2, v5, v4, v5}, Lkotlin/io/FilesKt;->writeText$default(Ljava/io/File;Ljava/lang/String;Ljava/nio/charset/Charset;ILjava/lang/Object;)V
+
+    # runtimeDir/lan-access.json
+    new-instance v3, Ljava/io/File;
+    iget-object v4, p0, Lcom/sillytavern/mobile/HomeActivity;->runtimeBase:Ljava/io/File;
+    invoke-static {v4}, Lcom/sillytavern/mobile/RuntimePaths;->runtimeDir(Ljava/io/File;)Ljava/io/File;
+    move-result-object v4
+    const-string v5, "lan-access.json"
+    invoke-direct {v3, v4, v5}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    const/4 v4, 0x2
+    const/4 v5, 0x0
+    invoke-static {v3, v2, v5, v4, v5}, Lkotlin/io/FilesKt;->writeText$default(Ljava/io/File;Ljava/lang/String;Ljava/nio/charset/Charset;ILjava/lang/Object;)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    goto :goto_sync
+    :catchall_0
+    move-exception v0
+    :goto_sync
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->syncLanNotify()V
+
+    if-nez p1, :cond_on
+    const-string v6, "\u5c40\u57df\u7f51\u5df2\u5173\u95ed"
+    goto :goto_toast
+    :cond_on
+    const-string v6, "\u5c40\u57df\u7f51\u5df2\u5f00\u542f"
+    :goto_toast
+    invoke-direct {p0, v6}, Lcom/sillytavern/mobile/HomeActivity;->toast(Ljava/lang/String;)V
+    return-void
+.end method
+
+# 齿轮按钮挂载到状态卡标题行右侧
+.method private attachGearButton(Landroid/widget/LinearLayout;)V
+    .locals 6
+    .param p1, "headRow"    # Landroid/widget/LinearLayout;
+
+    new-instance v0, Landroid/widget/TextView;
+    move-object v1, p0
+    check-cast v1, Landroid/content/Context;
+    invoke-direct {v0, v1}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    const-string v1, "\u2699"
+    check-cast v1, Ljava/lang/CharSequence;
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    const/high16 v1, 0x41a00000    # 20.0f
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextSize(F)V
+
+    sget v1, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextColor(I)V
+
+    const/high16 v1, 0x41000000    # 8.0f
+    invoke-direct {p0, v1}, Lcom/sillytavern/mobile/HomeActivity;->dp(F)I
+    move-result v1
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2, v2, v2}, Landroid/widget/TextView;->setPadding(IIII)V
+
+    new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
+    const/4 v3, -0x2
+    const/4 v4, -0x2
+    invoke-direct {v1, v3, v4}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    check-cast v1, Landroid/view/ViewGroup$LayoutParams;
+    invoke-virtual {p1, v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    iput-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->gearBtn:Landroid/view/View;
+
+    new-instance v1, Lcom/sillytavern/mobile/HomeActivity$buildStatus$GearClick;
+    invoke-direct {v1, p0}, Lcom/sillytavern/mobile/HomeActivity$buildStatus$GearClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    const/16 v1, 0x8
+    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setVisibility(I)V
+    return-void
+.end method
+
+# [基础模式] 保存 root 并记录隐藏区间起点(在 buildLanSection 之前调用)
+.method private markBasicHideStart(Landroid/widget/LinearLayout;)V
+    .locals 1
+    .param p1, "root"    # Landroid/widget/LinearLayout;
+
+    iput-object p1, p0, Lcom/sillytavern/mobile/HomeActivity;->homeRoot:Landroid/widget/LinearLayout;
+    invoke-virtual {p1}, Landroid/widget/LinearLayout;->getChildCount()I
+    move-result v0
+    iput v0, p0, Lcom/sillytavern/mobile/HomeActivity;->basicHideStart:I
+    return-void
+.end method
+
+# [基础模式] 记录隐藏区间终点并应用(在 buildAdvancedSection 之后调用)
+.method private applyBasicModeForRoot(Landroid/widget/LinearLayout;)V
+    .locals 1
+    .param p1, "root"    # Landroid/widget/LinearLayout;
+
+    invoke-virtual {p1}, Landroid/widget/LinearLayout;->getChildCount()I
+    move-result v0
+    iput v0, p0, Lcom/sillytavern/mobile/HomeActivity;->basicHideEnd:I
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->applyBasicMode()V
     return-void
 .end method
 
@@ -5657,6 +5935,9 @@
 
     .line 233
     iput-object v6, p0, Lcom/sillytavern/mobile/HomeActivity;->statusProgress:Landroid/widget/TextView;
+
+    # [基础模式] 在状态卡标题行右侧挂载齿轮按钮(v2=head row)
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->attachGearButton(Landroid/widget/LinearLayout;)V
 
     .line 234
     return-void
@@ -21801,6 +22082,9 @@
     # [新增] 进入酒馆下方的 重启/停止 并排按钮
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildRuntimeButtons(Landroid/widget/LinearLayout;)V
 
+    # [基础模式] 记录隐藏区间起点(此后 LAN/简单/高级 三个区块为需隐藏部分)
+    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->markBasicHideStart(Landroid/widget/LinearLayout;)V
+
     # [调整] 局域网设置从"高级"移出, 置于"简单设置"上方
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildLanSection(Landroid/widget/LinearLayout;)V
 
@@ -21809,6 +22093,9 @@
 
     .line 173
     invoke-direct {p0, v2}, Lcom/sillytavern/mobile/HomeActivity;->buildAdvancedSection(Landroid/widget/LinearLayout;)V
+
+    # [基础模式] 记录隐藏区间终点并应用持久化状态
+    invoke-direct {p0, v2},Lcom/sillytavern/mobile/HomeActivity;->applyBasicModeForRoot(Landroid/widget/LinearLayout;)V
 
     .line 177
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->refreshStatus()V
