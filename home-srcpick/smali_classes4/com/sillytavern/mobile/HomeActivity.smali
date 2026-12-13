@@ -21780,16 +21780,23 @@
 .method private final variantActiveByCurrentInstance()Ljava/lang/String;
     .locals 2
 
-    .line 395
+    # [修复切完整版仍显示8个扩展] 原实现走 active_instance.txt -> instances.txt registry 查询，
+    # 切到完整版时若 registry 未及时登记该 id，会查不到而误判。改为直接读 runtime_variant.txt
+    # (切换时明确写入 "full"/"slim")，这是当前激活版本最可靠的权威来源。
     iget-object v0, p0, Lcom/sillytavern/mobile/HomeActivity;->runtimeBase:Ljava/io/File;
 
-    invoke-static {v0}, Lcom/sillytavern/mobile/RuntimePaths;->activeVariant(Ljava/io/File;)Ljava/lang/String;
+    invoke-static {v0}, Lcom/sillytavern/mobile/RuntimePaths;->isFull(Ljava/io/File;)Z
 
-    move-result-object v0
+    move-result v0
 
-    const-string v1, "activeVariant(...)"
+    if-eqz v0, :cond_slim
 
-    invoke-static {v0, v1}, Lkotlin/jvm/internal/Intrinsics;->checkNotNullExpressionValue(Ljava/lang/Object;Ljava/lang/String;)V
+    const-string v0, "full"
+
+    return-object v0
+
+    :cond_slim
+    const-string v0, "slim"
 
     return-object v0
 .end method
