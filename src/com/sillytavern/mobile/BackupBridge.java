@@ -1099,6 +1099,136 @@ public final class BackupBridge {
         }
     }
 
+    /**
+     * 酒馆连接配置（Connection Profiles, 1.12.6+）读取。
+     * settings.json -> extension_settings.connectionManager.profiles : [ {id,name,mode,api,"api-url",model,preset,proxy,"secret-id",exclude} ]
+     * secrets.json  -> api_key_custom : [ {id,value,label,active} ]
+     * 返回 enc({"ok":true,"items":[{"name":..,"url":..,"model":..,"key":..}],"selected":"名字"})
+     * key 取 profile.secret-id 对应 secret 的 value；找不到则空串。
+     */
+    @android.webkit.JavascriptInterface
+    public String listProfiles() {
+        try {
+            File sf = new File(runtimeDir, "data/default-user/settings.json");
+            File kf = new File(runtimeDir, "secrets.json");
+            String s = readOrEmpty(sf);
+            String k = readOrEmpty(kf);
+            org.json.JSONObject settings = new org.json.JSONObject(s);
+            org.json.JSONObject ext = settings.optJSONObject("extension_settings");
+            org.json.JSONObject cm = (ext == null) ? null : ext.optJSONObject("connectionManager");
+            org.json.JSONArray profiles = (cm == null) ? null : cm.optJSONArray("profiles");
+            // key 表: secret.value by id
+            org.json.JSONObject keyById = new org.json.JSONObject();
+            org.json.JSONObject secrets = new org.json.JSONObject(k);
+            org.json.JSONArray cust = secrets.optJSONArray("api_key_custom");
+            if (cust != null) {
+                for (int i = 0; i < cust.length(); i++) {
+                    org.json.JSONObject e = cust.optJSONObject(i);
+                    if (e == null) continue;
+                    String id = e.optString("id", "");
+                    String val = e.optString("value", "");
+                    if (id.length() > 0) keyById.put(id, val);
+                }
+            }
+            String selectedId = (cm == null) ? "" : cm.optString("selectedProfile", "");
+            String selectedName = "";
+            org.json.JSONArray items = new org.json.JSONArray();
+            if (profiles != null) {
+                for (int i = 0; i < profiles.length(); i++) {
+                    org.json.JSONObject p = profiles.optJSONObject(i);
+                    if (p == null) continue;
+                    String name = p.optString("name", "");
+                    String url = p.optString("api-url", "");
+                    String model = p.optString("model", "");
+                    String sid = p.optString("secret-id", "");
+                    String key = keyById.optString(sid, "");
+                    org.json.JSONObject it = new org.json.JSONObject();
+                    it.put("name", name);
+                    it.put("url", url);
+                    it.put("model", model);
+                    it.put("key", key);
+                    items.put(it);
+                    String pid = p.optString("id", "");
+                    if (pid.length() > 0 && pid.equals(selectedId)) selectedName = name;
+                }
+            }
+            org.json.JSONObject out = new org.json.JSONObject();
+            out.put("ok", true);
+            out.put("items", items);
+            out.put("selected", selectedName);
+            return enc(out.toString());
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"items\":[],\"selected\":\"\",\"msg\":" + jq(String.valueOf(e.getMessage())) + "}");
+        }
+    }
+
+    /**
+     * 新建一个酒馆连接配置（带名字）。name/url/model/key 均由 UI 传入。
+     * 1) secrets.json: 往 api_key_custom 数组 push {id:uuid,value:key,label:name,active:true}，取该 id 作为 secret-id
+     * 2) settings.json: 往 connectionManager.profiles 数组 push 一个 profile；selectedProfile=新 id
+     * 写回前自动备份。返回 enc({"ok":true,"msg":..})。
+     */
+    @android.webkit.JavascriptInterface
+    public String saveProfile(String name, String url, String model, String key) {
+        try {
+            File sf = new File(runtimeDir, "data/default-user/settings.json");
+            File kf = new File(runtimeDir, "secrets.json");
+            String s = readOrEmpty(sf);
+            String k = readOrEmpty(kf);
+            String newId = java.util.UUID.randomUUID().toString();
+            // --- secrets.json ---
+            org.json.JSONObject secrets = new org.json.JSONObject(k);
+            org.json.JSONArray cust = secrets.optJSONArray("api_key_custom");
+            if (cust == null) { cust = new org.json.JSONArray(); secrets.put("api_key_custom", cust); }
+            org.json.JSONObject secret = new org.json.JSONObject();
+            secret.put("id", newId);
+            secret.put("value", key);
+            secret.put("label", name);
+            secret.put("active", true);
+            cust.put(secret);
+            foxBackup(kf);
+            writeAllText(kf, secrets.toString(2));
+            // --- settings.json ---
+            org.json.JSONObject settings = new org.json.JSONObject(s);
+            org.json.JSONObject ext = settings.optJSONObject("extension_settings");
+            if (ext == null) { ext = new org.json.JSONObject(); settings.put("extension_settings", ext); }
+            org.json.JSONObject cm = ext.optJSONObject("connectionManager");
+            if (cm == null) {
+                cm = new org.json.JSONObject();
+                cm.put("profiles", new org.json.JSONArray());
+                cm.put("selectedProfile", "");
+                ext.put("connectionManager", cm);
+            }
+            org.json.JSONArray profiles = cm.optJSONArray("profiles");
+            if (profiles == null) { profiles = new org.json.JSONArray(); cm.put("profiles", profiles); }
+            org.json.JSONObject p = new org.json.JSONObject();
+            p.put("id", java.util.UUID.randomUUID().toString());
+            p.put("mode", "cc");
+            p.put("api", "custom");
+            p.put("api-url", url);
+            p.put("model", model);
+            p.put("preset", "Default");
+            p.put("proxy", "None");
+            p.put("secret-id", newId);
+            p.put("exclude", new org.json.JSONArray());
+            p.put("name", name);
+            profiles.put(p);
+            cm.put("selectedProfile", p.optString("id"));
+            // 顶层也同步为 custom/openai，确保当前即生效
+            settings.put("main_api", "openai");
+            org.json.JSONObject oai = settings.optJSONObject("oai_settings");
+            if (oai == null) { oai = new org.json.JSONObject(); settings.put("oai_settings", oai); }
+            oai.put("chat_completion_source", "custom");
+            oai.put("custom_url", url);
+            if (model.length() > 0) oai.put("custom_model", model);
+            foxBackup(sf);
+            writeAllText(sf, settings.toString(2));
+            return enc("{\"ok\":true,\"msg\":\"已保存连接配置：“" + jq(name) + "”，重启酒馆生效\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":" + jq(String.valueOf(e.getMessage())) + "}");
+        }
+    }
+
     /** 正则提取 JSON 字符串字段的 group(1)，找不到返回空串。 */
     private static String extractJsonString(String json, String regex) {
         try {
