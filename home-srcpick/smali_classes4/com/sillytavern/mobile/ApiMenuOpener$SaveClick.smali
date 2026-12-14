@@ -63,9 +63,13 @@
 
     invoke-static {v0, v6}, Lcom/sillytavern/mobile/HomeActivity;->access$parse(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;)Lorg/json/JSONObject;
     move-result-object v6
+    const-string v7, "msg"
+    const-string v8, ""
+    invoke-virtual {v6, v7, v8}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v8
     const-string v7, "ok"
-    const/4 v8, 0x0
-    invoke-virtual {v6, v7, v8}, Lorg/json/JSONObject;->optBoolean(Ljava/lang/String;Z)Z
+    const/4 v2, 0x0
+    invoke-virtual {v6, v7, v2}, Lorg/json/JSONObject;->optBoolean(Ljava/lang/String;Z)Z
     move-result v6
 
     if-eqz v6, :cond_fail
@@ -73,7 +77,15 @@
     invoke-static {v0, v7}, Lcom/sillytavern/mobile/HomeActivity;->access$toast(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;)V
     return-void
     :cond_fail
-    const-string v7, "\u4fdd\u5b58\u5931\u8d25\uff1a\u672a\u627e\u5230\u9152\u9986\u6570\u636e\uff0c\u8bf7\u5148\u4e0b\u8f7d\u9152\u9986"
+    new-instance v7, Ljava/lang/StringBuilder;
+    invoke-direct {v7}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v6, "\u4fdd\u5b58\u5931\u8d25\uff1a"
+    invoke-virtual {v7, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v7
+    invoke-virtual {v7, v8}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v7
+    invoke-virtual {v7}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v7
     invoke-static {v0, v7}, Lcom/sillytavern/mobile/HomeActivity;->access$toast(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;)V
     return-void
     :try_end_0
