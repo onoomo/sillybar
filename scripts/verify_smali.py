@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Smali 静态校验器 —— 在打包前拦截两类曾导致线上崩溃的问题：
+Smali 静态校验器 —— 在打包前拦截三类曾导致线上崩溃的问题：
 
 1) IllegalAccessError：跨类访问了非 public 的字段/方法。
    典型症状：Caused by: java.lang.IllegalAccessError:
@@ -9,9 +9,20 @@ Smali 静态校验器 —— 在打包前拦截两类曾导致线上崩溃的问
    或 invoke-virtual 指向了 private/static/构造方法。
    典型症状：The method '...foldSave(String,boolean)' was expected to be of type
              direct but instead was found to be of type virtual.
+3) VerifyError（Imprecise Constant）：方法体内用 const/new-instance 把常量
+   写入了"参数寄存器"，恰好覆盖到用 pN 引用的参数。编译期（dexlib2）能过，
+   但运行时 verifier 拒绝加载类。
+   典型症状：java.lang.VerifyError: Verifier rejected class ...:
+             tried to get class from non-reference register v3 (type=Imprecise Constant)
+   例：static maskKey(String) 声明 .locals 3 时 p0=v3，若方法体写 const/16 v3
+   就把参数寄存器覆盖成了常量。
+   规则：方法内出现 pN 引用，且对底层寄存器 v(locals+N) 做 const/new-instance
+   写入，则判定覆盖参数寄存器（含 wide 参数 J/D 或 .registers 声明的方法跳过，
+   避免寄存器别名偏移误报）。
 
 原理：解析 home-srcpick/ 下全部 *.smali，先收集每个类"自己定义"的
-字段/方法的访问标志，再逐条核对跨类字段访问与 invoke 指令类型。
+字段/方法的访问标志，再逐条核对跨类字段访问、invoke 指令类型，
+并核对方法内 const 写入是否覆盖 pN 参数寄存器。
 只检查本工程内定义的成员（对 android.* / java.* 等外部类一律跳过）。
 
 退出码：0 = 通过；1 = 发现问题（构建脚本会据此中止）。
@@ -45,6 +56,71 @@ def parse_flags(tokens, table):
     for t in tokens:
         flags |= table.get(t, 0)
     return flags
+
+
+def check_param_clobber(f, lines):
+    """第三条规则：检测 const/new-instance 写入覆盖 pN 参数寄存器。返回错误列表。"""
+    method_hdr = re.compile(r"^\s*\.method\s+(.*?\s)?([^\s(]+)(\([^\s)]*\)[^\s]+)")
+    locals_decl = re.compile(r"^\s*\.locals\s+(\d+)")
+    p_ref = re.compile(r"\bp(\d+)\b")
+    const_def = re.compile(
+        r"^\s*(const(?:/[a-z0-9]+)?|const-string(?:/jumbo)?|const-class|new-instance)\s+v(\d+)\s*,"
+    )
+
+    errs = []
+    in_method = False
+    sig = ""
+    nloc = None
+    skip = False            # 含 wide 参数或 .registers -> 跳过
+    has_locals = False
+    p_used = set()
+    const_v = set()
+    start_line = 0
+
+    def flush():
+        if not in_method or nloc is None or skip or not has_locals:
+            return
+        for pn in p_used:
+            if (nloc + pn) in const_v:
+                errs.append(
+                    f"{f}:{start_line} {sig} 中 const/new-instance 写入 v{nloc + pn} "
+                    f"覆盖了参数 p{pn} (.locals {nloc}) -> 运行时 VerifyError Imprecise Constant"
+                )
+                break
+
+    for i, line in enumerate(lines, 1):
+        hm = method_hdr.match(line)
+        if hm:
+            flush()
+            in_method = True
+            sig = hm.group(2) + hm.group(3)
+            inside = sig[sig.index("(") + 1:sig.index(")")]
+            skip = ("J" in inside or "D" in inside)
+            nloc = None
+            has_locals = False
+            p_used = set()
+            const_v = set()
+            start_line = i
+            continue
+        if line.strip().startswith(".end method"):
+            flush()
+            in_method = False
+            continue
+        if not in_method:
+            continue
+        if line.strip().startswith(".registers"):
+            skip = True
+        lm = locals_decl.match(line)
+        if lm:
+            nloc = int(lm.group(1))
+            has_locals = True
+        cm = const_def.match(line)
+        if cm:
+            const_v.add(int(cm.group(2)))
+        for pm in p_ref.finditer(line):
+            p_used.add(int(pm.group(1)))
+    flush()
+    return errs
 
 
 def main():
@@ -113,6 +189,7 @@ def main():
     errors = []
     invoke_checked = 0
     field_checked = 0
+    reg_checked = 0
 
     for f in files:
         text = f.read_text(encoding="utf-8", errors="replace")
@@ -144,15 +221,18 @@ def main():
                             errors.append(f"{f}:{ln} 跨类访问 private 字段: "
                                           f"{cur} -[{op}]-> {target_cls}->{fname} (字段须改 public)")
                             break
+        errors.extend(check_param_clobber(f, lines))
+        reg_checked += 1
 
     print(f"[verify] 扫描 {len(files)} 个 smali 文件, "
-          f"核对 {invoke_checked} 处跨类方法调用, {field_checked} 处跨类字段访问")
+          f"核对 {invoke_checked} 处跨类方法调用, {field_checked} 处跨类字段访问, "
+          f"{reg_checked} 个文件参数寄存器检查")
     if errors:
         print(f"[verify] 发现 {len(errors)} 个问题:", file=sys.stderr)
         for e in errors:
             print("  - " + e, file=sys.stderr)
         return 1
-    print("[verify] 通过: 未发现 IllegalAccessError / IncompatibleClassChangeError 隐患")
+    print("[verify] 通过: 未发现 IllegalAccessError / IncompatibleClassChangeError / VerifyError 隐患")
     return 0
 
 

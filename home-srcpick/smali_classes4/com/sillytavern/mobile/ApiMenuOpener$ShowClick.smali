@@ -114,7 +114,7 @@
 .end method
 
 .method private static maskKey(Ljava/lang/String;)Ljava/lang/String;
-    .locals 3
+    .locals 4
     invoke-virtual {p0}, Ljava/lang/String;->length()I
     move-result v0
     const/16 v1, 0x8
@@ -139,7 +139,7 @@
 .end method
 
 .method private static message(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-    .locals 1
+    .locals 2
     new-instance v0, Ljava/lang/StringBuilder;
     invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
     const-string v1, "\u4e3b\u63a5\u53e3\uff1a"
