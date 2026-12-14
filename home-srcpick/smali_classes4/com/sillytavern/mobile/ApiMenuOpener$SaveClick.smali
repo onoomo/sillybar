@@ -73,8 +73,9 @@
     move-result v6
 
     if-eqz v6, :cond_fail
-    const-string v7, "\u5df2\u4fdd\u5b58\u8fde\u63a5\u914d\u7f6e\uff0c\u91cd\u542f\u9152\u9986\u751f\u6548"
+    const-string v7, "\u5df2\u4fdd\u5b58\uff0c\u6b63\u5728\u91cd\u542f\u9152\u9986\u4f7f\u914d\u7f6e\u751f\u6548"
     invoke-static {v0, v7}, Lcom/sillytavern/mobile/HomeActivity;->access$toast(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;)V
+    invoke-virtual {v0}, Lcom/sillytavern/mobile/HomeActivity;->restartRuntime()V
     return-void
     :cond_fail
     new-instance v7, Ljava/lang/StringBuilder;

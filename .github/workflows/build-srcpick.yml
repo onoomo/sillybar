@@ -84,14 +84,15 @@ jobs:
           tag_name: srcpick-latest
           name: SillyBar 带首页版（多下载源可切换）
           body: |
-            ## SillyBar 带首页 · 多下载源可切换版（v1.8.5 / versionCode 19）
+            ## SillyBar 带首页 · 多下载源可切换版（v1.8.6 / versionCode 20）
 
             由本仓库 `home-srcpick/` 完整源码经 GitHub Actions 自动构建。
 
-            ### 本次更新（v1.8.5）
-            - **修复 API 保存失败**：v1.8.4 保存连接配置报「未找到酒馆数据」——根因是 ApiProfileStore 用了 `java.nio.file.Files`（全工程唯一异类，该运行环境写文件失败），且空配置解析 `new JSONObject("")` 抛异常。改用与备份功能一致的 `java.io`（FileInputStream/FileOutputStream/BufferedReader），空串转空对象；失败提示改为显示真实异常信息
-            - 沿袭 v1.8.4：修复点击 API 管理的 VerifyError 崩溃（寄存器类型污染）
-            - 沿袭 v1.8.3：API 管理对接酒馆「连接配置」——弹窗含「配置名称」输入框，保存按 Connection Profiles 格式写入 `settings.json` 的 `connectionManager.profiles` + `secrets.json` 的 `api_key_custom` 数组；「显示已有API」列出所有已存配置（密钥打码）
+            ### 本次更新（v1.8.6）
+            - **修复「保存成功但酒馆里看不到 API」**：两个根因——① 硬编码写 `data/default-user/settings.json`，但酒馆支持多用户，真实配置可能在 `data/<其他用户名>/`；现自动探测当前用户目录（优先 default-user，否则选含 settings.json 且体积最大的），settings 与 secrets 统一写在该目录；② 酒馆把连接配置缓存到内存，运行中改磁盘不生效——保存成功后自动重启酒馆使配置立即加载
+            - 沿袭 v1.8.5：ApiProfileStore 改用工程一致的 `java.io`，空配置容错，失败提示显示真实异常
+            - 沿袭 v1.8.4：修复点击 API 管理的 VerifyError 崩溃
+            - 沿袭 v1.8.3：API 管理对接酒馆「连接配置」——配置名称输入框、Connection Profiles 格式写入、「显示已有API」列出已存配置（密钥打码）
             - 沿袭：下载超时 4 秒、自动探测最快源、导出崩溃日志、构建期 smali 静态校验
 
             ### 功能
