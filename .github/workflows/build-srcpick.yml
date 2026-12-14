@@ -84,15 +84,16 @@ jobs:
           tag_name: srcpick-latest
           name: SillyBar 带首页版（多下载源可切换）
           body: |
-            ## SillyBar 带首页 · 多下载源可切换版（v1.9.1 / versionCode 25）
+            ## SillyBar 带首页 · 多下载源可切换版（v1.9.2 / versionCode 26）
 
             由本仓库 `home-srcpick/` 完整源码经 GitHub Actions 自动构建。
 
-            ### 本次更新（v1.9.1）
-            - **修复「相册导入提示成功但酒馆看不到角色」**：导入改为走酒馆自身的 HTTP API `POST /api/characters/import`，与「在酒馆界面里导入」完全同一条路径——由酒馆解析 PNG 内嵌角色卡、生成规范角色卡并写入正确用户目录，导入后立即在酒馆可见
-            - 根因：旧版把相册 PNG 字节直接复制进 `characters/` 目录，若图片无 `chara/ccv3` 元数据会被酒馆角色列表过滤掉；现由酒馆端 `importFromPng` 统一处理
-            - 自动从 `boot_status.json` 读取当前端口，携带 CSRF token + session cookie 上传（兼容自定义端口/局域网门禁）；酒馆未运行时回退到直接写文件；非有效角色卡会明确提示
-            - 沿袭 v1.9.0：相册多选（Android 13+ Photo Picker / 低版本文件选择）、PNG 校验、导入后自动重启酒馆
+            ### 本次更新（v1.9.2）
+            - **修复「纯立绘图片外部导入打不开、酒馆里却能打开」**：从相册选的普通 PNG（壁纸/立绘，没有内嵌 `chara/ccv3` 数据）现在会自动注入一份最小 V2 角色卡数据（角色名取文件名），变成合规角色卡再导入，酒馆和 App 角色列表都能正常识别并打开——与「在酒馆里导入时弹编辑框填名字再保存」等效
+            - 根因：酒馆 `importFromPng` 遇到无角色卡数据的 PNG 会报 `Failed to read character data`；v1.9.1 仅靠 HTTP 转交这类纯图必然失败，且被酒馆角色列表 `.filter(c => c.name)` 过滤
+            - 已是合法角色卡的 PNG 保持原样不改动；注入位置在 IEND 之前并重算 CRC，PNG 结构完整
+            - 导入改为直接写 `characters/` 目录（不依赖酒馆是否运行/CSRF/端口），导入后自动重启酒馆加载
+            - 沿袭 v1.9.0：相册多选（Android 13+ Photo Picker / 低版本文件选择）、PNG 校验
             - 沿袭 v1.8.9：角色管理弹窗每个角色卡默认折叠、可展开导出/删除、底部全部导出
             - 沿袭 v1.8.8：已有 API 配置弹窗支持折叠/切换/复制/删除/全部导出/垂直滚动
 
