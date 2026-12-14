@@ -1430,6 +1430,14 @@
 
     return-void
 .end method
+.method public static final synthetic access$openApiMenu(Lcom/sillytavern/mobile/HomeActivity;)V
+    .locals 0
+    .param p0, "$this"    # Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->openApiMenu()V
+
+    return-void
+.end method
 
 .method public static final synthetic access$openRescueMenu(Lcom/sillytavern/mobile/HomeActivity;)V
     .locals 0
@@ -4990,6 +4998,23 @@
 
     .line 1286
     .local v0, "c":Landroid/widget/LinearLayout;
+
+    # [API管理] 第一项: 原生弹窗直接改酒馆API配置, 不进入酒馆
+    sget v1, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+
+    new-instance v2, Lcom/sillytavern/mobile/HomeActivity$buildDataSection$Api;
+
+    invoke-direct {v2, p0}, Lcom/sillytavern/mobile/HomeActivity$buildDataSection$Api;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    check-cast v2, Lkotlin/jvm/functions/Function0;
+
+    const-string v3, "API \u7ba1\u7406"
+
+    invoke-direct {p0, v0, v3, v1, v2}, Lcom/sillytavern/mobile/HomeActivity;->listRow(Landroid/widget/LinearLayout;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
+
+    .line 1287
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->divider(Landroid/widget/LinearLayout;)V
+
     sget v1, Lcom/sillytavern/mobile/HomeActivity;->INK:I
 
     new-instance v2, Lcom/sillytavern/mobile/HomeActivity$buildDataSection$1;
@@ -5002,7 +5027,6 @@
 
     invoke-direct {p0, v0, v3, v1, v2}, Lcom/sillytavern/mobile/HomeActivity;->listRow(Landroid/widget/LinearLayout;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
 
-    .line 1287
     invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->divider(Landroid/widget/LinearLayout;)V
 
     .line 1288
@@ -6184,9 +6208,9 @@
     move-result-object v1
     .local v1, "toggle":Landroid/widget/LinearLayout;
 
-    # 背景: 透明填充 + INK 边框 + 10dp 圆角(与子卡片风格统一)
+    # 背景: 透明填充 + HAIRLINE 灰色边框 + 10dp 圆角(原INK近白改灰,与其他卡片统一)
     const v2, 0x0
-    sget v3, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+    sget v3, Lcom/sillytavern/mobile/HomeActivity;->HAIRLINE:I
     const/high16 v4, 0x41200000    # 10.0f
     invoke-direct {p0, v2, v3, v4}, Lcom/sillytavern/mobile/HomeActivity;->pressable(IIF)Landroid/graphics/drawable/Drawable;
     move-result-object v2
@@ -13969,6 +13993,42 @@
     .line 1937
     .end local v0    # "t":Ljava/lang/Throwable;
     :goto_1
+    return-void
+.end method
+
+
+# [API管理] 先把首页提到栈顶让 MainActivity 让出焦点, 延迟400ms弹窗(仿LAN输入法焦点处理)
+.method private final openApiMenu()V
+    .locals 5
+
+    new-instance v0, Landroid/content/Intent;
+
+    const-class v1, Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+
+    const/high16 v1, 0x20000
+
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+
+    invoke-virtual {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->startActivity(Landroid/content/Intent;)V
+
+    new-instance v1, Lcom/sillytavern/mobile/ApiMenuOpener;
+
+    invoke-direct {v1, p0}, Lcom/sillytavern/mobile/ApiMenuOpener;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getWindow()Landroid/view/Window;
+
+    move-result-object v2
+
+    invoke-virtual {v2}, Landroid/view/Window;->getDecorView()Landroid/view/View;
+
+    move-result-object v3
+
+    const-wide/16 v4, 0x190
+
+    invoke-virtual {v3, v1, v4, v5}, Landroid/view/View;->postDelayed(Ljava/lang/Runnable;J)Z
+
     return-void
 .end method
 

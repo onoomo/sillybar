@@ -5242,6 +5242,279 @@
     return-object p1
 .end method
 
+.method private static extractJsonString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    .locals 2
+    :try_start_0
+    invoke-static {p1}, Ljava/util/regex/Pattern;->compile(Ljava/lang/String;)Ljava/util/regex/Pattern;
+    move-result-object v0
+    invoke-virtual {v0, p0}, Ljava/util/regex/Pattern;->matcher(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;
+    move-result-object v0
+    invoke-virtual {v0}, Ljava/util/regex/Matcher;->find()Z
+    move-result v1
+    if-nez v1, :cond_0
+    const-string v0, ""
+    return-object v0
+    :cond_0
+    const/4 v1, 0x1
+    invoke-virtual {v0, v1}, Ljava/util/regex/Matcher;->group(I)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    :catchall_0
+    move-exception v0
+    const-string v0, ""
+    return-object v0
+.end method
+
+.method public apiSettings(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    .locals 12
+    .param p1, "action"    # Ljava/lang/String;
+    .param p2, "value"    # Ljava/lang/String;
+
+    :try_start_0
+    new-instance v0, Ljava/io/File;
+    iget-object v1, p0, Lcom/sillytavern/mobile/BackupBridge;->runtimeDir:Ljava/io/File;
+    const-string v2, "data/default-user/settings.json"
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+    new-instance v1, Ljava/io/File;
+    iget-object v2, p0, Lcom/sillytavern/mobile/BackupBridge;->runtimeDir:Ljava/io/File;
+    const-string v3, "secrets.json"
+    invoke-direct {v1, v2, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    const-string v2, "get"
+    invoke-virtual {v2, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v2
+    if-eqz v2, :cond_set
+    # --- GET ---
+    invoke-static {v0}, Lcom/sillytavern/mobile/BackupBridge;->readOrEmpty(Ljava/io/File;)Ljava/lang/String;
+    move-result-object v2   # settings text
+    invoke-static {v1}, Lcom/sillytavern/mobile/BackupBridge;->readOrEmpty(Ljava/io/File;)Ljava/lang/String;
+    move-result-object v3   # secrets text
+    const-string v4, "\"main_api\"\\s*:\\s*\"([^\"]*)\""
+    invoke-static {v2, v4}, Lcom/sillytavern/mobile/BackupBridge;->extractJsonString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v4   # main_api
+    const-string v5, "\"chat_completion_source\"\\s*:\\s*\"([^\"]*)\""
+    invoke-static {v2, v5}, Lcom/sillytavern/mobile/BackupBridge;->extractJsonString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v5   # source
+    const-string v6, "\"custom_url\"\\s*:\\s*\"([^\"]*)\""
+    invoke-static {v2, v6}, Lcom/sillytavern/mobile/BackupBridge;->extractJsonString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v6   # url
+    const-string v7, "\"custom_model\"\\s*:\\s*\"([^\"]*)\""
+    invoke-static {v2, v7}, Lcom/sillytavern/mobile/BackupBridge;->extractJsonString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v7   # model
+    const-string v8, "\"api_key_custom\"\\s*:\\s*\"([^\"]*)\""
+    invoke-static {v3, v8}, Lcom/sillytavern/mobile/BackupBridge;->extractJsonString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v8   # key
+    invoke-static {v4}, Lcom/sillytavern/mobile/BackupBridge;->jq(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v4
+    invoke-static {v5}, Lcom/sillytavern/mobile/BackupBridge;->jq(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v5
+    invoke-static {v6}, Lcom/sillytavern/mobile/BackupBridge;->jq(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v6
+    invoke-static {v7}, Lcom/sillytavern/mobile/BackupBridge;->jq(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v7
+    invoke-static {v8}, Lcom/sillytavern/mobile/BackupBridge;->jq(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v8
+    new-instance v2, Ljava/lang/StringBuilder;
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v3, "{\"ok\":true,\"main_api\":\""
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    const-string v3, "\",\"source\":\""
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    const-string v3, "\",\"url\":\""
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    const-string v3, "\",\"model\":\""
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    const-string v3, "\",\"key\":\""
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    invoke-virtual {v2, v8}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v2
+    const-string v3, "\"}"
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v2
+    invoke-static {v2}, Lcom/sillytavern/mobile/BackupBridge;->enc(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object p1
+    return-object p1
+
+    :cond_set
+    # --- SET: esc = jq(value) ---
+    invoke-static {p2}, Lcom/sillytavern/mobile/BackupBridge;->jq(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2   # esc
+    # v0=sf default target; v3=regex; v4=repl; v5=current text
+    move-object v3, v0   # target=sf
+
+    const-string v6, "set_main"
+    invoke-virtual {v6, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v6
+    if-eqz v6, :cond_source
+    invoke-static {v0}, Lcom/sillytavern/mobile/BackupBridge;->readAllText(Ljava/io/File;)Ljava/lang/String;
+    move-result-object v5
+    const-string v6, "(\"main_api\"\\s*:\\s*\")[^\"]*(\")"
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v7, "$1"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    const-string v7, "$2"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v4
+    goto :cond_apply
+
+    :cond_source
+    const-string v6, "set_source"
+    invoke-virtual {v6, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v6
+    if-eqz v6, :cond_url
+    invoke-static {v0}, Lcom/sillytavern/mobile/BackupBridge;->readAllText(Ljava/io/File;)Ljava/lang/String;
+    move-result-object v5
+    const-string v6, "(\"chat_completion_source\"\\s*:\\s*\")[^\"]*(\")"
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v7, "$1"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    const-string v7, "$2"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v4
+    goto :cond_apply
+
+    :cond_url
+    const-string v6, "set_url"
+    invoke-virtual {v6, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v6
+    if-eqz v6, :cond_model
+    invoke-static {v0}, Lcom/sillytavern/mobile/BackupBridge;->readAllText(Ljava/io/File;)Ljava/lang/String;
+    move-result-object v5
+    const-string v6, "(\"custom_url\"\\s*:\\s*\")[^\"]*(\")"
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v7, "$1"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    const-string v7, "$2"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v4
+    goto :cond_apply
+
+    :cond_model
+    const-string v6, "set_model"
+    invoke-virtual {v6, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v6
+    if-eqz v6, :cond_key
+    invoke-static {v0}, Lcom/sillytavern/mobile/BackupBridge;->readAllText(Ljava/io/File;)Ljava/lang/String;
+    move-result-object v5
+    const-string v6, "(\"custom_model\"\\s*:\\s*\")[^\"]*(\")"
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v7, "$1"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    const-string v7, "$2"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v4
+    goto :cond_apply
+
+    :cond_key
+    const-string v6, "set_key"
+    invoke-virtual {v6, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v6
+    if-eqz v6, :cond_unknown
+    move-object v3, v1   # target=secrets
+    invoke-static {v1}, Lcom/sillytavern/mobile/BackupBridge;->readAllText(Ljava/io/File;)Ljava/lang/String;
+    move-result-object v5
+    const-string v6, "(\"api_key_custom\"\\s*:\\s*\")[^\"]*(\")"
+    new-instance v4, Ljava/lang/StringBuilder;
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v7, "$1"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v4
+    const-string v7, "$2"
+    invoke-virtual {v4, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v4
+    goto :cond_apply
+
+    :cond_unknown
+    const-string p1, "{\"ok\":false,\"msg\":\"\u672a\u77e5\u64cd\u4f5c\"}"
+    invoke-static {p1}, Lcom/sillytavern/mobile/BackupBridge;->enc(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object p1
+    return-object p1
+
+    :cond_apply
+    # v5=current(original), v6=regex, v4=repl, v3=target
+    move-object v9, v5
+    invoke-virtual {v5, v6, v4}, Ljava/lang/String;->replaceAll(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v5   # out
+    invoke-virtual {v5, v9}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v6
+    if-eqz v6, :cond_write
+    const-string p1, "{\"ok\":true,\"msg\":\"\u65e0\u53d8\u5316\"}"
+    invoke-static {p1}, Lcom/sillytavern/mobile/BackupBridge;->enc(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object p1
+    return-object p1
+
+    :cond_write
+    invoke-direct {p0, v3}, Lcom/sillytavern/mobile/BackupBridge;->foxBackup(Ljava/io/File;)Ljava/io/File;
+    invoke-static {v3, v5}, Lcom/sillytavern/mobile/BackupBridge;->writeAllText(Ljava/io/File;Ljava/lang/String;)V
+    const-string p1, "{\"ok\":true,\"msg\":\"\u5df2\u4fdd\u5b58\uff0c\u91cd\u542f\u9152\u9986\u751f\u6548\"}"
+    invoke-static {p1}, Lcom/sillytavern/mobile/BackupBridge;->enc(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object p1
+    return-object p1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    :catchall_0
+    move-exception p1
+    invoke-virtual {p1}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
+    move-result-object p1
+    invoke-static {p1}, Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;
+    move-result-object p1
+    invoke-static {p1}, Lcom/sillytavern/mobile/BackupBridge;->jq(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object p1
+    new-instance v0, Ljava/lang/StringBuilder;
+    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    const-string v1, "{\"ok\":false,\"msg\":\""
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    invoke-virtual {v0, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-result-object v0
+    const-string v1, "\"}"
+    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    invoke-static {v0}, Lcom/sillytavern/mobile/BackupBridge;->enc(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object p1
+    return-object p1
+.end method
+
 .method public foxStatus()Ljava/lang/String;
     .locals 13
     .annotation runtime Landroid/webkit/JavascriptInterface;

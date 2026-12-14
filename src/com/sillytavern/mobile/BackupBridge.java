@@ -1033,6 +1033,82 @@ public final class BackupBridge {
         }
     }
 
+    /**
+     * 首页「API管理」原生读写。不启动酒馆，直接改配置文件。
+     * action:
+     *   "get"         -> 返回 {ok,main_api,source,url,model,key,sourceLabel}
+     *   "set_main"    -> 设 main_api = value (固定 openai)
+     *   "set_source"  -> 设 oai_settings.chat_completion_source = value (固定 custom)
+     *   "set_url"     -> 设 oai_settings.custom_url = value
+     *   "set_model"   -> 设 oai_settings.custom_model = value
+     *   "set_key"     -> 设 secrets.json 的 api_key_custom = value
+     * 写回前自动备份。
+     */
+    public String apiSettings(String action, String value) {
+        try {
+            File sf = new File(runtimeDir, "data/default-user/settings.json");
+            File kf = new File(runtimeDir, "secrets.json");
+            if ("get".equals(action)) {
+                String s = readOrEmpty(sf);
+                String k = readOrEmpty(kf);
+                String mainApi = extractJsonString(s, "\"main_api\"\\s*:\\s*\"([^\"]*)\"");
+                String source = extractJsonString(s, "\"chat_completion_source\"\\s*:\\s*\"([^\"]*)\"");
+                String url = extractJsonString(s, "\"custom_url\"\\s*:\\s*\"([^\"]*)\"");
+                String model = extractJsonString(s, "\"custom_model\"\\s*:\\s*\"([^\"]*)\"");
+                String key = extractJsonString(k, "\"api_key_custom\"\\s*:\\s*\"([^\"]*)\"");
+                return enc("{\"ok\":true,\"main_api\":\"" + jq(mainApi) + "\",\"source\":\""
+                        + jq(source) + "\",\"url\":\"" + jq(url) + "\",\"model\":\"" + jq(model)
+                        + "\",\"key\":\"" + jq(key) + "\"}");
+            }
+            String esc = jq(value);
+            String s;
+            File target = sf;
+            String regex;
+            String repl;
+            if ("set_main".equals(action)) {
+                s = readAllText(sf);
+                regex = "(\"main_api\"\\s*:\\s*\")[^\"]*(\")";
+                repl = "$1" + esc + "$2";
+            } else if ("set_source".equals(action)) {
+                s = readAllText(sf);
+                regex = "(\"chat_completion_source\"\\s*:\\s*\")[^\"]*(\")";
+                repl = "$1" + esc + "$2";
+            } else if ("set_url".equals(action)) {
+                s = readAllText(sf);
+                regex = "(\"custom_url\"\\s*:\\s*\")[^\"]*(\")";
+                repl = "$1" + esc + "$2";
+            } else if ("set_model".equals(action)) {
+                s = readAllText(sf);
+                regex = "(\"custom_model\"\\s*:\\s*\")[^\"]*(\")";
+                repl = "$1" + esc + "$2";
+            } else if ("set_key".equals(action)) {
+                s = readAllText(kf);
+                target = kf;
+                regex = "(\"api_key_custom\"\\s*:\\s*\")[^\"]*(\")";
+                repl = "$1" + esc + "$2";
+            } else {
+                return enc("{\"ok\":false,\"msg\":\"未知操作\"}");
+            }
+            String out = s.replaceAll(regex, repl);
+            if (out.equals(s)) return enc("{\"ok\":true,\"msg\":\"无变化\"}");
+            foxBackup(target);
+            writeAllText(target, out);
+            return enc("{\"ok\":true,\"msg\":\"已保存，重启酒馆生效\"}");
+        } catch (Throwable e) {
+            return enc("{\"ok\":false,\"msg\":\"" + jq(String.valueOf(e.getMessage())) + "\"}");
+        }
+    }
+
+    /** 正则提取 JSON 字符串字段的 group(1)，找不到返回空串。 */
+    private static String extractJsonString(String json, String regex) {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(regex).matcher(json);
+            return m.find() ? m.group(1) : "";
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
     /** config.yaml 布尔开关：csrf / lazy / plugins / browser（对应脚本 config 编辑器的安全项）。 */
     @android.webkit.JavascriptInterface
     public String foxConfig(String key, boolean on) {
