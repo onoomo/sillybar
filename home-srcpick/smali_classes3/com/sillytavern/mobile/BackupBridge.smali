@@ -10480,3 +10480,23 @@
     move-result-object v0
     return-object v0
 .end method
+
+.method public selectProfile(Ljava/lang/String;)Ljava/lang/String;
+    .locals 2
+    iget-object v0, p0, Lcom/sillytavern/mobile/BackupBridge;->runtimeDir:Ljava/io/File;
+    invoke-virtual {v0}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+    move-result-object v0
+    invoke-static {v0, p1}, Lcom/sillytavern/mobile/ApiProfileStore;->select(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+.end method
+
+.method public deleteProfile(Ljava/lang/String;)Ljava/lang/String;
+    .locals 2
+    iget-object v0, p0, Lcom/sillytavern/mobile/BackupBridge;->runtimeDir:Ljava/io/File;
+    invoke-virtual {v0}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+    move-result-object v0
+    invoke-static {v0, p1}, Lcom/sillytavern/mobile/ApiProfileStore;->delete(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+.end method
