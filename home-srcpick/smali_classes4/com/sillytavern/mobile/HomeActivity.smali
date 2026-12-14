@@ -23318,3 +23318,50 @@
 
     return-void
 .end method
+
+.method protected onActivityResult(IILandroid/content/Intent;)V
+    .registers 6
+    .param p1, "requestCode"    # I
+    .param p2, "resultCode"     # I
+    .param p3, "data"           # Landroid/content/Intent;
+
+    invoke-super {p0, p1, p2, p3}, Landroid/app/Activity;->onActivityResult(IILandroid/content/Intent;)V
+
+    # 仅处理相册选图请求
+    const/16 v0, 0x26b7
+
+    if-eq p1, v0, :cond_2c
+
+    return-void
+
+    :cond_2c
+    # 取 runtimeBase 绝对路径
+    invoke-static {p0}, Lcom/sillytavern/mobile/HomeActivity;->access$getRuntimeBase$p(Lcom/sillytavern/mobile/HomeActivity;)Ljava/io/File;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_3a
+
+    invoke-virtual {v0}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+
+    move-result-object v0
+
+    goto :goto_3b
+
+    :cond_3a
+    const-string v0, ""
+
+    :goto_3b
+    # CharAlbumImport.onResult(act, req, result, data, path) -> Z
+    invoke-static {p0, p1, p2, p3, v0}, Lcom/sillytavern/mobile/CharAlbumImport;->onResult(Landroid/app/Activity;IILandroid/content/Intent;Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_45
+
+    # 导入成功，重启酒馆加载角色卡
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->restartRuntime()V
+
+    :cond_45
+    return-void
+.end method
