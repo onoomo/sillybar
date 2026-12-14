@@ -130,330 +130,361 @@
 .end method
 
 .method public static list(Ljava/lang/String;)Ljava/lang/String;
-    .registers 18
+    .registers 21
 
     .line 105
     const-string v0, "model"
 
     const-string v1, "name"
 
-    :try_start_4
+    const-string v2, "selected"
+
+    const-string v3, "items"
+
+    const-string v4, "ok"
+
+    const-string v5, ""
+
+    :try_start_c
     invoke-static/range {p0 .. p0}, Lcom/sillytavern/mobile/ApiProfileStore;->settingsFile(Ljava/lang/String;)Ljava/io/File;
 
-    move-result-object v2
+    move-result-object v7
 
     .line 106
     invoke-static/range {p0 .. p0}, Lcom/sillytavern/mobile/ApiProfileStore;->secretsFile(Ljava/lang/String;)Ljava/io/File;
 
-    move-result-object v3
+    move-result-object v8
 
     .line 107
-    invoke-static {v2}, Lcom/sillytavern/mobile/ApiProfileStore;->readOrEmpty(Ljava/io/File;)Ljava/lang/String;
+    invoke-static {v7}, Lcom/sillytavern/mobile/ApiProfileStore;->readOrEmpty(Ljava/io/File;)Ljava/lang/String;
 
-    move-result-object v4
+    move-result-object v9
 
     .line 108
-    invoke-static {v3}, Lcom/sillytavern/mobile/ApiProfileStore;->readOrEmpty(Ljava/io/File;)Ljava/lang/String;
+    invoke-static {v8}, Lcom/sillytavern/mobile/ApiProfileStore;->readOrEmpty(Ljava/io/File;)Ljava/lang/String;
 
-    move-result-object v3
+    move-result-object v8
 
     .line 109
-    invoke-static {v4}, Lcom/sillytavern/mobile/ApiProfileStore;->asObj(Ljava/lang/String;)Lorg/json/JSONObject;
+    invoke-static {v9}, Lcom/sillytavern/mobile/ApiProfileStore;->asObj(Ljava/lang/String;)Lorg/json/JSONObject;
 
-    move-result-object v4
+    move-result-object v9
 
     .line 110
-    const-string v5, "extension_settings"
+    const-string v10, "extension_settings"
 
-    invoke-virtual {v4, v5}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
+    invoke-virtual {v9, v10}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
 
-    move-result-object v4
+    move-result-object v9
 
     .line 111
-    const/4 v5, 0x0
-
-    if-nez v4, :cond_23
-
-    move-object v4, v5
-
-    goto :goto_29
-
-    :cond_23
-    const-string v6, "connectionManager"
-
-    invoke-virtual {v4, v6}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object v4
-
-    .line 112
-    :goto_29
-    if-nez v4, :cond_2c
-
-    :goto_2b
-    goto :goto_33
-
-    :cond_2c
-    const-string v5, "profiles"
-
-    invoke-virtual {v4, v5}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
-
-    move-result-object v5
-
-    goto :goto_2b
-
-    .line 113
-    :goto_33
-    new-instance v6, Lorg/json/JSONObject;
-
-    invoke-direct {v6}, Lorg/json/JSONObject;-><init>()V
-
-    .line 114
-    invoke-static {v3}, Lcom/sillytavern/mobile/ApiProfileStore;->asObj(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object v3
-
-    .line 115
-    const-string v7, "api_key_custom"
-
-    invoke-virtual {v3, v7}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
-
-    move-result-object v3
-    :try_end_42
-    .catchall {:try_start_4 .. :try_end_42} :catchall_105
-
-    .line 116
-    const-string v7, "id"
-
-    const/4 v8, 0x0
-
-    const-string v9, ""
-
-    if-eqz v3, :cond_6d
-
-    .line 117
     const/4 v10, 0x0
 
-    :goto_4a
-    :try_start_4a
-    invoke-virtual {v3}, Lorg/json/JSONArray;->length()I
+    if-nez v9, :cond_2b
 
-    move-result v11
+    move-object v9, v10
 
-    if-ge v10, v11, :cond_6d
+    goto :goto_31
 
-    .line 118
-    invoke-virtual {v3, v10}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
+    :cond_2b
+    const-string v11, "connectionManager"
 
-    move-result-object v11
+    invoke-virtual {v9, v11}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
 
-    .line 119
-    if-nez v11, :cond_57
+    move-result-object v9
 
-    goto :goto_6a
+    .line 112
+    :goto_31
+    if-nez v9, :cond_34
 
-    .line 120
-    :cond_57
-    invoke-virtual {v11, v7, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    :goto_33
+    goto :goto_3b
 
-    move-result-object v12
+    :cond_34
+    const-string v10, "profiles"
 
-    .line 121
-    const-string v13, "value"
+    invoke-virtual {v9, v10}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
 
-    invoke-virtual {v11, v13, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v10
 
-    move-result-object v11
+    goto :goto_33
 
-    .line 122
-    invoke-virtual {v12}, Ljava/lang/String;->length()I
+    .line 113
+    :goto_3b
+    new-instance v11, Lorg/json/JSONObject;
 
-    move-result v13
+    invoke-direct {v11}, Lorg/json/JSONObject;-><init>()V
 
-    if-lez v13, :cond_6a
+    .line 114
+    invoke-static {v8}, Lcom/sillytavern/mobile/ApiProfileStore;->asObj(Ljava/lang/String;)Lorg/json/JSONObject;
 
-    invoke-virtual {v6, v12, v11}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    move-result-object v8
+
+    .line 115
+    const-string v12, "api_key_custom"
+
+    invoke-virtual {v8, v12}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
+
+    move-result-object v8
+    :try_end_4a
+    .catchall {:try_start_c .. :try_end_4a} :catchall_11f
+
+    .line 116
+    const-string v12, "id"
+
+    if-eqz v8, :cond_72
 
     .line 117
-    :cond_6a
-    :goto_6a
-    add-int/lit8 v10, v10, 0x1
+    const/4 v13, 0x0
 
-    goto :goto_4a
+    :goto_4f
+    :try_start_4f
+    invoke-virtual {v8}, Lorg/json/JSONArray;->length()I
 
-    .line 125
-    :cond_6d
-    if-nez v4, :cond_71
+    move-result v14
 
-    move-object v3, v9
+    if-ge v13, v14, :cond_72
 
-    goto :goto_77
-
-    :cond_71
-    const-string v3, "selectedProfile"
-
-    invoke-virtual {v4, v3, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v3
-
-    .line 126
-    :goto_77
-    nop
-
-    .line 127
-    new-instance v4, Lorg/json/JSONArray;
-
-    invoke-direct {v4}, Lorg/json/JSONArray;-><init>()V
-
-    .line 128
-    if-eqz v5, :cond_de
-
-    .line 129
-    move-object v10, v9
-
-    :goto_80
-    invoke-virtual {v5}, Lorg/json/JSONArray;->length()I
-
-    move-result v11
-
-    if-ge v8, v11, :cond_dd
-
-    .line 130
-    invoke-virtual {v5, v8}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
-
-    move-result-object v11
-
-    .line 131
-    if-nez v11, :cond_91
-
-    move-object/from16 v16, v1
-
-    move-object/from16 p0, v5
-
-    goto :goto_d6
-
-    .line 132
-    :cond_91
-    invoke-virtual {v11, v1, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v12
-
-    .line 133
-    const-string v13, "api-url"
-
-    invoke-virtual {v11, v13, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v13
-
-    .line 134
-    invoke-virtual {v11, v0, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    .line 118
+    invoke-virtual {v8, v13}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
 
     move-result-object v14
 
-    .line 135
-    const-string v15, "secret-id"
+    .line 119
+    if-nez v14, :cond_5c
 
-    invoke-virtual {v11, v15, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    goto :goto_6f
+
+    .line 120
+    :cond_5c
+    invoke-virtual {v14, v12, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v15
+
+    .line 121
+    const-string v6, "value"
+
+    invoke-virtual {v14, v6, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v6
+
+    .line 122
+    invoke-virtual {v15}, Ljava/lang/String;->length()I
+
+    move-result v14
+
+    if-lez v14, :cond_6f
+
+    invoke-virtual {v11, v15, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 117
+    :cond_6f
+    :goto_6f
+    add-int/lit8 v13, v13, 0x1
+
+    goto :goto_4f
+
+    .line 125
+    :cond_72
+    if-nez v9, :cond_76
+
+    move-object v6, v5
+
+    goto :goto_7c
+
+    :cond_76
+    const-string v6, "selectedProfile"
+
+    invoke-virtual {v9, v6, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v6
+
+    .line 126
+    :goto_7c
+    nop
+
+    .line 127
+    new-instance v8, Lorg/json/JSONArray;
+
+    invoke-direct {v8}, Lorg/json/JSONArray;-><init>()V
+
+    .line 128
+    if-eqz v10, :cond_fb
+
+    .line 129
+    move-object v13, v5
+
+    const/4 v9, 0x0
+
+    :goto_86
+    invoke-virtual {v10}, Lorg/json/JSONArray;->length()I
+
+    move-result v14
+
+    if-ge v9, v14, :cond_f6
+
+    .line 130
+    invoke-virtual {v10, v9}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
+
+    move-result-object v14
+
+    .line 131
+    if-nez v14, :cond_9d
+
+    move-object/from16 v19, v1
+
+    move-object/from16 v17, v7
+
+    move-object/from16 p0, v10
+
+    move-object/from16 v18, v11
+
+    move-object/from16 v16, v13
+
+    goto :goto_e9
+
+    .line 132
+    :cond_9d
+    invoke-virtual {v14, v1, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v15
+
+    .line 133
+    move-object/from16 p0, v10
+
+    const-string v10, "api-url"
+
+    invoke-virtual {v14, v10, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v10
+
+    .line 134
+    move-object/from16 v16, v13
+
+    invoke-virtual {v14, v0, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v13
+
+    .line 135
+    move-object/from16 v17, v7
+
+    const-string v7, "secret-id"
+
+    invoke-virtual {v14, v7, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v7
 
     .line 136
-    invoke-virtual {v6, v15, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v11, v7, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
-    move-result-object v15
+    move-result-object v7
 
     .line 137
-    move-object/from16 p0, v5
+    move-object/from16 v18, v11
 
-    new-instance v5, Lorg/json/JSONObject;
+    new-instance v11, Lorg/json/JSONObject;
 
-    invoke-direct {v5}, Lorg/json/JSONObject;-><init>()V
+    invoke-direct {v11}, Lorg/json/JSONObject;-><init>()V
 
     .line 138
-    invoke-virtual {v5, v1, v12}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v11, v1, v15}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
     .line 139
-    move-object/from16 v16, v1
+    move-object/from16 v19, v1
 
     const-string v1, "url"
 
-    invoke-virtual {v5, v1, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v11, v1, v10}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
     .line 140
-    invoke-virtual {v5, v0, v14}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v11, v0, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
     .line 141
     const-string v1, "key"
 
-    invoke-virtual {v5, v1, v15}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v11, v1, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
     .line 142
-    invoke-virtual {v4, v5}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
+    invoke-virtual {v8, v11}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
 
     .line 143
-    invoke-virtual {v11, v7, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v14, v12, v5}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v1
 
     .line 144
     invoke-virtual {v1}, Ljava/lang/String;->length()I
 
-    move-result v5
+    move-result v7
 
-    if-lez v5, :cond_d6
+    if-lez v7, :cond_e9
 
-    invoke-virtual {v1, v3}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    invoke-virtual {v1, v6}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
     move-result v1
 
-    if-eqz v1, :cond_d6
+    if-eqz v1, :cond_e9
 
-    move-object v10, v12
+    move-object v13, v15
+
+    goto :goto_eb
 
     .line 129
-    :cond_d6
-    :goto_d6
-    add-int/lit8 v8, v8, 0x1
+    :cond_e9
+    :goto_e9
+    move-object/from16 v13, v16
 
-    move-object/from16 v5, p0
+    :goto_eb
+    add-int/lit8 v9, v9, 0x1
 
-    move-object/from16 v1, v16
+    move-object/from16 v10, p0
 
-    goto :goto_80
+    move-object/from16 v7, v17
 
-    :cond_dd
-    move-object v9, v10
+    move-object/from16 v11, v18
+
+    move-object/from16 v1, v19
+
+    goto :goto_86
+
+    :cond_f6
+    move-object/from16 v17, v7
+
+    move-object/from16 v16, v13
+
+    goto :goto_fe
+
+    .line 128
+    :cond_fb
+    move-object/from16 v17, v7
+
+    move-object v13, v5
 
     .line 147
-    :cond_de
+    :goto_fe
     new-instance v0, Lorg/json/JSONObject;
 
     invoke-direct {v0}, Lorg/json/JSONObject;-><init>()V
 
     .line 148
-    const-string v1, "ok"
+    const/4 v1, 0x1
 
-    const/4 v3, 0x1
-
-    invoke-virtual {v0, v1, v3}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
+    invoke-virtual {v0, v4, v1}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
 
     .line 149
-    const-string v1, "items"
-
-    invoke-virtual {v0, v1, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v0, v3, v8}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
     .line 150
-    const-string v1, "selected"
-
-    invoke-virtual {v0, v1, v9}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v0, v2, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
     .line 151
     const-string v1, "where"
 
-    invoke-virtual {v2}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+    invoke-virtual/range {v17 .. v17}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
 
-    move-result-object v2
+    move-result-object v6
 
-    invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v0, v1, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
     .line 152
     invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
@@ -463,25 +494,38 @@
     invoke-static {v0}, Lcom/sillytavern/mobile/ApiProfileStore;->enc(Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v0
-    :try_end_104
-    .catchall {:try_start_4a .. :try_end_104} :catchall_105
+    :try_end_11e
+    .catchall {:try_start_4f .. :try_end_11e} :catchall_11f
 
     return-object v0
 
     .line 153
-    :catchall_105
+    :catchall_11f
     move-exception v0
 
-    .line 154
-    new-instance v1, Ljava/lang/StringBuilder;
+    .line 155
+    :try_start_120
+    new-instance v1, Lorg/json/JSONObject;
 
-    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-direct {v1}, Lorg/json/JSONObject;-><init>()V
 
-    const-string v2, "{\"ok\":false,\"items\":[],\"selected\":\"\",\"msg\":"
+    .line 156
+    const/4 v6, 0x0
 
-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v1, v4, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
 
-    move-result-object v1
+    .line 157
+    new-instance v4, Lorg/json/JSONArray;
+
+    invoke-direct {v4}, Lorg/json/JSONArray;-><init>()V
+
+    invoke-virtual {v1, v3, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 158
+    invoke-virtual {v1, v2, v5}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 159
+    const-string v2, "msg"
 
     invoke-virtual {v0}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
 
@@ -491,23 +535,27 @@
 
     move-result-object v0
 
-    invoke-static {v0}, Lcom/sillytavern/mobile/ApiProfileStore;->jq(Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v1, v2, v0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 160
+    invoke-virtual {v1}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
 
     move-result-object v0
 
-    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-static {v0}, Lcom/sillytavern/mobile/ApiProfileStore;->enc(Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v0
+    :try_end_149
+    .catchall {:try_start_120 .. :try_end_149} :catchall_14a
 
-    const-string v1, "}"
+    return-object v0
 
-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    .line 161
+    :catchall_14a
+    move-exception v0
 
-    move-result-object v0
-
-    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v0
+    .line 162
+    const-string v0, "{\"ok\":false}"
 
     invoke-static {v0}, Lcom/sillytavern/mobile/ApiProfileStore;->enc(Ljava/lang/String;)Ljava/lang/String;
 
@@ -608,9 +656,9 @@
 .end method
 
 .method public static save(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-    .registers 23
+    .registers 24
 
-    .line 161
+    .line 170
     move-object/from16 v0, p1
 
     move-object/from16 v1, p2
@@ -629,115 +677,129 @@
 
     const-string v8, "api_key_custom"
 
-    const-string v9, "}"
+    const-string v9, "msg"
 
-    :try_start_14
+    const-string v10, "ok"
+
+    :try_start_16
     invoke-static/range {p0 .. p0}, Lcom/sillytavern/mobile/ApiProfileStore;->settingsFile(Ljava/lang/String;)Ljava/io/File;
-
-    move-result-object v10
-
-    .line 162
-    invoke-static/range {p0 .. p0}, Lcom/sillytavern/mobile/ApiProfileStore;->secretsFile(Ljava/lang/String;)Ljava/io/File;
 
     move-result-object v11
 
-    .line 163
-    invoke-static {v10}, Lcom/sillytavern/mobile/ApiProfileStore;->readOrEmpty(Ljava/io/File;)Ljava/lang/String;
+    .line 171
+    invoke-static/range {p0 .. p0}, Lcom/sillytavern/mobile/ApiProfileStore;->secretsFile(Ljava/lang/String;)Ljava/io/File;
 
     move-result-object v12
 
-    .line 164
+    .line 172
     invoke-static {v11}, Lcom/sillytavern/mobile/ApiProfileStore;->readOrEmpty(Ljava/io/File;)Ljava/lang/String;
 
     move-result-object v13
 
-    .line 165
+    .line 173
+    invoke-static {v12}, Lcom/sillytavern/mobile/ApiProfileStore;->readOrEmpty(Ljava/io/File;)Ljava/lang/String;
+
+    move-result-object v14
+
+    .line 174
     invoke-static {}, Ljava/util/UUID;->randomUUID()Ljava/util/UUID;
-
-    move-result-object v14
-
-    invoke-virtual {v14}, Ljava/util/UUID;->toString()Ljava/lang/String;
-
-    move-result-object v14
-
-    .line 166
-    invoke-static {v13}, Lcom/sillytavern/mobile/ApiProfileStore;->asObj(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object v13
-
-    .line 167
-    invoke-virtual {v13, v8}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
 
     move-result-object v15
 
-    .line 168
-    if-nez v15, :cond_3e
+    invoke-virtual {v15}, Ljava/util/UUID;->toString()Ljava/lang/String;
 
-    new-instance v15, Lorg/json/JSONArray;
+    move-result-object v15
 
-    invoke-direct {v15}, Lorg/json/JSONArray;-><init>()V
+    .line 175
+    invoke-static {v14}, Lcom/sillytavern/mobile/ApiProfileStore;->asObj(Ljava/lang/String;)Lorg/json/JSONObject;
 
-    invoke-virtual {v13, v8, v15}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    move-result-object v14
 
-    .line 169
-    :cond_3e
+    .line 176
+    invoke-virtual {v14, v8}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
+
+    move-result-object v16
+    :try_end_36
+    .catchall {:try_start_16 .. :try_end_36} :catchall_16e
+
+    .line 177
+    if-nez v16, :cond_43
+
+    move-object/from16 v17, v9
+
+    :try_start_3a
+    new-instance v9, Lorg/json/JSONArray;
+
+    invoke-direct {v9}, Lorg/json/JSONArray;-><init>()V
+
+    invoke-virtual {v14, v8, v9}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    goto :goto_47
+
+    :cond_43
+    move-object/from16 v17, v9
+
+    move-object/from16 v9, v16
+
+    .line 178
+    :goto_47
     new-instance v8, Lorg/json/JSONObject;
 
     invoke-direct {v8}, Lorg/json/JSONObject;-><init>()V
 
-    .line 170
-    invoke-virtual {v8, v7, v14}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-    :try_end_46
-    .catchall {:try_start_14 .. :try_end_46} :catchall_153
+    .line 179
+    invoke-virtual {v8, v7, v15}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    :try_end_4f
+    .catchall {:try_start_3a .. :try_end_4f} :catchall_169
 
-    .line 171
-    move-object/from16 v16, v9
+    .line 180
+    move-object/from16 v16, v10
 
-    :try_start_48
-    const-string v9, "value"
+    :try_start_51
+    const-string v10, "value"
 
-    move-object/from16 v17, v10
+    move-object/from16 v18, v11
 
-    move-object/from16 v10, p4
+    move-object/from16 v11, p4
 
-    invoke-virtual {v8, v9, v10}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v8, v10, v11}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 172
-    const-string v9, "label"
+    .line 181
+    const-string v10, "label"
 
-    invoke-virtual {v8, v9, v0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v8, v10, v0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 173
-    const-string v9, "active"
+    .line 182
+    const-string v10, "active"
 
-    const/4 v10, 0x1
+    const/4 v11, 0x1
 
-    invoke-virtual {v8, v9, v10}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
+    invoke-virtual {v8, v10, v11}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
 
-    .line 174
-    invoke-virtual {v15, v8}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
+    .line 183
+    invoke-virtual {v9, v8}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
 
-    .line 175
+    .line 184
     const/4 v8, 0x2
 
-    invoke-virtual {v13, v8}, Lorg/json/JSONObject;->toString(I)Ljava/lang/String;
+    invoke-virtual {v14, v8}, Lorg/json/JSONObject;->toString(I)Ljava/lang/String;
 
     move-result-object v9
 
-    invoke-static {v11, v9}, Lcom/sillytavern/mobile/ApiProfileStore;->writeAll(Ljava/io/File;Ljava/lang/String;)V
+    invoke-static {v12, v9}, Lcom/sillytavern/mobile/ApiProfileStore;->writeAll(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 176
-    invoke-static {v12}, Lcom/sillytavern/mobile/ApiProfileStore;->asObj(Ljava/lang/String;)Lorg/json/JSONObject;
+    .line 185
+    invoke-static {v13}, Lcom/sillytavern/mobile/ApiProfileStore;->asObj(Ljava/lang/String;)Lorg/json/JSONObject;
 
     move-result-object v9
 
-    .line 177
+    .line 186
     invoke-virtual {v9, v6}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
 
     move-result-object v10
 
-    .line 178
-    if-nez v10, :cond_79
+    .line 187
+    if-nez v10, :cond_82
 
     new-instance v10, Lorg/json/JSONObject;
 
@@ -745,150 +807,150 @@
 
     invoke-virtual {v9, v6, v10}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 179
-    :cond_79
+    .line 188
+    :cond_82
     invoke-virtual {v10, v5}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
 
     move-result-object v6
-    :try_end_7d
-    .catchall {:try_start_48 .. :try_end_7d} :catchall_14f
+    :try_end_86
+    .catchall {:try_start_51 .. :try_end_86} :catchall_165
 
-    .line 180
-    const-string v11, "selectedProfile"
+    .line 189
+    const-string v12, "selectedProfile"
 
-    const-string v12, "profiles"
+    const-string v13, "profiles"
 
-    if-nez v6, :cond_98
+    if-nez v6, :cond_a1
 
-    .line 181
-    :try_start_83
+    .line 190
+    :try_start_8c
     new-instance v6, Lorg/json/JSONObject;
 
     invoke-direct {v6}, Lorg/json/JSONObject;-><init>()V
 
-    .line 182
-    new-instance v13, Lorg/json/JSONArray;
+    .line 191
+    new-instance v14, Lorg/json/JSONArray;
 
-    invoke-direct {v13}, Lorg/json/JSONArray;-><init>()V
+    invoke-direct {v14}, Lorg/json/JSONArray;-><init>()V
 
-    invoke-virtual {v6, v12, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v6, v13, v14}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 183
-    const-string v13, ""
+    .line 192
+    const-string v14, ""
 
-    invoke-virtual {v6, v11, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v6, v12, v14}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 184
+    .line 193
     invoke-virtual {v10, v5, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 186
-    :cond_98
-    invoke-virtual {v6, v12}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
+    .line 195
+    :cond_a1
+    invoke-virtual {v6, v13}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
 
     move-result-object v5
 
-    .line 187
-    if-nez v5, :cond_a6
+    .line 196
+    if-nez v5, :cond_af
 
     new-instance v5, Lorg/json/JSONArray;
 
     invoke-direct {v5}, Lorg/json/JSONArray;-><init>()V
 
-    invoke-virtual {v6, v12, v5}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v6, v13, v5}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 188
-    :cond_a6
+    .line 197
+    :cond_af
     new-instance v10, Lorg/json/JSONObject;
 
     invoke-direct {v10}, Lorg/json/JSONObject;-><init>()V
 
-    .line 189
+    .line 198
     invoke-static {}, Ljava/util/UUID;->randomUUID()Ljava/util/UUID;
 
-    move-result-object v12
+    move-result-object v13
 
-    invoke-virtual {v12}, Ljava/util/UUID;->toString()Ljava/lang/String;
+    invoke-virtual {v13}, Ljava/util/UUID;->toString()Ljava/lang/String;
 
-    move-result-object v12
+    move-result-object v13
 
-    .line 190
-    invoke-virtual {v10, v7, v12}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-
-    .line 191
-    const-string v7, "mode"
-
-    const-string v13, "cc"
-
+    .line 199
     invoke-virtual {v10, v7, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 192
+    .line 200
+    const-string v7, "mode"
+
+    const-string v14, "cc"
+
+    invoke-virtual {v10, v7, v14}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 201
     const-string v7, "api"
 
     invoke-virtual {v10, v7, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 193
+    .line 202
     const-string v7, "api-url"
 
     invoke-virtual {v10, v7, v1}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 194
+    .line 203
     const-string v7, "model"
 
     invoke-virtual {v10, v7, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 195
+    .line 204
     const-string v7, "preset"
 
-    const-string v13, "Default"
-
-    invoke-virtual {v10, v7, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-
-    .line 196
-    const-string v7, "proxy"
-
-    const-string v13, "None"
-
-    invoke-virtual {v10, v7, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-
-    .line 197
-    const-string v7, "secret-id"
+    const-string v14, "Default"
 
     invoke-virtual {v10, v7, v14}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 198
+    .line 205
+    const-string v7, "proxy"
+
+    const-string v14, "None"
+
+    invoke-virtual {v10, v7, v14}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 206
+    const-string v7, "secret-id"
+
+    invoke-virtual {v10, v7, v15}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 207
     const-string v7, "exclude"
 
-    new-instance v13, Lorg/json/JSONArray;
+    new-instance v14, Lorg/json/JSONArray;
 
-    invoke-direct {v13}, Lorg/json/JSONArray;-><init>()V
+    invoke-direct {v14}, Lorg/json/JSONArray;-><init>()V
 
-    invoke-virtual {v10, v7, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v10, v7, v14}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 199
+    .line 208
     const-string v7, "name"
 
     invoke-virtual {v10, v7, v0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 200
+    .line 209
     invoke-virtual {v5, v10}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
 
-    .line 201
-    invoke-virtual {v6, v11, v12}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    .line 210
+    invoke-virtual {v6, v12, v13}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 202
+    .line 211
     const-string v0, "main_api"
 
     const-string v5, "openai"
 
     invoke-virtual {v9, v0, v5}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 203
+    .line 212
     invoke-virtual {v9, v3}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
 
     move-result-object v0
 
-    .line 204
-    if-nez v0, :cond_109
+    .line 213
+    if-nez v0, :cond_112
 
     new-instance v0, Lorg/json/JSONObject;
 
@@ -896,112 +958,161 @@
 
     invoke-virtual {v9, v3, v0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 205
-    :cond_109
+    .line 214
+    :cond_112
     const-string v3, "chat_completion_source"
 
     invoke-virtual {v0, v3, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 206
+    .line 215
     const-string v3, "custom_url"
 
     invoke-virtual {v0, v3, v1}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 207
+    .line 216
     invoke-virtual/range {p3 .. p3}, Ljava/lang/String;->length()I
 
     move-result v1
 
-    if-lez v1, :cond_11e
+    if-lez v1, :cond_127
 
     const-string v1, "custom_model"
 
     invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 208
-    :cond_11e
+    .line 217
+    :cond_127
     invoke-virtual {v9, v8}, Lorg/json/JSONObject;->toString(I)Ljava/lang/String;
 
     move-result-object v0
 
-    move-object/from16 v1, v17
+    move-object/from16 v1, v18
 
     invoke-static {v1, v0}, Lcom/sillytavern/mobile/ApiProfileStore;->writeAll(Ljava/io/File;Ljava/lang/String;)V
+    :try_end_130
+    .catchall {:try_start_8c .. :try_end_130} :catchall_165
 
-    .line 209
-    new-instance v0, Ljava/lang/StringBuilder;
+    .line 219
+    :try_start_130
+    new-instance v0, Lorg/json/JSONObject;
 
-    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-direct {v0}, Lorg/json/JSONObject;-><init>()V
+    :try_end_135
+    .catchall {:try_start_130 .. :try_end_135} :catchall_157
 
-    const-string v2, "{\"ok\":true,\"msg\":\"saved\",\"where\":"
+    .line 220
+    move-object/from16 v2, v16
 
-    invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    :try_start_137
+    invoke-virtual {v0, v2, v11}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
 
-    move-result-object v0
+    .line 221
+    const-string v3, "saved"
+    :try_end_13c
+    .catchall {:try_start_137 .. :try_end_13c} :catchall_155
+
+    move-object/from16 v4, v17
+
+    :try_start_13e
+    invoke-virtual {v0, v4, v3}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 222
+    const-string v3, "where"
 
     invoke-virtual {v1}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
 
     move-result-object v1
 
-    invoke-static {v1}, Lcom/sillytavern/mobile/ApiProfileStore;->jq(Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v0, v3, v1}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v0
-    :try_end_13e
-    .catchall {:try_start_83 .. :try_end_13e} :catchall_14f
-
-    move-object/from16 v1, v16
-
-    :try_start_140
-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v0
-
-    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    .line 223
+    invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
 
     move-result-object v0
 
     invoke-static {v0}, Lcom/sillytavern/mobile/ApiProfileStore;->enc(Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v0
-    :try_end_14c
-    .catchall {:try_start_140 .. :try_end_14c} :catchall_14d
+    :try_end_152
+    .catchall {:try_start_13e .. :try_end_152} :catchall_153
 
     return-object v0
 
-    .line 210
-    :catchall_14d
-    move-exception v0
-
-    goto :goto_155
-
-    :catchall_14f
-    move-exception v0
-
-    move-object/from16 v1, v16
-
-    goto :goto_155
-
+    .line 224
     :catchall_153
     move-exception v0
 
-    move-object v1, v9
+    goto :goto_15c
 
-    .line 211
-    :goto_155
-    new-instance v2, Ljava/lang/StringBuilder;
+    :catchall_155
+    move-exception v0
 
-    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+    goto :goto_15a
 
-    const-string v3, "{\"ok\":false,\"msg\":"
+    :catchall_157
+    move-exception v0
 
-    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    move-object/from16 v2, v16
 
-    move-result-object v2
+    :goto_15a
+    move-object/from16 v4, v17
 
+    .line 225
+    :goto_15c
+    :try_start_15c
+    const-string v0, "{\"ok\":true,\"msg\":\"saved\"}"
+
+    invoke-static {v0}, Lcom/sillytavern/mobile/ApiProfileStore;->enc(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+    :try_end_162
+    .catchall {:try_start_15c .. :try_end_162} :catchall_163
+
+    return-object v0
+
+    .line 227
+    :catchall_163
+    move-exception v0
+
+    goto :goto_171
+
+    :catchall_165
+    move-exception v0
+
+    move-object/from16 v2, v16
+
+    goto :goto_16b
+
+    :catchall_169
+    move-exception v0
+
+    move-object v2, v10
+
+    :goto_16b
+    move-object/from16 v4, v17
+
+    goto :goto_171
+
+    :catchall_16e
+    move-exception v0
+
+    move-object v4, v9
+
+    move-object v2, v10
+
+    .line 229
+    :goto_171
+    :try_start_171
+    new-instance v1, Lorg/json/JSONObject;
+
+    invoke-direct {v1}, Lorg/json/JSONObject;-><init>()V
+
+    .line 230
+    const/4 v3, 0x0
+
+    invoke-virtual {v1, v2, v3}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
+
+    .line 231
     invoke-virtual {v0}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
 
     move-result-object v0
@@ -1010,21 +1121,27 @@
 
     move-result-object v0
 
-    invoke-static {v0}, Lcom/sillytavern/mobile/ApiProfileStore;->jq(Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v1, v4, v0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 232
+    invoke-virtual {v1}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
 
     move-result-object v0
 
-    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-static {v0}, Lcom/sillytavern/mobile/ApiProfileStore;->enc(Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v0
+    :try_end_18d
+    .catchall {:try_start_171 .. :try_end_18d} :catchall_18e
 
-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    return-object v0
 
-    move-result-object v0
+    .line 233
+    :catchall_18e
+    move-exception v0
 
-    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v0
+    .line 234
+    const-string v0, "{\"ok\":false}"
 
     invoke-static {v0}, Lcom/sillytavern/mobile/ApiProfileStore;->enc(Ljava/lang/String;)Ljava/lang/String;
 

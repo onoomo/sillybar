@@ -84,11 +84,16 @@ jobs:
           tag_name: srcpick-latest
           name: SillyBar 带首页版（多下载源可切换）
           body: |
-            ## SillyBar 带首页 · 多下载源可切换版（v1.8.6 / versionCode 20）
+            ## SillyBar 带首页 · 多下载源可切换版（v1.8.7 / versionCode 21）
 
             由本仓库 `home-srcpick/` 完整源码经 GitHub Actions 自动构建。
 
-            ### 本次更新（v1.8.6）
+            ### 本次更新（v1.8.7）
+            - **修复「保存 API 失败」的真正根因**：`ApiProfileStore.save()` 用字符串手工拼接返回结果时，`"where":` 后的文件路径没有加引号，生成了非法 JSON（`{"where":/tmp/...}`）。App 端解析失败 → 误判为 `ok=false` → 一直提示「保存失败」，且不触发重启，导致即使配置已写入磁盘，酒馆也看不到。现改为用 `JSONObject.put()` 构造合法返回（成功/失败分支均已修正），保存成功提示与自动重启恢复正常。此问题也解释了此前"保存成功但酒馆里看不到"的部分现象
+            - 沿袭 v1.8.6：自动探测酒馆当前用户目录，settings/secrets 同目录写入，保存后自动重启酒馆加载配置
+            - 沿袭 v1.8.5：ApiProfileStore 改用工程一致的 `java.io`，空配置容错，失败提示显示真实异常
+            - 沿袭 v1.8.4：修复点击 API 管理的 VerifyError 崩溃
+            - 沿袭 v1.8.3：API 管理对接酒馆「连接配置」——配置名称输入框、Connection Profiles 格式写入、「显示已有API」列出已存配置（密钥打码）
             - **修复「保存成功但酒馆里看不到 API」**：两个根因——① 硬编码写 `data/default-user/settings.json`，但酒馆支持多用户，真实配置可能在 `data/<其他用户名>/`；现自动探测当前用户目录（优先 default-user，否则选含 settings.json 且体积最大的），settings 与 secrets 统一写在该目录；② 酒馆把连接配置缓存到内存，运行中改磁盘不生效——保存成功后自动重启酒馆使配置立即加载
             - 沿袭 v1.8.5：ApiProfileStore 改用工程一致的 `java.io`，空配置容错，失败提示显示真实异常
             - 沿袭 v1.8.4：修复点击 API 管理的 VerifyError 崩溃
