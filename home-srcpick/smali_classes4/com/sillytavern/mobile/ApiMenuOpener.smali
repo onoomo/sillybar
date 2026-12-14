@@ -82,6 +82,11 @@
     check-cast v4, Landroid/content/DialogInterface$OnClickListener;
     const-string v13, "\u4fdd\u5b58"
     invoke-virtual {v9, v13, v4}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    new-instance v4, Lcom/sillytavern/mobile/ApiMenuOpener$ShowClick;
+    invoke-direct {v4, v0, v6, v7, v8}, Lcom/sillytavern/mobile/ApiMenuOpener$ShowClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/EditText;Landroid/widget/EditText;Landroid/widget/EditText;)V
+    check-cast v4, Landroid/content/DialogInterface$OnClickListener;
+    const-string v13, "\u663e\u793a\u5df2\u6709API"
+    invoke-virtual {v9, v13, v4}, Landroid/app/AlertDialog$Builder;->setNeutralButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
     const/4 v14, 0x0
     check-cast v14, Landroid/content/DialogInterface$OnClickListener;
     const-string v13, "\u53d6\u6d88"
