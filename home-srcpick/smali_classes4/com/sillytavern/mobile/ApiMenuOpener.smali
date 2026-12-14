@@ -82,30 +82,21 @@
     const-string v4, "API \u7ba1\u7406"
     invoke-virtual {v9, v4}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
     invoke-virtual {v9, v5}, Landroid/app/AlertDialog$Builder;->setView(Landroid/view/View;)Landroid/app/AlertDialog$Builder;
-    move-object v11, v0
-    move-object v12, v6
-    move-object v13, v7
-    move-object v14, v8
-    move-object v1, v11
-    move-object v2, v12
-    move-object v3, v13
-    move-object v4, v14
-    move-object v5, v10
-    new-instance v0, Lcom/sillytavern/mobile/ApiMenuOpener$SaveClick;
-    invoke-direct/range {v0 .. v5}, Lcom/sillytavern/mobile/ApiMenuOpener$SaveClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/EditText;Landroid/widget/EditText;Landroid/widget/EditText;Landroid/widget/EditText;)V
-    check-cast v0, Landroid/content/DialogInterface$OnClickListener;
+    move-object v2, v0
+    move-object v3, v6
+    move-object v4, v7
+    move-object v5, v8
+    move-object v6, v10
+    new-instance v1, Lcom/sillytavern/mobile/ApiMenuOpener$SaveClick;
+    invoke-direct/range {v1 .. v6}, Lcom/sillytavern/mobile/ApiMenuOpener$SaveClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/EditText;Landroid/widget/EditText;Landroid/widget/EditText;Landroid/widget/EditText;)V
+    check-cast v1, Landroid/content/DialogInterface$OnClickListener;
     const-string v13, "\u4fdd\u5b58"
-    invoke-virtual {v9, v13, v0}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-    move-object v1, v11
-    move-object v2, v12
-    move-object v3, v13
-    move-object v4, v14
-    move-object v5, v10
-    new-instance v0, Lcom/sillytavern/mobile/ApiMenuOpener$ShowClick;
-    invoke-direct/range {v0 .. v5}, Lcom/sillytavern/mobile/ApiMenuOpener$ShowClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/EditText;Landroid/widget/EditText;Landroid/widget/EditText;Landroid/widget/EditText;)V
-    check-cast v0, Landroid/content/DialogInterface$OnClickListener;
+    invoke-virtual {v9, v13, v1}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    new-instance v1, Lcom/sillytavern/mobile/ApiMenuOpener$ShowClick;
+    invoke-direct/range {v1 .. v6}, Lcom/sillytavern/mobile/ApiMenuOpener$ShowClick;-><init>(Lcom/sillytavern/mobile/HomeActivity;Landroid/widget/EditText;Landroid/widget/EditText;Landroid/widget/EditText;Landroid/widget/EditText;)V
+    check-cast v1, Landroid/content/DialogInterface$OnClickListener;
     const-string v13, "\u663e\u793a\u5df2\u6709API"
-    invoke-virtual {v9, v13, v0}, Landroid/app/AlertDialog$Builder;->setNeutralButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v9, v13, v1}, Landroid/app/AlertDialog$Builder;->setNeutralButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
     const/4 v14, 0x0
     check-cast v14, Landroid/content/DialogInterface$OnClickListener;
     const-string v13, "\u53d6\u6d88"

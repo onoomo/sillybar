@@ -84,14 +84,13 @@ jobs:
           tag_name: srcpick-latest
           name: SillyBar 带首页版（多下载源可切换）
           body: |
-            ## SillyBar 带首页 · 多下载源可切换版（v1.8.3 / versionCode 17）
+            ## SillyBar 带首页 · 多下载源可切换版（v1.8.4 / versionCode 18）
 
             由本仓库 `home-srcpick/` 完整源码经 GitHub Actions 自动构建。
 
-            ### 本次更新（v1.8.3）
-            - **API 管理对接酒馆「连接配置」**：弹窗新增「配置名称」输入框；保存时按酒馆 1.12.6+ 的 Connection Profiles 格式，把端点/模型/名字写入 `settings.json` 的 `extension_settings.connectionManager.profiles`，密钥写入 `secrets.json` 的 `api_key_custom` 数组并生成 secret-id、设为当前配置
-            - **显示已有API**：列出所有已保存的连接配置（名字/端点/模型/密钥打码，标出当前项），无需进酒馆
-            - 修复 v1.8.2 的运行时 VerifyError 崩溃（参数寄存器覆盖）
+            ### 本次更新（v1.8.4）
+            - **修复 API 管理弹窗崩溃**：v1.8.3 点击「数据管理 → API管理」触发运行时 VerifyError（构造点击事件时寄存器 v3 被复用为 String，却当作 EditText 传入）。改用独立寄存器块隔离按钮文本与构造参数，反编译成品 dex 逐条核对类型流确认修复
+            - 沿袭 v1.8.3：API 管理对接酒馆「连接配置」——弹窗含「配置名称」输入框，保存按 Connection Profiles 格式写入 `settings.json` 的 `connectionManager.profiles` + `secrets.json` 的 `api_key_custom` 数组；「显示已有API」列出所有已存配置（密钥打码）
             - 沿袭：下载超时 4 秒、自动探测最快源、导出崩溃日志、构建期 smali 静态校验
 
             ### 功能
