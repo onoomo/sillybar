@@ -268,11 +268,39 @@ __stSyncSmoothFlags();
 setInterval(__stSyncSmoothFlags, 1500);
 
 // ===== 角色导入自动刷新：轮询 char_reload.json =====
-// App 端相册/网址导入角色后写入毫秒时间戳，酒馆前端检测到变化就自动
-// 重新加载角色列表，无需重启 node 服务、无需退出再进酒馆。
-// 用 localStorage 记住已处理的时间戳，避免页面 reload 后重复刷新死循环。
-var __stCharReloadSig = null;
-try { __stCharReloadSig = localStorage.getItem('__st_char_reload_sig'); } catch (e) {}
+// App 端相册/网址/删除角色后写入毫秒时间戳，酒馆前端检测到变化就重新拉取
+// 角色列表并刷新显示——不整页 reload、更不用手动「重启」应用。
+//
+// 关键点（v1.9.12 修复"必须重启才能看到角色卡"）：
+//  1) 已处理 sig 只放【会话内存变量】。旧版写进 localStorage 跨页面持久化，
+//     导致"首页导入→进酒馆"时新页面读到相同 sig 直接跳过；WebView 复用时
+//     又因 sig 相等漏刷。改为每次页面加载都从 -1 开始，第一次轮询只登记，
+//     之后任何时间戳变化都会触发刷新。
+//  2) 刷新用 SillyTavern 官方 getCharacters()（走 /api/characters/all 实时读磁盘、
+//     内部会 printCharacters 重绘列表），比 location.reload() 更稳、更快、不闪屏；
+//     取不到该接口时兜底整页 reload。这样无论"首页导入后进酒馆"还是"酒馆开着时
+//     导入"，都能立刻看到新卡，无需重启 node 服务。
+//  3) 页面首次可见时也主动对齐一次 sig，覆盖"导入发生在页面加载之前"的竞态。
+var __stCharReloadSig = -1;
+var __stCharReloadFirstDone = false;
+function __stReloadCharList(reason, silent) {
+    var done = false;
+    try {
+        var c = window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext();
+        if (c && typeof c.getCharacters === 'function') {
+            done = true;
+            var r = c.getCharacters();
+            if (r && typeof r.then === 'function') {
+                r.then(function () { if (!silent) { try { if (window.toastr) toastr.success('角色列表已自动刷新'); } catch (e) {} } })
+                 .catch(function () { if (!silent) { try { location.reload(); } catch (e) {} } });
+            }
+        }
+    } catch (e) {}
+    if (!done && !silent) {
+        try { if (window.toastr) toastr.info(reason || '检测到角色变更，正在刷新列表…'); } catch (e) {}
+        setTimeout(function () { try { location.reload(); } catch (e) {} }, 400);
+    }
+}
 function __stSyncCharReload() {
     try {
         if (!window.jQuery || !jQuery.ajax) return;
@@ -280,24 +308,26 @@ function __stSyncCharReload() {
             .done(function (s) {
                 if (!s || !s.t) return;
                 var sig = String(s.t);
-                if (sig === __stCharReloadSig) return;
-                // 首次运行（localStorage 无记录）只登记，不刷新，避免刚开酒馆就 reload
-                if (__stCharReloadSig === null) {
+                if (sig === String(__stCharReloadSig)) return;
+                if (__stCharReloadSig === -1) {
+                    // 本会话首次对齐：登记时间戳，并静默拉取一次角色列表。
+                    // 页面刚加载时 script.js 本身也会 getCharacters，这里再补一次，
+                    // 覆盖"WebView 复用缓存页面 / 导入发生在页面加载之前"的竞态，
+                    // 用 getCharacters 原地刷新不闪屏；每个页面加载只做这一次。
                     __stCharReloadSig = sig;
-                    try { localStorage.setItem('__st_char_reload_sig', sig); } catch (e) {}
+                    if (!__stCharReloadFirstDone) {
+                        __stCharReloadFirstDone = true;
+                        setTimeout(function () { __stReloadCharList('', true); }, 1500);
+                    }
                     return;
                 }
                 __stCharReloadSig = sig;
-                try { localStorage.setItem('__st_char_reload_sig', sig); } catch (e) {}
-                // 整页重载等价于「重新进一次酒馆」：角色列表从磁盘重新拉取，
-                // 这是已验证可靠的刷新方式，且不依赖任何 module 内部函数。
-                try { if (window.toastr) toastr.info('检测到新角色，正在刷新角色列表…'); } catch (e) {}
-                setTimeout(function () { try { location.reload(); } catch (e) {} }, 600);
+                __stReloadCharList('检测到角色变更，正在刷新列表…');
             }).fail(function () {});
     } catch (e) {}
 }
 __stSyncCharReload();
-setInterval(__stSyncCharReload, 1200);
+setInterval(__stSyncCharReload, 1000);
 
 function lazyScanImgs() {
     if (!__stImgLazy || !__stLazyIO || !__stPlaceholder) return;
@@ -1593,10 +1623,37 @@ function injectFoxButton() {
     }
 }
 
+// ===== 自动确认「内嵌世界书」导入弹窗（对齐视频2）=====
+// SillyTavern 打开带 character_book 的角色卡时，world-info.js 的 checkEmbeddedWorld()
+// 会弹确认框："This character has an embedded World/Lorebook. Would you like to import it now?"
+// 用户希望自动点「是(Yes)」直接导入世界书，无需每次手动确认。
+// 用开关 __st_auto_world 控制（默认开启，置 '0' 可关闭），只命中这条特定文案的
+// CONFIRM 弹窗，绝不误伤删除/覆盖等其它确认框。
+function __stAutoConfirmWorldPopup() {
+    if (!__stFlagOn('__st_auto_world')) return;
+    try {
+        var pops = document.querySelectorAll('dialog.popup, .popup');
+        for (var i = 0; i < pops.length; i++) {
+            var p = pops[i];
+            if (p.__stWorldAutoDone) continue;              // 幂等：每个弹窗只处理一次
+            var content = p.querySelector('.popup-content') || p;
+            var txt = content.textContent || '';
+            if (txt.indexOf('embedded World/Lorebook') < 0 || txt.indexOf('Would you like to import it now') < 0) continue;
+            var ok = p.querySelector('.popup-button-ok');
+            if (!ok) continue;
+            p.__stWorldAutoDone = true;
+            (function (btn) {
+                setTimeout(function () { try { btn.click(); } catch (e) {} }, 200);
+            })(ok);
+        }
+    } catch (e) {}
+}
+
 function scan() {
     // body 动态就绪后重新应用字号/动画设置（注入时 body 可能还不存在）
     applyUiOptions();
     lazyScanImgs();
+    __stAutoConfirmWorldPopup();
     // [已移到原生首页] Foxium 维护面板入口不再显示在齿轮左侧
     // injectFoxButton();
     var popups = document.querySelectorAll('.popup');
