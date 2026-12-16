@@ -30,7 +30,7 @@
         }
     .end annotation
 
-    .line 824
+    .line 843
     iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$8;->val$sel:[Z
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -43,11 +43,11 @@
 .method public onClick(Landroid/content/DialogInterface;IZ)V
     .registers 4
 
-    .line 827
+    .line 846
     iget-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$8;->val$sel:[Z
 
     aput-boolean p3, p1, p2
 
-    .line 828
+    .line 847
     return-void
 .end method

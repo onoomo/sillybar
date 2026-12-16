@@ -38,7 +38,7 @@
         }
     .end annotation
 
-    .line 887
+    .line 906
     iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$9;->val$act:Landroid/app/Activity;
 
     iput-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$9;->val$runtimePath:Ljava/lang/String;
@@ -59,7 +59,7 @@
 .method public onClick(Landroid/content/DialogInterface;I)V
     .registers 6
 
-    .line 890
+    .line 909
     iget-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$9;->val$act:Landroid/app/Activity;
 
     iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$9;->val$runtimePath:Ljava/lang/String;
@@ -73,6 +73,6 @@
     # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->doDelete(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;[ZZ)V
     invoke-static {p1, p2, v0, v1, v2}, Lcom/sillytavern/mobile/CharAlbumImport;->access$800(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;[ZZ)V
 
-    .line 891
+    .line 910
     return-void
 .end method

@@ -147,12 +147,15 @@
 
     const/4 v1, 0x0
 
-    if-lt v9, v0, :cond_3b
+    if-lt v9, v0, :cond_3e
 
     .line 320
     aget v0, p5, v1
 
-    if-lez v0, :cond_31
+    if-lez v0, :cond_34
+
+    .line 322
+    invoke-static/range {p1 .. p1}, Lcom/sillytavern/mobile/CharAlbumImport;->signalCharReload(Ljava/lang/String;)V
 
     .line 323
     new-instance v0, Ljava/lang/StringBuilder;
@@ -171,7 +174,7 @@
 
     move-result-object v0
 
-    const-string v2, " \u4e2a\u89d2\u8272\u5361\uff0c\u8fdb\u5165\u9152\u9986\u5373\u53ef\u770b\u5230"
+    const-string v2, " \u4e2a\u89d2\u8272\u5361\uff0c\u9152\u9986\u89d2\u8272\u5217\u8868\u5c06\u81ea\u52a8\u5237\u65b0"
 
     invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
@@ -187,10 +190,10 @@
 
     invoke-virtual {v0}, Landroid/widget/Toast;->show()V
 
-    goto :goto_3a
+    goto :goto_3d
 
     .line 325
-    :cond_31
+    :cond_34
     const-string v0, "\u6ca1\u6709\u5bfc\u5165\u4efb\u4f55\u89d2\u8272\u5361"
 
     invoke-static {p0, v0, v1}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
@@ -200,11 +203,11 @@
     invoke-virtual {v0}, Landroid/widget/Toast;->show()V
 
     .line 327
-    :goto_3a
+    :goto_3d
     return-void
 
     .line 329
-    :cond_3b
+    :cond_3e
     move-object/from16 v10, p2
 
     invoke-virtual {v10, v9}, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
@@ -220,7 +223,7 @@
 
     const/4 v3, 0x1
 
-    if-nez v0, :cond_62
+    if-nez v0, :cond_65
 
     .line 331
     move-object/from16 v11, p1
@@ -253,7 +256,7 @@
     return-void
 
     .line 337
-    :cond_62
+    :cond_65
     move-object/from16 v11, p1
 
     const/4 v0, 0x3
@@ -543,10 +546,10 @@
 .method private static cardWorld([B)Ljava/lang/String;
     .registers 5
 
-    .line 922
+    .line 941
     const-string v0, "extensions"
 
-    .line 923
+    .line 942
     const/4 v1, 0x0
 
     :try_start_3
@@ -562,7 +565,7 @@
 
     goto :goto_1e
 
-    .line 924
+    .line 943
     :cond_e
     invoke-static {p0}, Lcom/sillytavern/mobile/CharAlbumImport;->isJson([B)Z
 
@@ -583,7 +586,7 @@
     :cond_1d
     move-object p0, v1
 
-    .line 925
+    .line 944
     :goto_1e
     if-eqz p0, :cond_5a
 
@@ -595,20 +598,20 @@
 
     goto :goto_5a
 
-    .line 926
+    .line 945
     :cond_27
     new-instance v2, Lorg/json/JSONObject;
 
     invoke-direct {v2, p0}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
 
-    .line 927
+    .line 946
     const-string p0, "data"
 
     invoke-virtual {v2, p0}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
 
     move-result-object p0
 
-    .line 928
+    .line 947
     if-eqz p0, :cond_35
 
     goto :goto_36
@@ -616,26 +619,26 @@
     :cond_35
     move-object p0, v2
 
-    .line 929
+    .line 948
     :goto_36
     invoke-virtual {p0, v0}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
 
     move-result-object p0
 
-    .line 930
+    .line 949
     if-nez p0, :cond_40
 
     invoke-virtual {v2, v0}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
 
     move-result-object p0
 
-    .line 931
+    .line 950
     :cond_40
     if-nez p0, :cond_43
 
     return-object v1
 
-    .line 932
+    .line 951
     :cond_43
     const-string v0, "world"
 
@@ -645,18 +648,18 @@
 
     move-result-object p0
 
-    .line 933
+    .line 952
     if-nez p0, :cond_4e
 
     return-object v1
 
-    .line 934
+    .line 953
     :cond_4e
     invoke-virtual {p0}, Ljava/lang/String;->trim()Ljava/lang/String;
 
     move-result-object p0
 
-    .line 935
+    .line 954
     invoke-virtual {p0}, Ljava/lang/String;->length()I
 
     move-result v0
@@ -670,16 +673,16 @@
     :cond_59
     return-object v1
 
-    .line 925
+    .line 944
     :cond_5a
     :goto_5a
     return-object v1
 
-    .line 936
+    .line 955
     :catchall_5b
     move-exception p0
 
-    .line 937
+    .line 956
     return-object v1
 .end method
 
@@ -927,25 +930,25 @@
         }
     .end annotation
 
-    .line 853
+    .line 872
     nop
 
-    .line 854
+    .line 873
     new-instance v0, Ljava/lang/StringBuilder;
 
     invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
 
-    .line 855
+    .line 874
     new-instance v1, Ljava/lang/StringBuilder;
 
     invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
 
-    .line 856
+    .line 875
     new-instance v2, Ljava/util/ArrayList;
 
     invoke-direct {v2}, Ljava/util/ArrayList;-><init>()V
 
-    .line 857
+    .line 876
     const/4 v3, 0x0
 
     const/4 v4, 0x0
@@ -963,14 +966,14 @@
 
     if-ge v4, v6, :cond_5d
 
-    .line 858
+    .line 877
     aget-boolean v6, p3, v4
 
     if-nez v6, :cond_21
 
     goto :goto_5a
 
-    .line 859
+    .line 878
     :cond_21
     invoke-virtual {p2, v4}, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
 
@@ -978,10 +981,10 @@
 
     check-cast v6, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;
 
-    .line 860
+    .line 879
     add-int/lit8 v5, v5, 0x1
 
-    .line 861
+    .line 880
     invoke-virtual {v0}, Ljava/lang/StringBuilder;->length()I
 
     move-result v7
@@ -992,13 +995,13 @@
 
     invoke-virtual {v0, v8}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    .line 862
+    .line 881
     :cond_34
     iget-object v7, v6, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;->name:Ljava/lang/String;
 
     invoke-virtual {v0, v7}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    .line 863
+    .line 882
     if-eqz p4, :cond_5a
 
     iget-object v7, v6, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;->world:Ljava/lang/String;
@@ -1013,12 +1016,12 @@
 
     if-nez v7, :cond_5a
 
-    .line 864
+    .line 883
     iget-object v7, v6, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;->world:Ljava/lang/String;
 
     invoke-virtual {v2, v7}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
 
-    .line 865
+    .line 884
     invoke-virtual {v1}, Ljava/lang/StringBuilder;->length()I
 
     move-result v7
@@ -1027,24 +1030,24 @@
 
     invoke-virtual {v1, v8}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    .line 866
+    .line 885
     :cond_55
     iget-object v6, v6, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;->world:Ljava/lang/String;
 
     invoke-virtual {v1, v6}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    .line 857
+    .line 876
     :cond_5a
     :goto_5a
     add-int/lit8 v4, v4, 0x1
 
     goto :goto_13
 
-    .line 869
+    .line 888
     :cond_5d
     if-nez v5, :cond_69
 
-    .line 870
+    .line 889
     const-string p1, "\u8bf7\u5148\u52fe\u9009\u8981\u5220\u9664\u7684\u89d2\u8272"
 
     invoke-static {p0, p1, v3}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
@@ -1053,16 +1056,16 @@
 
     invoke-virtual {p0}, Landroid/widget/Toast;->show()V
 
-    .line 871
+    .line 890
     return-void
 
-    .line 873
+    .line 892
     :cond_69
     new-instance v3, Ljava/lang/StringBuilder;
 
     invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
 
-    .line 874
+    .line 893
     const-string v4, "\u786e\u8ba4\u5220\u9664 "
 
     invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
@@ -1087,17 +1090,17 @@
 
     invoke-virtual {v0, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    .line 875
+    .line 894
     if-eqz p4, :cond_b1
 
-    .line 876
+    .line 895
     invoke-virtual {v2}, Ljava/util/ArrayList;->size()I
 
     move-result v0
 
     if-lez v0, :cond_ac
 
-    .line 877
+    .line 896
     const-string v0, "\n\n\u5c06\u540c\u65f6\u5220\u9664 "
 
     invoke-virtual {v3, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
@@ -1120,39 +1123,39 @@
 
     invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;)Ljava/lang/StringBuilder;
 
-    .line 878
+    .line 897
     const-string v0, "\n\u4e16\u754c\u4e66\u5220\u9664\u540e\u4e0d\u53ef\u6062\u590d\uff0c\u8bf7\u786e\u8ba4\u3002"
 
     invoke-virtual {v3, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     goto :goto_b1
 
-    .line 880
+    .line 899
     :cond_ac
     const-string v0, "\n\n\u6240\u9009\u89d2\u8272\u672a\u7ed1\u5b9a\u4e16\u754c\u4e66\uff0c\u5c06\u53ea\u5220\u9664\u89d2\u8272\u5361\u3002"
 
     invoke-virtual {v3, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    .line 883
+    .line 902
     :cond_b1
     :goto_b1
     const-string v0, "\n\n\u6b64\u64cd\u4f5c\u4e0d\u53ef\u6062\u590d\u3002"
 
     invoke-virtual {v3, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    .line 884
+    .line 903
     new-instance v0, Landroid/app/AlertDialog$Builder;
 
     invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
 
-    .line 885
+    .line 904
     const-string v1, "\u786e\u8ba4\u5220\u9664"
 
     invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
 
     move-result-object v0
 
-    .line 886
+    .line 905
     invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
 
     move-result-object v2
@@ -1177,24 +1180,24 @@
 
     invoke-direct/range {v2 .. v7}, Lcom/sillytavern/mobile/CharAlbumImport$9;-><init>(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;[ZZ)V
 
-    .line 887
+    .line 906
     invoke-virtual {v0, v1, v8}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
 
     move-result-object p0
 
     const/4 p1, 0x0
 
-    .line 893
+    .line 912
     const-string p2, "\u53d6\u6d88"
 
     invoke-virtual {p0, p2, p1}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
 
     move-result-object p0
 
-    .line 894
+    .line 913
     invoke-virtual {p0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
 
-    .line 895
+    .line 914
     return-void
 .end method
 
@@ -1210,10 +1213,10 @@
         }
     .end annotation
 
-    .line 968
+    .line 987
     const-string v0, "selected_world_info"
 
-    .line 970
+    .line 989
     const/4 v1, 0x0
 
     :try_start_3
@@ -1221,14 +1224,14 @@
 
     move-result-object p0
 
-    .line 971
+    .line 990
     new-instance v2, Ljava/io/File;
 
     const-string v3, "worldinfo.json"
 
     invoke-direct {v2, p0, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 972
+    .line 991
     invoke-virtual {v2}, Ljava/io/File;->isFile()Z
 
     move-result v3
@@ -1239,7 +1242,7 @@
 
     if-eqz v3, :cond_5e
 
-    .line 973
+    .line 992
     :try_start_16
     new-instance v3, Ljava/lang/String;
 
@@ -1253,14 +1256,14 @@
 
     invoke-direct {v3, v5, v4}, Ljava/lang/String;-><init>([BLjava/lang/String;)V
 
-    .line 974
+    .line 993
     new-instance v5, Lorg/json/JSONObject;
 
     invoke-direct {v5, v3}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
     :try_end_29
     .catchall {:try_start_16 .. :try_end_29} :catchall_cc
 
-    .line 975
+    .line 994
     const/4 v3, 0x0
 
     const/4 v6, 0x0
@@ -1273,33 +1276,33 @@
 
     if-ge v3, v7, :cond_45
 
-    .line 976
+    .line 995
     invoke-virtual {p1, v3}, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
 
     move-result-object v7
 
     check-cast v7, Ljava/lang/String;
 
-    .line 977
+    .line 996
     invoke-virtual {v5, v7}, Lorg/json/JSONObject;->has(Ljava/lang/String;)Z
 
     move-result v8
 
     if-eqz v8, :cond_42
 
-    .line 978
+    .line 997
     invoke-virtual {v5, v7}, Lorg/json/JSONObject;->remove(Ljava/lang/String;)Ljava/lang/Object;
 
-    .line 979
+    .line 998
     add-int/lit8 v6, v6, 0x1
 
-    .line 975
+    .line 994
     :cond_42
     add-int/lit8 v3, v3, 0x1
 
     goto :goto_2b
 
-    .line 982
+    .line 1001
     :cond_45
     new-instance v3, Ljava/io/FileOutputStream;
 
@@ -1307,7 +1310,7 @@
     :try_end_4a
     .catchall {:try_start_2b .. :try_end_4a} :catchall_c9
 
-    .line 983
+    .line 1002
     :try_start_4a
     invoke-virtual {v5}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
 
@@ -1333,11 +1336,11 @@
 
     throw p0
 
-    .line 972
+    .line 991
     :cond_5e
     const/4 v6, 0x0
 
-    .line 986
+    .line 1005
     :goto_5f
     new-instance v2, Ljava/io/File;
 
@@ -1345,7 +1348,7 @@
 
     invoke-direct {v2, p0, v3}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 987
+    .line 1006
     invoke-virtual {v2}, Ljava/io/File;->isFile()Z
 
     move-result p0
@@ -1356,7 +1359,7 @@
 
     if-lez v6, :cond_c8
 
-    .line 989
+    .line 1008
     :try_start_6e
     new-instance p0, Ljava/lang/String;
 
@@ -1370,32 +1373,32 @@
 
     invoke-direct {p0, v3, v4}, Ljava/lang/String;-><init>([BLjava/lang/String;)V
 
-    .line 990
+    .line 1009
     new-instance v3, Lorg/json/JSONObject;
 
     invoke-direct {v3, p0}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
 
-    .line 991
+    .line 1010
     invoke-virtual {v3, v0}, Lorg/json/JSONObject;->has(Ljava/lang/String;)Z
 
     move-result p0
 
     if-eqz p0, :cond_c8
 
-    .line 992
+    .line 1011
     invoke-virtual {v3, v0}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
 
     move-result-object p0
 
-    .line 993
+    .line 1012
     if-eqz p0, :cond_c8
 
-    .line 994
+    .line 1013
     new-instance v5, Lorg/json/JSONArray;
 
     invoke-direct {v5}, Lorg/json/JSONArray;-><init>()V
 
-    .line 995
+    .line 1014
     nop
 
     :goto_93
@@ -1405,14 +1408,14 @@
 
     if-ge v1, v7, :cond_ab
 
-    .line 996
+    .line 1015
     const-string v7, ""
 
     invoke-virtual {p0, v1, v7}, Lorg/json/JSONArray;->optString(ILjava/lang/String;)Ljava/lang/String;
 
     move-result-object v7
 
-    .line 997
+    .line 1016
     invoke-virtual {p1, v7}, Ljava/util/ArrayList;->contains(Ljava/lang/Object;)Z
 
     move-result v8
@@ -1421,24 +1424,24 @@
 
     invoke-virtual {v5, v7}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
 
-    .line 995
+    .line 1014
     :cond_a8
     add-int/lit8 v1, v1, 0x1
 
     goto :goto_93
 
-    .line 999
+    .line 1018
     :cond_ab
     invoke-virtual {v3, v0, v5}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 1000
+    .line 1019
     new-instance p0, Ljava/io/FileOutputStream;
 
     invoke-direct {p0, v2}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
     :try_end_b3
     .catchall {:try_start_6e .. :try_end_b3} :catchall_c7
 
-    .line 1001
+    .line 1020
     :try_start_b3
     invoke-virtual {v3}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
 
@@ -1466,11 +1469,11 @@
     :try_end_c7
     .catchall {:try_start_be .. :try_end_c7} :catchall_c7
 
-    .line 1004
+    .line 1023
     :catchall_c7
     move-exception p0
 
-    .line 1006
+    .line 1025
     :cond_c8
     :goto_c8
     goto :goto_ce
@@ -1488,7 +1491,7 @@
     :goto_cd
     move v6, v1
 
-    .line 1007
+    .line 1026
     :goto_ce
     return v6
 .end method
@@ -1624,10 +1627,10 @@
         }
     .end annotation
 
-    .line 944
+    .line 963
     nop
 
-    .line 945
+    .line 964
     const/4 v0, 0x0
 
     :try_start_2
@@ -1635,7 +1638,7 @@
 
     invoke-direct {v1}, Ljava/util/ArrayList;-><init>()V
 
-    .line 946
+    .line 965
     const/4 v2, 0x0
 
     const/4 v3, 0x0
@@ -1651,14 +1654,14 @@
 
     if-ge v2, v4, :cond_4c
 
-    .line 947
+    .line 966
     aget-boolean v4, p3, v2
 
     if-nez v4, :cond_17
 
     goto :goto_49
 
-    .line 948
+    .line 967
     :cond_17
     invoke-virtual {p2, v2}, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
 
@@ -1666,7 +1669,7 @@
 
     check-cast v4, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;
 
-    .line 949
+    .line 968
     new-instance v5, Ljava/io/File;
 
     invoke-static {p1}, Lcom/sillytavern/mobile/CharAlbumImport;->charDir(Ljava/lang/String;)Ljava/io/File;
@@ -1677,7 +1680,7 @@
 
     invoke-direct {v5, v6, v7}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 950
+    .line 969
     invoke-virtual {v5}, Ljava/io/File;->isFile()Z
 
     move-result v6
@@ -1692,7 +1695,7 @@
 
     add-int/lit8 v3, v3, 0x1
 
-    .line 951
+    .line 970
     :cond_36
     if-eqz p4, :cond_49
 
@@ -1712,36 +1715,36 @@
 
     invoke-virtual {v1, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
 
-    .line 946
+    .line 965
     :cond_49
     :goto_49
     add-int/lit8 v2, v2, 0x1
 
     goto :goto_9
 
-    .line 953
+    .line 972
     :cond_4c
     nop
 
-    .line 954
+    .line 973
     invoke-virtual {v1}, Ljava/util/ArrayList;->size()I
 
     move-result p2
 
     if-lez p2, :cond_58
 
-    .line 955
+    .line 974
     invoke-static {p1, v1}, Lcom/sillytavern/mobile/CharAlbumImport;->deleteWorlds(Ljava/lang/String;Ljava/util/ArrayList;)I
 
     move-result p1
 
     goto :goto_59
 
-    .line 954
+    .line 973
     :cond_58
     const/4 p1, 0x0
 
-    .line 957
+    .line 976
     :goto_59
     new-instance p2, Ljava/lang/StringBuilder;
 
@@ -1767,7 +1770,7 @@
 
     move-result-object p2
 
-    .line 958
+    .line 977
     if-eqz p4, :cond_91
 
     new-instance p3, Ljava/lang/StringBuilder;
@@ -1798,7 +1801,7 @@
 
     move-result-object p2
 
-    .line 959
+    .line 978
     :cond_91
     new-instance p1, Ljava/lang/StringBuilder;
 
@@ -1818,7 +1821,7 @@
 
     move-result-object p1
 
-    .line 960
+    .line 979
     invoke-static {p0, p1, v0}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
 
     move-result-object p1
@@ -1827,14 +1830,14 @@
     :try_end_ab
     .catchall {:try_start_2 .. :try_end_ab} :catchall_ac
 
-    .line 963
+    .line 982
     goto :goto_cb
 
-    .line 961
+    .line 980
     :catchall_ac
     move-exception p1
 
-    .line 962
+    .line 981
     new-instance p2, Ljava/lang/StringBuilder;
 
     invoke-direct {p2}, Ljava/lang/StringBuilder;-><init>()V
@@ -1863,7 +1866,7 @@
 
     invoke-virtual {p0}, Landroid/widget/Toast;->show()V
 
-    .line 964
+    .line 983
     :goto_cb
     return-void
 .end method
@@ -3486,28 +3489,28 @@
         }
     .end annotation
 
-    .line 898
+    .line 917
     new-instance v0, Ljava/util/ArrayList;
 
     invoke-direct {v0}, Ljava/util/ArrayList;-><init>()V
 
-    .line 900
+    .line 919
     :try_start_5
     invoke-static {p0}, Lcom/sillytavern/mobile/CharAlbumImport;->charDir(Ljava/lang/String;)Ljava/io/File;
 
     move-result-object p0
 
-    .line 901
+    .line 920
     invoke-virtual {p0}, Ljava/io/File;->listFiles()[Ljava/io/File;
 
     move-result-object p0
 
-    .line 902
+    .line 921
     if-nez p0, :cond_10
 
     return-object v0
 
-    .line 903
+    .line 922
     :cond_10
     const/4 v1, 0x0
 
@@ -3516,10 +3519,10 @@
 
     if-ge v1, v2, :cond_64
 
-    .line 904
+    .line 923
     aget-object v2, p0, v1
 
-    .line 905
+    .line 924
     if-eqz v2, :cond_60
 
     invoke-virtual {v2}, Ljava/io/File;->isFile()Z
@@ -3530,7 +3533,7 @@
 
     goto :goto_60
 
-    .line 906
+    .line 925
     :cond_1f
     invoke-virtual {v2}, Ljava/io/File;->getName()Ljava/lang/String;
 
@@ -3540,7 +3543,7 @@
 
     move-result-object v3
 
-    .line 907
+    .line 926
     const-string v4, ".png"
 
     invoke-virtual {v3, v4}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
@@ -3559,7 +3562,7 @@
 
     goto :goto_60
 
-    .line 908
+    .line 927
     :cond_38
     new-instance v3, Ljava/io/FileInputStream;
 
@@ -3569,21 +3572,21 @@
 
     move-result-object v3
 
-    .line 909
+    .line 928
     new-instance v4, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;
 
     const/4 v5, 0x0
 
     invoke-direct {v4, v5}, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;-><init>(Lcom/sillytavern/mobile/CharAlbumImport$1;)V
 
-    .line 910
+    .line 929
     invoke-virtual {v2}, Ljava/io/File;->getName()Ljava/lang/String;
 
     move-result-object v5
 
     iput-object v5, v4, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;->file:Ljava/lang/String;
 
-    .line 911
+    .line 930
     invoke-virtual {v2}, Ljava/io/File;->getName()Ljava/lang/String;
 
     move-result-object v2
@@ -3594,33 +3597,33 @@
 
     iput-object v2, v4, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;->name:Ljava/lang/String;
 
-    .line 912
+    .line 931
     invoke-static {v3}, Lcom/sillytavern/mobile/CharAlbumImport;->cardWorld([B)Ljava/lang/String;
 
     move-result-object v2
 
     iput-object v2, v4, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;->world:Ljava/lang/String;
 
-    .line 913
+    .line 932
     invoke-virtual {v0, v4}, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
     :try_end_60
     .catchall {:try_start_5 .. :try_end_60} :catchall_63
 
-    .line 903
+    .line 922
     :cond_60
     :goto_60
     add-int/lit8 v1, v1, 0x1
 
     goto :goto_11
 
-    .line 915
+    .line 934
     :catchall_63
     move-exception p0
 
     :cond_64
     nop
 
-    .line 916
+    .line 935
     return-object v0
 .end method
 
@@ -4644,7 +4647,7 @@
 .method public static showDeleteMenu(Landroid/app/Activity;Ljava/lang/String;)V
     .registers 11
 
-    .line 809
+    .line 828
     const/4 v0, 0x0
 
     :try_start_1
@@ -4652,14 +4655,14 @@
 
     move-result-object v1
 
-    .line 810
+    .line 829
     invoke-virtual {v1}, Ljava/util/ArrayList;->size()I
 
     move-result v2
 
     if-nez v2, :cond_15
 
-    .line 811
+    .line 830
     const-string p1, "\u6682\u65e0\u53ef\u5220\u9664\u7684\u89d2\u8272\u5361"
 
     invoke-static {p0, p1, v0}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
@@ -4668,10 +4671,10 @@
 
     invoke-virtual {p1}, Landroid/widget/Toast;->show()V
 
-    .line 812
+    .line 831
     return-void
 
-    .line 814
+    .line 833
     :cond_15
     invoke-virtual {v1}, Ljava/util/ArrayList;->size()I
 
@@ -4679,14 +4682,14 @@
 
     new-array v2, v2, [Ljava/lang/String;
 
-    .line 815
+    .line 834
     invoke-virtual {v1}, Ljava/util/ArrayList;->size()I
 
     move-result v3
 
     new-array v3, v3, [Z
 
-    .line 816
+    .line 835
     const/4 v4, 0x0
 
     :goto_22
@@ -4696,14 +4699,14 @@
 
     if-ge v4, v5, :cond_6a
 
-    .line 817
+    .line 836
     invoke-virtual {v1, v4}, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
 
     move-result-object v5
 
     check-cast v5, Lcom/sillytavern/mobile/CharAlbumImport$DelEntry;
 
-    .line 818
+    .line 837
     new-instance v6, Ljava/lang/StringBuilder;
 
     invoke-direct {v6}, Ljava/lang/StringBuilder;-><init>()V
@@ -4760,26 +4763,26 @@
 
     aput-object v5, v2, v4
 
-    .line 819
+    .line 838
     aput-boolean v0, v3, v4
 
-    .line 816
+    .line 835
     add-int/lit8 v4, v4, 0x1
 
     goto :goto_22
 
-    .line 821
+    .line 840
     :cond_6a
     nop
 
-    .line 822
+    .line 841
     new-instance v4, Landroid/app/AlertDialog$Builder;
 
     invoke-direct {v4, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
 
     const-string v5, "\u5220\u9664\u89d2\u8272\u5361\uff08\u52fe\u9009\u8981\u5220\u7684\uff09"
 
-    .line 823
+    .line 842
     invoke-virtual {v4, v5}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
 
     move-result-object v4
@@ -4788,7 +4791,7 @@
 
     invoke-direct {v5, v3}, Lcom/sillytavern/mobile/CharAlbumImport$8;-><init>([Z)V
 
-    .line 824
+    .line 843
     invoke-virtual {v4, v2, v3, v5}, Landroid/app/AlertDialog$Builder;->setMultiChoiceItems([Ljava/lang/CharSequence;[ZLandroid/content/DialogInterface$OnMultiChoiceClickListener;)Landroid/app/AlertDialog$Builder;
 
     move-result-object v2
@@ -4799,7 +4802,7 @@
 
     invoke-direct {v5, p0, p1, v1, v3}, Lcom/sillytavern/mobile/CharAlbumImport$7;-><init>(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;[Z)V
 
-    .line 830
+    .line 849
     invoke-virtual {v2, v4, v5}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
 
     move-result-object v2
@@ -4810,7 +4813,7 @@
 
     invoke-direct {v5, p0, p1, v1, v3}, Lcom/sillytavern/mobile/CharAlbumImport$6;-><init>(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;[Z)V
 
-    .line 836
+    .line 855
     invoke-virtual {v2, v4, v5}, Landroid/app/AlertDialog$Builder;->setNeutralButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
 
     move-result-object p1
@@ -4819,24 +4822,24 @@
 
     const/4 v2, 0x0
 
-    .line 842
+    .line 861
     invoke-virtual {p1, v1, v2}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
 
     move-result-object p1
 
-    .line 843
+    .line 862
     invoke-virtual {p1}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
     :try_end_9f
     .catchall {:try_start_1 .. :try_end_9f} :catchall_a0
 
-    .line 846
+    .line 865
     goto :goto_bf
 
-    .line 844
+    .line 863
     :catchall_a0
     move-exception p1
 
-    .line 845
+    .line 864
     new-instance v1, Ljava/lang/StringBuilder;
 
     invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
@@ -4865,7 +4868,7 @@
 
     invoke-virtual {p0}, Landroid/widget/Toast;->show()V
 
-    .line 847
+    .line 866
     :goto_bf
     return-void
 .end method
@@ -4964,6 +4967,104 @@
 
     .line 77
     :goto_4b
+    return-void
+.end method
+
+.method private static signalCharReload(Ljava/lang/String;)V
+    .registers 5
+
+    .line 803
+    :try_start_0
+    new-instance v0, Ljava/io/File;
+
+    invoke-static {p0}, Lcom/sillytavern/mobile/CharAlbumImport;->runtimeRoot(Ljava/lang/String;)Ljava/io/File;
+
+    move-result-object p0
+
+    const-string v1, "public"
+
+    invoke-direct {v0, p0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    .line 804
+    invoke-virtual {v0}, Ljava/io/File;->isDirectory()Z
+
+    move-result p0
+
+    if-nez p0, :cond_14
+
+    invoke-virtual {v0}, Ljava/io/File;->mkdirs()Z
+
+    .line 805
+    :cond_14
+    new-instance p0, Ljava/io/File;
+
+    const-string v1, "char_reload.json"
+
+    invoke-direct {p0, v0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    .line 806
+    new-instance v0, Lorg/json/JSONObject;
+
+    invoke-direct {v0}, Lorg/json/JSONObject;-><init>()V
+
+    .line 807
+    const-string v1, "t"
+
+    invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
+
+    move-result-wide v2
+
+    invoke-virtual {v0, v1, v2, v3}, Lorg/json/JSONObject;->put(Ljava/lang/String;J)Lorg/json/JSONObject;
+
+    .line 808
+    new-instance v1, Ljava/io/FileOutputStream;
+
+    invoke-direct {v1, p0}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
+    :try_end_2e
+    .catchall {:try_start_0 .. :try_end_2e} :catchall_44
+
+    .line 810
+    :try_start_2e
+    invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+
+    move-result-object p0
+
+    const-string v0, "UTF-8"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->getBytes(Ljava/lang/String;)[B
+
+    move-result-object p0
+
+    invoke-virtual {v1, p0}, Ljava/io/FileOutputStream;->write([B)V
+    :try_end_3b
+    .catchall {:try_start_2e .. :try_end_3b} :catchall_3f
+
+    .line 812
+    :try_start_3b
+    invoke-virtual {v1}, Ljava/io/FileOutputStream;->close()V
+
+    .line 813
+    goto :goto_45
+
+    .line 812
+    :catchall_3f
+    move-exception p0
+
+    invoke-virtual {v1}, Ljava/io/FileOutputStream;->close()V
+
+    .line 813
+    throw p0
+    :try_end_44
+    .catchall {:try_start_3b .. :try_end_44} :catchall_44
+
+    .line 814
+    :catchall_44
+    move-exception p0
+
+    :goto_45
+    nop
+
+    .line 815
     return-void
 .end method
 

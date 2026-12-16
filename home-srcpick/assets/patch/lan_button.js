@@ -267,6 +267,38 @@ function __stSyncSmoothFlags() {
 __stSyncSmoothFlags();
 setInterval(__stSyncSmoothFlags, 1500);
 
+// ===== 角色导入自动刷新：轮询 char_reload.json =====
+// App 端相册/网址导入角色后写入毫秒时间戳，酒馆前端检测到变化就自动
+// 重新加载角色列表，无需重启 node 服务、无需退出再进酒馆。
+// 用 localStorage 记住已处理的时间戳，避免页面 reload 后重复刷新死循环。
+var __stCharReloadSig = null;
+try { __stCharReloadSig = localStorage.getItem('__st_char_reload_sig'); } catch (e) {}
+function __stSyncCharReload() {
+    try {
+        if (!window.jQuery || !jQuery.ajax) return;
+        jQuery.ajax({ url: '/char_reload.json', dataType: 'json', cache: false, timeout: 3000 })
+            .done(function (s) {
+                if (!s || !s.t) return;
+                var sig = String(s.t);
+                if (sig === __stCharReloadSig) return;
+                // 首次运行（localStorage 无记录）只登记，不刷新，避免刚开酒馆就 reload
+                if (__stCharReloadSig === null) {
+                    __stCharReloadSig = sig;
+                    try { localStorage.setItem('__st_char_reload_sig', sig); } catch (e) {}
+                    return;
+                }
+                __stCharReloadSig = sig;
+                try { localStorage.setItem('__st_char_reload_sig', sig); } catch (e) {}
+                // 整页重载等价于「重新进一次酒馆」：角色列表从磁盘重新拉取，
+                // 这是已验证可靠的刷新方式，且不依赖任何 module 内部函数。
+                try { if (window.toastr) toastr.info('检测到新角色，正在刷新角色列表…'); } catch (e) {}
+                setTimeout(function () { try { location.reload(); } catch (e) {} }, 600);
+            }).fail(function () {});
+    } catch (e) {}
+}
+__stSyncCharReload();
+setInterval(__stSyncCharReload, 1200);
+
 function lazyScanImgs() {
     if (!__stImgLazy || !__stLazyIO || !__stPlaceholder) return;
     var imgs = document.querySelectorAll('#chat img, .avatar img, #char-list img, .mes img');
