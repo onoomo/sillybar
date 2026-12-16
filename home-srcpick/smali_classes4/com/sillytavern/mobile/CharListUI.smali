@@ -821,6 +821,33 @@
     .line 138
     invoke-virtual {v1, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
+    # ===== [删除角色] 第三按钮：打开删除菜单(删角色卡/连同世界书) =====
+    new-instance v0, Landroid/widget/Button;
+
+    iget-object v2, v7, Lcom/sillytavern/mobile/CharListUI;->act:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-direct {v0, v2}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+
+    const-string v2, "\u5220\u9664\u89d2\u8272"
+
+    invoke-virtual {v0, v2}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+
+    new-instance v2, Lcom/sillytavern/mobile/CharListUI$DeleteMenuClick;
+
+    const/4 v3, 0x0
+
+    invoke-direct {v2, v7, v3}, Lcom/sillytavern/mobile/CharListUI$DeleteMenuClick;-><init>(Lcom/sillytavern/mobile/CharListUI;Lcom/sillytavern/mobile/CharListUI$1;)V
+
+    invoke-virtual {v0, v2}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
+
+    invoke-direct {v2, v4, v11}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    invoke-virtual {v0, v2}, Landroid/widget/Button;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+
+    invoke-virtual {v1, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
     .line 140
     new-instance v0, Landroid/app/AlertDialog$Builder;
 

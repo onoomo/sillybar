@@ -32,7 +32,7 @@
         }
     .end annotation
 
-    .line 98
+    .line 99
     iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$2$1;->this$0:Lcom/sillytavern/mobile/CharAlbumImport$2;
 
     iput-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$2$1;->val$url:Ljava/lang/String;
@@ -47,7 +47,7 @@
 .method public run()V
     .registers 4
 
-    .line 101
+    .line 102
     iget-object v0, p0, Lcom/sillytavern/mobile/CharAlbumImport$2$1;->val$url:Ljava/lang/String;
 
     # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->download(Ljava/lang/String;)[B
@@ -55,7 +55,7 @@
 
     move-result-object v0
 
-    .line 102
+    .line 103
     iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$2$1;->this$0:Lcom/sillytavern/mobile/CharAlbumImport$2;
 
     iget-object v1, v1, Lcom/sillytavern/mobile/CharAlbumImport$2;->val$act:Landroid/app/Activity;
@@ -66,6 +66,6 @@
 
     invoke-virtual {v1, v2}, Landroid/app/Activity;->runOnUiThread(Ljava/lang/Runnable;)V
 
-    .line 120
+    .line 121
     return-void
 .end method

@@ -3,12 +3,12 @@
 .source "CharAlbumImport.java"
 
 # interfaces
-.implements Landroid/content/DialogInterface$OnCancelListener;
+.implements Ljava/lang/Runnable;
 
 
 # annotations
 .annotation system Ldalvik/annotation/EnclosingMethod;
-    value = Lcom/sillytavern/mobile/CharAlbumImport;->askNext(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
+    value = Lcom/sillytavern/mobile/CharAlbumImport;->promptUrl(Landroid/app/Activity;Ljava/lang/String;)V
 .end annotation
 
 .annotation system Ldalvik/annotation/InnerClass;
@@ -20,38 +20,22 @@
 # instance fields
 .field final synthetic val$act:Landroid/app/Activity;
 
-.field final synthetic val$existing:Ljava/util/Map;
-
-.field final synthetic val$index:I
-
-.field final synthetic val$okCount:[I
-
-.field final synthetic val$runtimePath:Ljava/lang/String;
-
-.field final synthetic val$works:Ljava/util/ArrayList;
+.field final synthetic val$et:Landroid/widget/EditText;
 
 
 # direct methods
-.method constructor <init>(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
-    .registers 7
+.method constructor <init>(Landroid/widget/EditText;Landroid/app/Activity;)V
+    .registers 3
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "()V"
         }
     .end annotation
 
-    .line 344
-    iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$act:Landroid/app/Activity;
+    .line 131
+    iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$et:Landroid/widget/EditText;
 
-    iput-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$runtimePath:Ljava/lang/String;
-
-    iput-object p3, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$works:Ljava/util/ArrayList;
-
-    iput-object p4, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$existing:Ljava/util/Map;
-
-    iput p5, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$index:I
-
-    iput-object p6, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$okCount:[I
+    iput-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$act:Landroid/app/Activity;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
@@ -60,27 +44,47 @@
 
 
 # virtual methods
-.method public onCancel(Landroid/content/DialogInterface;)V
-    .registers 8
+.method public run()V
+    .registers 4
 
-    .line 347
+    .line 135
+    :try_start_0
+    iget-object v0, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$et:Landroid/widget/EditText;
+
+    invoke-virtual {v0}, Landroid/widget/EditText;->requestFocus()Z
+
+    .line 136
     iget-object v0, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$act:Landroid/app/Activity;
 
-    iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$runtimePath:Ljava/lang/String;
+    const-string v1, "input_method"
 
-    iget-object v2, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$works:Ljava/util/ArrayList;
+    invoke-virtual {v0, v1}, Landroid/app/Activity;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
 
-    iget-object v3, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$existing:Ljava/util/Map;
+    move-result-object v0
 
-    iget p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$index:I
+    check-cast v0, Landroid/view/inputmethod/InputMethodManager;
 
-    add-int/lit8 v4, p1, 0x1
+    .line 137
+    if-eqz v0, :cond_19
 
-    iget-object v5, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$okCount:[I
+    iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$et:Landroid/widget/EditText;
 
-    # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->askNext(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
-    invoke-static/range {v0 .. v5}, Lcom/sillytavern/mobile/CharAlbumImport;->access$500(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
+    const/4 v2, 0x2
 
-    .line 348
+    invoke-virtual {v0, v1, v2}, Landroid/view/inputmethod/InputMethodManager;->showSoftInput(Landroid/view/View;I)Z
+    :try_end_17
+    .catchall {:try_start_0 .. :try_end_17} :catchall_18
+
+    goto :goto_19
+
+    .line 138
+    :catchall_18
+    move-exception v0
+
+    :cond_19
+    :goto_19
+    nop
+
+    .line 139
     return-void
 .end method

@@ -34,7 +34,7 @@
         }
     .end annotation
 
-    .line 89
+    .line 90
     iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$2;->val$et:Landroid/widget/EditText;
 
     iput-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$2;->val$act:Landroid/app/Activity;
@@ -51,7 +51,7 @@
 .method public onClick(Landroid/content/DialogInterface;I)V
     .registers 5
 
-    .line 92
+    .line 93
     iget-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$2;->val$et:Landroid/widget/EditText;
 
     invoke-virtual {p1}, Landroid/widget/EditText;->getText()Landroid/text/Editable;
@@ -66,7 +66,7 @@
 
     move-result-object p1
 
-    .line 93
+    .line 94
     invoke-virtual {p1}, Ljava/lang/String;->length()I
 
     move-result p2
@@ -75,7 +75,7 @@
 
     if-nez p2, :cond_21
 
-    .line 94
+    .line 95
     iget-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$2;->val$act:Landroid/app/Activity;
 
     const-string p2, "\u8bf7\u8f93\u5165\u7f51\u5740"
@@ -86,10 +86,10 @@
 
     invoke-virtual {p1}, Landroid/widget/Toast;->show()V
 
-    .line 95
+    .line 96
     return-void
 
-    .line 97
+    .line 98
     :cond_21
     iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$2;->val$act:Landroid/app/Activity;
 
@@ -101,7 +101,7 @@
 
     invoke-virtual {p2}, Landroid/widget/Toast;->show()V
 
-    .line 98
+    .line 99
     new-instance p2, Ljava/lang/Thread;
 
     new-instance v0, Lcom/sillytavern/mobile/CharAlbumImport$2$1;
@@ -110,9 +110,9 @@
 
     invoke-direct {p2, v0}, Ljava/lang/Thread;-><init>(Ljava/lang/Runnable;)V
 
-    .line 121
+    .line 122
     invoke-virtual {p2}, Ljava/lang/Thread;->start()V
 
-    .line 122
+    .line 123
     return-void
 .end method

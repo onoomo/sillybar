@@ -3,7 +3,7 @@
 .source "CharAlbumImport.java"
 
 # interfaces
-.implements Landroid/content/DialogInterface$OnClickListener;
+.implements Landroid/content/DialogInterface$OnCancelListener;
 
 
 # annotations
@@ -28,34 +28,30 @@
 
 .field final synthetic val$runtimePath:Ljava/lang/String;
 
-.field final synthetic val$w:Lcom/sillytavern/mobile/CharAlbumImport$Work;
-
 .field final synthetic val$works:Ljava/util/ArrayList;
 
 
 # direct methods
-.method constructor <init>(Ljava/lang/String;Lcom/sillytavern/mobile/CharAlbumImport$Work;[ILandroid/app/Activity;Ljava/util/ArrayList;Ljava/util/Map;I)V
-    .registers 8
+.method constructor <init>(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
+    .registers 7
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "()V"
         }
     .end annotation
 
-    .line 327
-    iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$runtimePath:Ljava/lang/String;
+    .line 361
+    iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$act:Landroid/app/Activity;
 
-    iput-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$w:Lcom/sillytavern/mobile/CharAlbumImport$Work;
+    iput-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$runtimePath:Ljava/lang/String;
 
-    iput-object p3, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$okCount:[I
+    iput-object p3, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$works:Ljava/util/ArrayList;
 
-    iput-object p4, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$act:Landroid/app/Activity;
+    iput-object p4, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$existing:Ljava/util/Map;
 
-    iput-object p5, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$works:Ljava/util/ArrayList;
+    iput p5, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$index:I
 
-    iput-object p6, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$existing:Ljava/util/Map;
-
-    iput p7, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$index:I
+    iput-object p6, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$okCount:[I
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
@@ -64,89 +60,27 @@
 
 
 # virtual methods
-.method public onClick(Landroid/content/DialogInterface;I)V
-    .registers 10
+.method public onCancel(Landroid/content/DialogInterface;)V
+    .registers 8
 
-    .line 331
-    const/4 p1, 0x0
+    .line 364
+    iget-object v0, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$act:Landroid/app/Activity;
 
-    const/4 v0, 0x1
+    iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$runtimePath:Ljava/lang/String;
 
-    if-nez p2, :cond_15
+    iget-object v2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$works:Ljava/util/ArrayList;
 
-    .line 332
-    :try_start_4
-    iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$runtimePath:Ljava/lang/String;
-
-    iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$w:Lcom/sillytavern/mobile/CharAlbumImport$Work;
-
-    # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->writeWork(Ljava/lang/String;Lcom/sillytavern/mobile/CharAlbumImport$Work;Z)V
-    invoke-static {p2, v1, v0}, Lcom/sillytavern/mobile/CharAlbumImport;->access$600(Ljava/lang/String;Lcom/sillytavern/mobile/CharAlbumImport$Work;Z)V
-
-    .line 333
-    iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$okCount:[I
-
-    aget v1, p2, p1
-
-    add-int/2addr v1, v0
-
-    aput v1, p2, p1
-
-    goto :goto_25
-
-    .line 338
-    :catchall_13
-    move-exception p1
-
-    goto :goto_26
-
-    .line 334
-    :cond_15
-    if-ne p2, v0, :cond_25
-
-    .line 335
-    iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$runtimePath:Ljava/lang/String;
-
-    iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$w:Lcom/sillytavern/mobile/CharAlbumImport$Work;
-
-    # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->writeWork(Ljava/lang/String;Lcom/sillytavern/mobile/CharAlbumImport$Work;Z)V
-    invoke-static {p2, v1, p1}, Lcom/sillytavern/mobile/CharAlbumImport;->access$600(Ljava/lang/String;Lcom/sillytavern/mobile/CharAlbumImport$Work;Z)V
-
-    .line 336
-    iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$okCount:[I
-
-    aget v1, p2, p1
-
-    add-int/2addr v1, v0
-
-    aput v1, p2, p1
-    :try_end_25
-    .catchall {:try_start_4 .. :try_end_25} :catchall_13
-
-    .line 340
-    :cond_25
-    :goto_25
-    nop
-
-    .line 341
-    :goto_26
-    iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$act:Landroid/app/Activity;
-
-    iget-object v2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$runtimePath:Ljava/lang/String;
-
-    iget-object v3, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$works:Ljava/util/ArrayList;
-
-    iget-object v4, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$existing:Ljava/util/Map;
+    iget-object v3, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$existing:Ljava/util/Map;
 
     iget p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$index:I
 
-    add-int/lit8 v5, p1, 0x1
+    add-int/lit8 v4, p1, 0x1
 
-    iget-object v6, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$okCount:[I
+    iget-object v5, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$okCount:[I
 
     # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->askNext(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
-    invoke-static/range {v1 .. v6}, Lcom/sillytavern/mobile/CharAlbumImport;->access$500(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
+    invoke-static/range {v0 .. v5}, Lcom/sillytavern/mobile/CharAlbumImport;->access$500(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
 
-    .line 342
+    .line 365
     return-void
 .end method
