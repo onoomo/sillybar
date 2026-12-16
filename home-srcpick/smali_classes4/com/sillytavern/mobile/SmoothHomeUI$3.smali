@@ -30,7 +30,7 @@
         }
     .end annotation
 
-    .line 221
+    .line 230
     iput-object p1, p0, Lcom/sillytavern/mobile/SmoothHomeUI$3;->val$key:Ljava/lang/String;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -43,16 +43,16 @@
 .method public onCheckedChanged(Landroid/widget/CompoundButton;Z)V
     .registers 3
 
-    .line 224
+    .line 233
     iget-object p1, p0, Lcom/sillytavern/mobile/SmoothHomeUI$3;->val$key:Ljava/lang/String;
 
     # invokes: Lcom/sillytavern/mobile/SmoothHomeUI;->setBool(Ljava/lang/String;Z)V
     invoke-static {p1, p2}, Lcom/sillytavern/mobile/SmoothHomeUI;->access$200(Ljava/lang/String;Z)V
 
-    .line 225
+    .line 234
     # invokes: Lcom/sillytavern/mobile/SmoothHomeUI;->writeFlags()V
     invoke-static {}, Lcom/sillytavern/mobile/SmoothHomeUI;->access$400()V
 
-    .line 226
+    .line 235
     return-void
 .end method

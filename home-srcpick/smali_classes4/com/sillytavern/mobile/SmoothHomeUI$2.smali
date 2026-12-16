@@ -21,7 +21,7 @@
 .method constructor <init>()V
     .registers 1
 
-    .line 154
+    .line 163
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
     return-void
@@ -32,7 +32,7 @@
 .method public onClick(Landroid/view/View;)V
     .registers 2
 
-    .line 156
+    .line 165
     # invokes: Lcom/sillytavern/mobile/SmoothHomeUI;->recommend()V
     invoke-static {}, Lcom/sillytavern/mobile/SmoothHomeUI;->access$300()V
 

@@ -4984,10 +4984,7 @@
     .locals 4
     .param p1, "root"    # Landroid/widget/LinearLayout;
 
-    .line 1284
-    const-string v0, "\u6570\u636e\u7ba1\u7406"
-
-    invoke-direct {p0, p1, v0}, Lcom/sillytavern/mobile/HomeActivity;->heading(Landroid/widget/LinearLayout;Ljava/lang/String;)V
+    # [第一栏折叠] 标题由 DataFoldUI 的 toggle 提供，此处不再 heading，避免重复标题
 
     .line 1285
     const/4 v0, 0x0
@@ -6345,6 +6342,9 @@
     check-cast v10, Landroid/view/ViewGroup$LayoutParams;
     invoke-virtual {p1, v7, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
+    # ===== [第一栏] 数据管理：与简单设置/高级/流畅设置完全对齐的可折叠大卡片 =====
+    invoke-static {p0, v7}, Lcom/sillytavern/mobile/DataFoldUI;->build(Landroid/app/Activity;Landroid/widget/LinearLayout;)V
+
     # --- 把 简单设置 + 高级 构建进 settingsBody(而非 root) ---
     invoke-direct {p0, v7}, Lcom/sillytavern/mobile/HomeActivity;->buildSimpleSettingsSection(Landroid/widget/LinearLayout;)V
     invoke-direct {p0, v7}, Lcom/sillytavern/mobile/HomeActivity;->buildAdvancedSection(Landroid/widget/LinearLayout;)V
@@ -6522,10 +6522,8 @@
     :goto_ss0
     invoke-virtual {v5, v6}, Landroid/widget/LinearLayout;->setVisibility(I)V
 
-    # 三个 section 收进 body
+    # 两个 section 收进 body（数据管理已独立为设置区第一栏，见 DataFoldUI）
     invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildUiSection(Landroid/widget/LinearLayout;)V
-
-    invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildDataSection(Landroid/widget/LinearLayout;)V
 
     invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildOptimizeSection(Landroid/widget/LinearLayout;)V
 

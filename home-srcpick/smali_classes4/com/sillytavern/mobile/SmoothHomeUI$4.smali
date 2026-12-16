@@ -36,7 +36,7 @@
         }
     .end annotation
 
-    .line 264
+    .line 273
     iput-object p1, p0, Lcom/sillytavern/mobile/SmoothHomeUI$4;->val$key:Ljava/lang/String;
 
     iput-object p2, p0, Lcom/sillytavern/mobile/SmoothHomeUI$4;->val$vals:[I
@@ -55,7 +55,7 @@
 .method public onClick(Landroid/view/View;)V
     .registers 4
 
-    .line 267
+    .line 276
     iget-object p1, p0, Lcom/sillytavern/mobile/SmoothHomeUI$4;->val$key:Ljava/lang/String;
 
     iget-object v0, p0, Lcom/sillytavern/mobile/SmoothHomeUI$4;->val$vals:[I
@@ -67,11 +67,11 @@
     # invokes: Lcom/sillytavern/mobile/SmoothHomeUI;->setInt(Ljava/lang/String;I)V
     invoke-static {p1, v0}, Lcom/sillytavern/mobile/SmoothHomeUI;->access$500(Ljava/lang/String;I)V
 
-    .line 268
+    .line 277
     # invokes: Lcom/sillytavern/mobile/SmoothHomeUI;->writeFlags()V
     invoke-static {}, Lcom/sillytavern/mobile/SmoothHomeUI;->access$400()V
 
-    .line 269
+    .line 278
     iget-object p1, p0, Lcom/sillytavern/mobile/SmoothHomeUI$4;->val$row:Landroid/widget/LinearLayout;
 
     iget-object v0, p0, Lcom/sillytavern/mobile/SmoothHomeUI$4;->val$key:Ljava/lang/String;
@@ -79,6 +79,6 @@
     # invokes: Lcom/sillytavern/mobile/SmoothHomeUI;->updateOptions(Landroid/widget/LinearLayout;Ljava/lang/String;)V
     invoke-static {p1, v0}, Lcom/sillytavern/mobile/SmoothHomeUI;->access$600(Landroid/widget/LinearLayout;Ljava/lang/String;)V
 
-    .line 270
+    .line 279
     return-void
 .end method
