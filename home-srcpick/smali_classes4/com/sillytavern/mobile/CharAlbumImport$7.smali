@@ -66,7 +66,7 @@
 
     const/4 v2, 0x0
 
-    # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->doDelete(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;[ZZ)V
+    # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->confirmDelete(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;[ZZ)V
     invoke-static {p1, p2, v0, v1, v2}, Lcom/sillytavern/mobile/CharAlbumImport;->access$700(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;[ZZ)V
 
     .line 834
