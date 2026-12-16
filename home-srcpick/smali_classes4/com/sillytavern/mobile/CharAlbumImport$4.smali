@@ -42,7 +42,7 @@
         }
     .end annotation
 
-    .line 328
+    .line 327
     iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$runtimePath:Ljava/lang/String;
 
     iput-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$w:Lcom/sillytavern/mobile/CharAlbumImport$Work;
@@ -67,14 +67,14 @@
 .method public onClick(Landroid/content/DialogInterface;I)V
     .registers 10
 
-    .line 332
+    .line 331
     const/4 p1, 0x0
 
     const/4 v0, 0x1
 
     if-nez p2, :cond_15
 
-    .line 333
+    .line 332
     :try_start_4
     iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$runtimePath:Ljava/lang/String;
 
@@ -83,7 +83,7 @@
     # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->writeWork(Ljava/lang/String;Lcom/sillytavern/mobile/CharAlbumImport$Work;Z)V
     invoke-static {p2, v1, v0}, Lcom/sillytavern/mobile/CharAlbumImport;->access$600(Ljava/lang/String;Lcom/sillytavern/mobile/CharAlbumImport$Work;Z)V
 
-    .line 334
+    .line 333
     iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$okCount:[I
 
     aget v1, p2, p1
@@ -94,17 +94,17 @@
 
     goto :goto_25
 
-    .line 339
+    .line 338
     :catchall_13
     move-exception p1
 
     goto :goto_26
 
-    .line 335
+    .line 334
     :cond_15
     if-ne p2, v0, :cond_25
 
-    .line 336
+    .line 335
     iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$runtimePath:Ljava/lang/String;
 
     iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$w:Lcom/sillytavern/mobile/CharAlbumImport$Work;
@@ -112,7 +112,7 @@
     # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->writeWork(Ljava/lang/String;Lcom/sillytavern/mobile/CharAlbumImport$Work;Z)V
     invoke-static {p2, v1, p1}, Lcom/sillytavern/mobile/CharAlbumImport;->access$600(Ljava/lang/String;Lcom/sillytavern/mobile/CharAlbumImport$Work;Z)V
 
-    .line 337
+    .line 336
     iget-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$okCount:[I
 
     aget v1, p2, p1
@@ -123,12 +123,12 @@
     :try_end_25
     .catchall {:try_start_4 .. :try_end_25} :catchall_13
 
-    .line 341
+    .line 340
     :cond_25
     :goto_25
     nop
 
-    .line 342
+    .line 341
     :goto_26
     iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$4;->val$act:Landroid/app/Activity;
 
@@ -147,6 +147,6 @@
     # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->askNext(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
     invoke-static/range {v1 .. v6}, Lcom/sillytavern/mobile/CharAlbumImport;->access$500(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
 
-    .line 343
+    .line 342
     return-void
 .end method

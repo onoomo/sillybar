@@ -40,7 +40,7 @@
         }
     .end annotation
 
-    .line 345
+    .line 344
     iput-object p1, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$act:Landroid/app/Activity;
 
     iput-object p2, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$runtimePath:Ljava/lang/String;
@@ -63,7 +63,7 @@
 .method public onCancel(Landroid/content/DialogInterface;)V
     .registers 8
 
-    .line 348
+    .line 347
     iget-object v0, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$act:Landroid/app/Activity;
 
     iget-object v1, p0, Lcom/sillytavern/mobile/CharAlbumImport$3;->val$runtimePath:Ljava/lang/String;
@@ -81,6 +81,6 @@
     # invokes: Lcom/sillytavern/mobile/CharAlbumImport;->askNext(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
     invoke-static/range {v0 .. v5}, Lcom/sillytavern/mobile/CharAlbumImport;->access$500(Landroid/app/Activity;Ljava/lang/String;Ljava/util/ArrayList;Ljava/util/Map;I[I)V
 
-    .line 349
+    .line 348
     return-void
 .end method
