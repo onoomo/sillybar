@@ -527,7 +527,7 @@
 .method private static charDir(Ljava/lang/String;)Ljava/io/File;
     .registers 3
 
-    .line 767
+    .line 778
     new-instance v0, Ljava/io/File;
 
     invoke-static {p0}, Lcom/sillytavern/mobile/CharAlbumImport;->userDir(Ljava/lang/String;)Ljava/io/File;
@@ -3273,6 +3273,75 @@
     return-void
 .end method
 
+.method private static runtimeRoot(Ljava/lang/String;)Ljava/io/File;
+    .registers 7
+
+    .line 749
+    :try_start_0
+    const-string v0, "com.sillytavern.mobile.RuntimePaths"
+
+    invoke-static {v0}, Ljava/lang/Class;->forName(Ljava/lang/String;)Ljava/lang/Class;
+
+    move-result-object v0
+
+    .line 750
+    const-string v1, "runtimeDir"
+
+    const/4 v2, 0x1
+
+    new-array v3, v2, [Ljava/lang/Class;
+
+    const-class v4, Ljava/io/File;
+
+    const/4 v5, 0x0
+
+    aput-object v4, v3, v5
+
+    invoke-virtual {v0, v1, v3}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+
+    move-result-object v0
+
+    .line 751
+    const/4 v1, 0x0
+
+    new-array v2, v2, [Ljava/lang/Object;
+
+    new-instance v3, Ljava/io/File;
+
+    invoke-direct {v3, p0}, Ljava/io/File;-><init>(Ljava/lang/String;)V
+
+    aput-object v3, v2, v5
+
+    invoke-virtual {v0, v1, v2}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    .line 752
+    instance-of v1, v0, Ljava/io/File;
+
+    if-eqz v1, :cond_2a
+
+    check-cast v0, Ljava/io/File;
+    :try_end_28
+    .catchall {:try_start_0 .. :try_end_28} :catchall_29
+
+    return-object v0
+
+    .line 753
+    :catchall_29
+    move-exception v0
+
+    :cond_2a
+    nop
+
+    .line 754
+    new-instance v0, Ljava/io/File;
+
+    invoke-direct {v0, p0}, Ljava/io/File;-><init>(Ljava/lang/String;)V
+
+    return-object v0
+.end method
+
 .method private static sanitize(Ljava/lang/String;)Ljava/lang/String;
     .registers 5
 
@@ -3680,21 +3749,25 @@
 .method private static userDir(Ljava/lang/String;)Ljava/io/File;
     .registers 11
 
-    .line 747
+    .line 758
     new-instance v0, Ljava/io/File;
+
+    invoke-static {p0}, Lcom/sillytavern/mobile/CharAlbumImport;->runtimeRoot(Ljava/lang/String;)Ljava/io/File;
+
+    move-result-object p0
 
     const-string v1, "data"
 
-    invoke-direct {v0, p0, v1}, Ljava/io/File;-><init>(Ljava/lang/String;Ljava/lang/String;)V
+    invoke-direct {v0, p0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 748
+    .line 759
     new-instance p0, Ljava/io/File;
 
     const-string v1, "default-user"
 
     invoke-direct {p0, v0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 749
+    .line 760
     new-instance v1, Ljava/io/File;
 
     const-string v2, "settings.json"
@@ -3705,91 +3778,91 @@
 
     move-result v1
 
-    if-eqz v1, :cond_1c
+    if-eqz v1, :cond_20
 
     return-object p0
 
-    .line 750
-    :cond_1c
+    .line 761
+    :cond_20
     const/4 v1, 0x0
 
-    .line 751
+    .line 762
     const-wide/16 v3, -0x1
 
-    .line 752
+    .line 763
     invoke-virtual {v0}, Ljava/io/File;->listFiles()[Ljava/io/File;
 
     move-result-object v0
 
-    .line 753
-    if-eqz v0, :cond_4d
+    .line 764
+    if-eqz v0, :cond_51
 
-    .line 754
+    .line 765
     const/4 v5, 0x0
 
-    :goto_26
+    :goto_2a
     array-length v6, v0
 
-    if-ge v5, v6, :cond_4d
+    if-ge v5, v6, :cond_51
 
-    .line 755
+    .line 766
     aget-object v6, v0, v5
 
-    .line 756
-    if-eqz v6, :cond_4a
+    .line 767
+    if-eqz v6, :cond_4e
 
     invoke-virtual {v6}, Ljava/io/File;->isDirectory()Z
 
     move-result v7
 
-    if-nez v7, :cond_34
+    if-nez v7, :cond_38
 
-    goto :goto_4a
+    goto :goto_4e
 
-    .line 757
-    :cond_34
+    .line 768
+    :cond_38
     new-instance v7, Ljava/io/File;
 
     invoke-direct {v7, v6, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 758
+    .line 769
     invoke-virtual {v7}, Ljava/io/File;->isFile()Z
 
     move-result v8
 
-    if-nez v8, :cond_40
+    if-nez v8, :cond_44
 
-    goto :goto_4a
+    goto :goto_4e
 
-    .line 759
-    :cond_40
+    .line 770
+    :cond_44
     invoke-virtual {v7}, Ljava/io/File;->length()J
 
     move-result-wide v7
 
-    .line 760
+    .line 771
     cmp-long v9, v7, v3
 
-    if-lez v9, :cond_4a
+    if-lez v9, :cond_4e
 
     move-object v1, v6
 
     move-wide v3, v7
 
-    .line 754
-    :cond_4a
-    :goto_4a
+    .line 765
+    :cond_4e
+    :goto_4e
     add-int/lit8 v5, v5, 0x1
 
-    goto :goto_26
+    goto :goto_2a
 
-    .line 763
-    :cond_4d
-    if-eqz v1, :cond_50
+    .line 774
+    :cond_51
+    if-eqz v1, :cond_54
 
     move-object p0, v1
 
-    :cond_50
+    :cond_54
     return-object p0
 .end method
 

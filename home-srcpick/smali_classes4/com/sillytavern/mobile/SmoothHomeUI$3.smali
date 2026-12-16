@@ -8,7 +8,7 @@
 
 # annotations
 .annotation system Ldalvik/annotation/EnclosingMethod;
-    value = Lcom/sillytavern/mobile/SmoothHomeUI;->switchRow(Ljava/lang/String;Ljava/lang/String;)Landroid/view/View;
+    value = Lcom/sillytavern/mobile/SmoothHomeUI;->switchBlock(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Z)Landroid/view/View;
 .end annotation
 
 .annotation system Ldalvik/annotation/InnerClass;
@@ -30,7 +30,7 @@
         }
     .end annotation
 
-    .line 147
+    .line 221
     iput-object p1, p0, Lcom/sillytavern/mobile/SmoothHomeUI$3;->val$key:Ljava/lang/String;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -43,16 +43,16 @@
 .method public onCheckedChanged(Landroid/widget/CompoundButton;Z)V
     .registers 3
 
-    .line 150
+    .line 224
     iget-object p1, p0, Lcom/sillytavern/mobile/SmoothHomeUI$3;->val$key:Ljava/lang/String;
 
     # invokes: Lcom/sillytavern/mobile/SmoothHomeUI;->setBool(Ljava/lang/String;Z)V
     invoke-static {p1, p2}, Lcom/sillytavern/mobile/SmoothHomeUI;->access$200(Ljava/lang/String;Z)V
 
-    .line 151
+    .line 225
     # invokes: Lcom/sillytavern/mobile/SmoothHomeUI;->writeFlags()V
-    invoke-static {}, Lcom/sillytavern/mobile/SmoothHomeUI;->access$300()V
+    invoke-static {}, Lcom/sillytavern/mobile/SmoothHomeUI;->access$400()V
 
-    .line 152
+    .line 226
     return-void
 .end method
