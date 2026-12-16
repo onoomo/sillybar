@@ -146,6 +146,91 @@ try {
     }
 } catch (e) {}
 
+// ===== 流畅设置：省电模式（精细版，对齐手机酒馆 mt-calm）=====
+// 只暂停"无限循环"的装饰动画（美化里一直动的发光/呼吸/变色），保留加载转圈、
+// 生成中的提示动画——截图里明确"加载、生成中的转圈不受影响"。与 __stAnimOff
+// （全局把动画时长压到 0）相互独立，二者可同时存在互不干扰。
+var __stCalmOn = true;
+try { __stCalmOn = localStorage.getItem('mt-calm') !== 'off'; } catch (e) {}
+var __stCalmPaused = [];
+var __stCalmKEEP = '.fa-spin,.fa-spinner,.fa-pulse,.fa-circle-notch,.fa-hourglass-half,#mes_stop,.typing_indicator,[class*="spinner"],[class*="loading"],[class*="loader"]';
+function __stCalmShouldPause(anim) {
+    try {
+        var eff = anim.effect, tgt = eff && eff.target;
+        if (!tgt || anim.playState !== 'running') return false;
+        if (eff.getTiming().iterations !== Infinity) return false;
+        if (tgt.closest && tgt.closest(__stCalmKEEP)) return false;
+        return true;
+    } catch (e) { return false; }
+}
+function __stCalmPauseDoc(doc) {
+    try {
+        var list = doc.getAnimations ? doc.getAnimations() : [];
+        for (var i = 0; i < list.length; i++) {
+            if (!__stCalmShouldPause(list[i])) continue;
+            try { list[i].currentTime = 0; list[i].pause(); __stCalmPaused.push(list[i]); } catch (e) {}
+        }
+    } catch (e) {}
+}
+function __stCalmPauseAll() {
+    __stCalmPaused = [];
+    __stCalmPauseDoc(document);
+    try {
+        var fs = document.querySelectorAll('iframe');
+        for (var i = 0; i < fs.length; i++) { try { __stCalmPauseDoc(fs[i].contentDocument); } catch (e) {} }
+    } catch (e) {}
+}
+function __stCalmSetOn(v) {
+    __stCalmOn = !!v;
+    try { localStorage.setItem('mt-calm', __stCalmOn ? 'on' : 'off'); } catch (e) {}
+    if (__stCalmOn) __stCalmPauseAll();
+    else {
+        for (var i = 0; i < __stCalmPaused.length; i++) { try { __stCalmPaused[i].play(); } catch (e) {} }
+        __stCalmPaused = [];
+    }
+}
+// 新装饰动画一启动就顺手暂停（加载/转圈类已被 KEEP 排除）
+try {
+    document.addEventListener('animationstart', function (e) {
+        if (!__stCalmOn) return;
+        var t = e.target;
+        if (!t || !t.getAnimations || (t.closest && t.closest(__stCalmKEEP))) return;
+        try {
+            var list = t.getAnimations();
+            for (var i = 0; i < list.length; i++) {
+                if (!__stCalmShouldPause(list[i])) continue;
+                try { list[i].currentTime = 0; list[i].pause(); __stCalmPaused.push(list[i]); } catch (e2) {}
+            }
+        } catch (e3) {}
+    }, true);
+} catch (e) {}
+window.__stCalmPauseAll = __stCalmPauseAll;
+window.__stCalm = { isOn: function () { return __stCalmOn; }, setOn: __stCalmSetOn };
+
+// ===== 流畅设置：读写 SillyTavern 原生 powerUserSettings =====
+function __stGetPUS(key, def) {
+    try {
+        var c = window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext();
+        if (c && c.powerUserSettings && c.powerUserSettings[key] !== undefined && c.powerUserSettings[key] !== null) {
+            var n = Number(c.powerUserSettings[key]);
+            if (!isNaN(n)) return n;
+        }
+    } catch (e) {}
+    return def;
+}
+function __stSetPUS(key, value) {
+    // 先走原生滑块（让酒馆自己更新 UI 与状态），再直接改上下文对象兜底
+    try {
+        var el = document.getElementById(key);
+        if (el && window.jQuery) jQuery(el).val(value).trigger('input');
+    } catch (e) {}
+    try {
+        var c = window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext();
+        if (c && c.powerUserSettings) c.powerUserSettings[key] = value;
+        if (c && c.saveSettingsDebounced) c.saveSettingsDebounced();
+    } catch (e) {}
+}
+
 function lazyScanImgs() {
     if (!__stImgLazy || !__stLazyIO || !__stPlaceholder) return;
     var imgs = document.querySelectorAll('#chat img, .avatar img, #char-list img, .mes img');
@@ -346,6 +431,142 @@ function inject(popup) {
     var root = document.createElement('div');
     root.id = '__st_root';
     root.style.cssText = 'max-height:54vh;overflow-y:auto;overflow-x:hidden;margin-top:6px;';
+
+    // ===== 分栏 0：流畅设置（对齐手机酒馆「更多 → 流畅设置」）=====
+    var smooth = makeFold('__st_smooth', '流畅设置', true);
+    var smHint = document.createElement('div');
+    smHint.style.cssText = 'font-size:12px;opacity:.8;line-height:1.5;margin-bottom:10px;';
+    smHint.textContent = '手机容易卡、发烫、出字一顿一顿的，照下面调。所有改动实时生效并自动记住。';
+    smooth.body.appendChild(smHint);
+
+    // —— 通用：分段选择器（返回 redraw 函数）——
+    function smSeg(options, getCur, onPick) {
+        var wrap = document.createElement('div');
+        wrap.style.cssText = 'display:flex;gap:4px;padding:3px;background:rgba(0,0,0,.15);border:1px solid rgba(128,128,128,.35);border-radius:12px;margin-top:8px;';
+        var redraws = [];
+        options.forEach(function (opt) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'menu_button';
+            b.style.cssText = 'flex:1 1 0;min-width:0;height:38px;padding:0 2px;font-size:14px;text-align:center;white-space:nowrap;margin:0;';
+            function render() {
+                var on = getCur() === opt.v;
+                b.textContent = opt.t;
+                b.style.outline = on ? '2px solid #a8492e' : '';
+                b.style.background = on ? '#a8492e' : '';
+                b.style.color = on ? '#fff' : '';
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            }
+            render();
+            redraws.push(render);
+            b.addEventListener('click', function () { onPick(opt.v); redraws.forEach(function (f) { f(); }); });
+            wrap.appendChild(b);
+        });
+        wrap.__redraw = function () { redraws.forEach(function (f) { f(); }); };
+        return wrap;
+    }
+    function smCard(title, desc) {
+        var box = document.createElement('div');
+        box.style.cssText = 'padding:12px;margin-bottom:10px;background:rgba(127,127,127,.08);border:1px solid rgba(128,128,128,.28);border-radius:14px;';
+        var h = document.createElement('div');
+        h.textContent = title;
+        h.style.cssText = 'font-size:14px;font-weight:600;line-height:1.4;margin-bottom:6px;';
+        box.appendChild(h);
+        var p = document.createElement('div');
+        p.textContent = desc;
+        p.style.cssText = 'font-size:12px;opacity:.78;line-height:1.6;';
+        box.appendChild(p);
+        return box;
+    }
+
+    // 1) 一次显示多少层：20/30/50/100/全部(0)
+    var c1 = smCard('聊天里一次显示多少层', '层数越多越卡（每层的状态栏、前端都要画）。手机上建议 30 层；往上翻到头点"显示更多消息"还能看更早的。');
+    var seg1 = smSeg(
+        [{ v: 20, t: '20 层' }, { v: 30, t: '30 层' }, { v: 50, t: '50 层' }, { v: 100, t: '100 层' }, { v: 0, t: '全部' }],
+        function () { return __stGetPUS('chat_truncation', 100); },
+        function (v) {
+            __stSetPUS('chat_truncation', v);
+            // 显示层数要重新打开聊天才生效
+            try {
+                var c = window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext();
+                if (c && c.reloadCurrentChat) c.reloadCurrentChat();
+            } catch (e) {}
+        }
+    );
+    c1.appendChild(seg1);
+    smooth.body.appendChild(c1);
+
+    // 2) 出字刷新频率：流畅(30)/均衡(20)/省电(10)
+    var c2 = smCard('出字时每秒刷新几次', '生成回复时屏幕刷新的频率。卡多、手机发烫时调低，字会一小段一小段地出。');
+    var seg2 = smSeg(
+        [{ v: 30, t: '流畅' }, { v: 20, t: '均衡' }, { v: 10, t: '省电' }],
+        function () { return __stGetPUS('streaming_fps', 30); },
+        function (v) { __stSetPUS('streaming_fps', v); }
+    );
+    c2.appendChild(seg2);
+    smooth.body.appendChild(c2);
+
+    // 3) 省电模式（暂停无限循环装饰动画，保留转圈）
+    var calmBtn = document.createElement('button');
+    calmBtn.type = 'button';
+    calmBtn.className = 'menu_button';
+    calmBtn.style.cssText = 'width:100%;margin-bottom:10px;text-align:left;line-height:1.4;position:relative;min-height:44px;padding:8px 58px 8px 10px;';
+    function renderCalm() {
+        var on = window.__stCalm && window.__stCalm.isOn();
+        calmBtn.textContent = (on ? '省电模式：已开启' : '省电模式：已关闭') + '  （暂停一直在动的装饰动画，加载/生成转圈不受影响）';
+        calmBtn.style.outline = on ? '2px solid #a8492e' : '';
+    }
+    renderCalm();
+    calmBtn.addEventListener('click', function () {
+        if (window.__stCalm) window.__stCalm.setOn(!window.__stCalm.isOn());
+        // 页面就绪后补一次全量暂停（刚开时动画可能还没起来）
+        if (window.__stCalm && window.__stCalm.isOn()) setTimeout(function () { window.__stCalmPauseAll && window.__stCalmPauseAll(); }, 300);
+        renderCalm();
+    });
+    smooth.body.appendChild(calmBtn);
+
+    // 4) 远处的楼层先不排版（content-visibility，离屏楼层跳过排版）
+    var cvBtn = document.createElement('button');
+    cvBtn.type = 'button';
+    cvBtn.className = 'menu_button';
+    cvBtn.style.cssText = 'width:100%;margin-bottom:10px;text-align:left;line-height:1.4;';
+    function renderCv() {
+        cvBtn.textContent = (__stChatCv ? '\u2714 ' : '') + '远处的楼层先不排版：' + (__stChatCv ? '已开启' : '已关闭')
+            + '  （离屏楼层先不排版，楼层多时出字和滑动更顺）';
+        cvBtn.style.outline = __stChatCv ? '2px solid #a8492e' : '';
+    }
+    renderCv();
+    cvBtn.addEventListener('click', function () {
+        __stChatCv = !__stChatCv;
+        applyUiOptions();
+        try { localStorage.setItem('__st_chat_cv', __stChatCv ? '1' : '0'); } catch (e) {}
+        // 同步给首页开关（双向：首页 → 前端的 home_flags 也会写这个 key）
+        renderCv();
+    });
+    smooth.body.appendChild(cvBtn);
+
+    // 5) 一键推荐
+    var recBtn = document.createElement('button');
+    recBtn.type = 'button';
+    recBtn.className = 'menu_button';
+    recBtn.style.cssText = 'width:100%;margin-top:2px;text-align:center;line-height:1.4;font-weight:600;background:#a8492e;color:#fff;min-height:46px;';
+    recBtn.textContent = '一键推荐';
+    recBtn.addEventListener('click', function () {
+        __stSetPUS('chat_truncation', 30);
+        __stSetPUS('streaming_fps', 30);
+        if (window.__stCalm && !window.__stCalm.isOn()) window.__stCalm.setOn(true);
+        setTimeout(function () { window.__stCalmPauseAll && window.__stCalmPauseAll(); }, 300);
+        if (!__stChatCv) { __stChatCv = true; applyUiOptions(); try { localStorage.setItem('__st_chat_cv', '1'); } catch (e) {} }
+        seg1.__redraw(); seg2.__redraw(); renderCalm(); renderCv();
+        try {
+            var c = window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext();
+            if (c && c.reloadCurrentChat) c.reloadCurrentChat();
+        } catch (e) {}
+        alert('已应用推荐设置：一次显示 30 层、流畅出字、省电模式开、远处楼层不排版开。');
+    });
+    smooth.body.appendChild(recBtn);
+
+    root.appendChild(smooth.wrap);
 
     // ===== 分栏 1：外部存储权限 =====
     var perm = makeFold('__st_perm', '外部存储权限', true);
