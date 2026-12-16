@@ -5015,6 +5015,21 @@
     .line 1287
     invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->divider(Landroid/widget/LinearLayout;)V
 
+    # [角色管理] 第二项: 酒馆角色卡列表, 折叠/导出/删除/全部导出/导入
+    sget v1, Lcom/sillytavern/mobile/HomeActivity;->INK:I
+
+    new-instance v2, Lcom/sillytavern/mobile/HomeActivity$buildDataSection$Char;
+
+    invoke-direct {v2, p0}, Lcom/sillytavern/mobile/HomeActivity$buildDataSection$Char;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    check-cast v2, Lkotlin/jvm/functions/Function0;
+
+    const-string v3, "\u89d2\u8272\u7ba1\u7406\uff08\u9152\u9986\u89d2\u8272\u5bfc\u5165\u5bfc\u51fa\uff09"
+
+    invoke-direct {p0, v0, v3, v1, v2}, Lcom/sillytavern/mobile/HomeActivity;->listRow(Landroid/widget/LinearLayout;Ljava/lang/String;ILkotlin/jvm/functions/Function0;)V
+
+    invoke-direct {p0, v0}, Lcom/sillytavern/mobile/HomeActivity;->divider(Landroid/widget/LinearLayout;)V
+
     sget v1, Lcom/sillytavern/mobile/HomeActivity;->INK:I
 
     new-instance v2, Lcom/sillytavern/mobile/HomeActivity$buildDataSection$1;

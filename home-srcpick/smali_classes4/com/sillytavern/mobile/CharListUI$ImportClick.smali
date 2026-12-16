@@ -48,7 +48,7 @@
     .registers 4
 
     .line 209
-    # 关闭角色管理弹窗，打开系统相册多选导入角色卡
+    # 关闭角色管理弹窗
     iget-object v0, p0, Lcom/sillytavern/mobile/CharListUI$ImportClick;->this$0:Lcom/sillytavern/mobile/CharListUI;
 
     # getter for: Lcom/sillytavern/mobile/CharListUI;->dialog:Landroid/app/AlertDialog;
@@ -68,6 +68,7 @@
     invoke-virtual {v0}, Landroid/app/AlertDialog;->dismiss()V
 
     :cond_10
+    # 取 act
     iget-object v0, p0, Lcom/sillytavern/mobile/CharListUI$ImportClick;->this$0:Lcom/sillytavern/mobile/CharListUI;
 
     # getter for: Lcom/sillytavern/mobile/CharListUI;->act:Lcom/sillytavern/mobile/HomeActivity;
@@ -75,7 +76,25 @@
 
     move-result-object v0
 
-    invoke-static {v0}, Lcom/sillytavern/mobile/CharAlbumImport;->launch(Landroid/app/Activity;)V
+    # 取 runtimeBase 绝对路径
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getRuntimeBase$p(Lcom/sillytavern/mobile/HomeActivity;)Ljava/io/File;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_2c
+
+    invoke-virtual {v1}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+
+    move-result-object v1
+
+    goto :goto_2d
+
+    :cond_2c
+    const-string v1, ""
+
+    :goto_2d
+    # CharAlbumImport.showImportMenu(act, runtimePath)
+    invoke-static {v0, v1}, Lcom/sillytavern/mobile/CharAlbumImport;->showImportMenu(Landroid/app/Activity;Ljava/lang/String;)V
 
     return-void
 .end method
