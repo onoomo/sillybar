@@ -6518,6 +6518,17 @@
 
     invoke-direct {p0, v5}, Lcom/sillytavern/mobile/HomeActivity;->buildOptimizeSection(Landroid/widget/LinearLayout;)V
 
+    # ===== [流畅设置] 首页新增流畅设置分组 =====
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->activeRuntimeDir()Ljava/io/File;
+
+    move-result-object v9
+
+    invoke-virtual {v9}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
+
+    move-result-object v10
+
+    invoke-static {p0, v5, v10}, Lcom/sillytavern/mobile/SmoothHomeUI;->build(Landroid/app/Activity;Landroid/widget/LinearLayout;Ljava/lang/String;)V
+
     const/4 v8, -0x1
 
     const/4 v4, -0x2

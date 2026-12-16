@@ -231,6 +231,42 @@ function __stSetPUS(key, value) {
     } catch (e) {}
 }
 
+// ===== 首页「流畅设置」同步：轮询 smooth_flags.json（与 home_flags 解耦）=====
+// 首页写入：trunc(显示层数) / fps(出字频率) / calm(省电) / lazy(远处不排版)
+var __stSmoothSig = '';
+function __stSyncSmoothFlags() {
+    try {
+        if (!window.jQuery || !jQuery.ajax) return;
+        jQuery.ajax({ url: '/smooth_flags.json', dataType: 'json', cache: false, timeout: 3000 })
+            .done(function (f) {
+                if (!f || typeof f !== 'object') return;
+                var sig = [f.trunc, f.fps, f.calm, f.lazy].join('|');
+                if (sig === __stSmoothSig) return;
+                __stSmoothSig = sig;
+                // 出字刷新频率 -> streaming_fps
+                if (f.fps != null && !isNaN(parseInt(f.fps, 10))) __stSetPUS('streaming_fps', parseInt(f.fps, 10));
+                // 一次显示层数 -> chat_truncation
+                if (f.trunc != null && !isNaN(parseInt(f.trunc, 10))) __stSetPUS('chat_truncation', parseInt(f.trunc, 10));
+                // 省电模式 -> mt-calm
+                if (f.calm != null && window.__stCalm) {
+                    var calmOn = (f.calm === '1' || f.calm === 1);
+                    if (calmOn !== window.__stCalm.isOn()) window.__stCalm.setOn(calmOn);
+                }
+                // 远处楼层先不排版 -> content-visibility (chat_cv)
+                if (f.lazy != null) {
+                    var lazyOn = (f.lazy === '1' || f.lazy === 1);
+                    if (lazyOn !== __stChatCv) {
+                        __stChatCv = lazyOn;
+                        try { localStorage.setItem('__st_chat_cv', lazyOn ? '1' : '0'); } catch (e) {}
+                        applyUiOptions();
+                    }
+                }
+            }).fail(function () {});
+    } catch (e) {}
+}
+__stSyncSmoothFlags();
+setInterval(__stSyncSmoothFlags, 1500);
+
 function lazyScanImgs() {
     if (!__stImgLazy || !__stLazyIO || !__stPlaceholder) return;
     var imgs = document.querySelectorAll('#chat img, .avatar img, #char-list img, .mes img');
