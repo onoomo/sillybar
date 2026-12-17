@@ -1392,3 +1392,32 @@
 
     return-void
 .end method
+
+.method public consumeHelperScriptQueue()Ljava/lang/String;
+    .locals 2
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    # 供注入 JS 读取并清空"待装酒馆助手脚本队列"，返回 {"ops":[...]}
+    :try_start_0
+    iget-object v0, p0, Lcom/sillytavern/mobile/MainActivity$LanBridge;->this$0:Lcom/sillytavern/mobile/MainActivity;
+
+    invoke-static {v0}, Lcom/sillytavern/mobile/MainActivity;->access$300(Lcom/sillytavern/mobile/MainActivity;)Ljava/io/File;
+
+    move-result-object v0
+
+    invoke-static {v0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->consumeQueue(Ljava/io/File;)Ljava/lang/String;
+
+    move-result-object v0
+    :try_end_0
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-object v0
+
+    :catch_0
+    move-exception v0
+
+    const-string v0, "{\"ops\":[]}"
+
+    return-object v0
+.end method

@@ -11,7 +11,7 @@
 .method static constructor <clinit>()V
     .registers 3
 
-    .line 106
+    .line 158
     const/4 v0, 0x2
 
     new-array v0, v0, [Ljava/lang/String;
@@ -36,34 +36,157 @@
 .method public constructor <init>()V
     .registers 1
 
-    .line 25
+    .line 27
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
     return-void
 .end method
 
+.method public static consumeQueue(Ljava/io/File;)Ljava/lang/String;
+    .registers 4
+
+    .line 144
+    const-string v0, "{\"ops\":[]}"
+
+    :try_start_2
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->queueFile(Ljava/io/File;)Ljava/io/File;
+
+    move-result-object p0
+
+    .line 145
+    invoke-virtual {p0}, Ljava/io/File;->isFile()Z
+
+    move-result v1
+
+    if-nez v1, :cond_d
+
+    return-object v0
+
+    .line 146
+    :cond_d
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readAll(Ljava/io/File;)Ljava/lang/String;
+
+    move-result-object v1
+    :try_end_11
+    .catchall {:try_start_2 .. :try_end_11} :catchall_36
+
+    .line 147
+    :try_start_11
+    invoke-virtual {p0}, Ljava/io/File;->isFile()Z
+
+    move-result v2
+
+    if-eqz v2, :cond_22
+
+    invoke-virtual {p0}, Ljava/io/File;->delete()Z
+
+    move-result v2
+
+    if-nez v2, :cond_22
+
+    invoke-virtual {p0}, Ljava/io/File;->deleteOnExit()V
+    :try_end_20
+    .catchall {:try_start_11 .. :try_end_20} :catchall_21
+
+    goto :goto_22
+
+    :catchall_21
+    move-exception p0
+
+    .line 148
+    :cond_22
+    :goto_22
+    if-eqz v1, :cond_35
+
+    :try_start_24
+    invoke-virtual {v1}, Ljava/lang/String;->trim()Ljava/lang/String;
+
+    move-result-object p0
+
+    invoke-virtual {p0}, Ljava/lang/String;->length()I
+
+    move-result p0
+
+    if-nez p0, :cond_2f
+
+    goto :goto_35
+
+    .line 149
+    :cond_2f
+    new-instance p0, Lorg/json/JSONObject;
+
+    invoke-direct {p0, v1}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+    :try_end_34
+    .catchall {:try_start_24 .. :try_end_34} :catchall_36
+
+    .line 150
+    return-object v1
+
+    .line 148
+    :cond_35
+    :goto_35
+    return-object v0
+
+    .line 151
+    :catchall_36
+    move-exception p0
+
+    .line 152
+    return-object v0
+.end method
+
+.method private static emptyQueue()Lorg/json/JSONObject;
+    .registers 3
+
+    .line 112
+    new-instance v0, Lorg/json/JSONObject;
+
+    invoke-direct {v0}, Lorg/json/JSONObject;-><init>()V
+
+    .line 113
+    :try_start_5
+    const-string v1, "ops"
+
+    new-instance v2, Lorg/json/JSONArray;
+
+    invoke-direct {v2}, Lorg/json/JSONArray;-><init>()V
+
+    invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    :try_end_f
+    .catchall {:try_start_5 .. :try_end_f} :catchall_10
+
+    goto :goto_11
+
+    :catchall_10
+    move-exception v1
+
+    .line 114
+    :goto_11
+    return-object v0
+.end method
+
 .method private static err(Ljava/lang/String;)Ljava/lang/String;
     .registers 4
 
-    .line 29
+    .line 31
     :try_start_0
     new-instance v0, Lorg/json/JSONObject;
 
     invoke-direct {v0}, Lorg/json/JSONObject;-><init>()V
 
-    .line 30
+    .line 32
     const-string v1, "ok"
 
     const/4 v2, 0x0
 
     invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
 
-    .line 31
+    .line 33
     const-string v1, "msg"
 
     invoke-virtual {v0, v1, p0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 32
+    .line 34
     invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
 
     move-result-object p0
@@ -72,29 +195,35 @@
 
     return-object p0
 
-    .line 33
+    .line 35
     :catchall_15
     move-exception p0
 
-    .line 34
+    .line 36
     const-string p0, "{\"ok\":false,\"msg\":\"error\"}"
 
     return-object p0
 .end method
 
 .method public static install(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
-    .registers 13
+    .registers 15
 
-    .line 185
-    const-string v0, "script"
+    .line 232
+    const-string v0, "op"
 
-    :try_start_2
-    invoke-static {p0, p1, v0}, Lcom/sillytavern/mobile/MirrorDownload;->fetchJsonOfType(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    const-string v1, "ops"
+
+    const-string v2, ""
+
+    const-string v3, "script"
+
+    :try_start_8
+    invoke-static {p0, p1, v3}, Lcom/sillytavern/mobile/MirrorDownload;->fetchJsonOfType(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object p1
 
-    .line 186
-    if-nez p1, :cond_f
+    .line 233
+    if-nez p1, :cond_15
 
     const-string p0, "\u4e0b\u8f7d\u5931\u8d25"
 
@@ -104,27 +233,24 @@
 
     return-object p0
 
-    .line 187
-    :cond_f
-    new-instance v1, Lorg/json/JSONObject;
+    .line 234
+    :cond_15
+    new-instance v4, Lorg/json/JSONObject;
 
-    invoke-direct {v1, p1}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+    invoke-direct {v4, p1}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
 
-    .line 188
+    .line 235
     const-string p1, "type"
 
-    const-string v2, ""
-
-    invoke-virtual {v1, p1, v2}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    invoke-virtual {v4, p1, v2}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object p1
 
-    .line 189
-    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    invoke-virtual {v3, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
     move-result p1
 
-    if-nez p1, :cond_29
+    if-nez p1, :cond_2d
 
     const-string p0, "\u4e0d\u662f\u6709\u6548\u7684\u9152\u9986\u52a9\u624b\u811a\u672c"
 
@@ -134,14 +260,14 @@
 
     return-object p0
 
-    .line 190
-    :cond_29
-    invoke-static {v1}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptId(Lorg/json/JSONObject;)Ljava/lang/String;
+    .line 236
+    :cond_2d
+    invoke-static {v4}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptId(Lorg/json/JSONObject;)Ljava/lang/String;
 
     move-result-object p1
 
-    .line 191
-    if-nez p1, :cond_36
+    .line 237
+    if-nez p1, :cond_3a
 
     const-string p0, "\u811a\u672c\u7f3a\u5c11 id/name"
 
@@ -151,331 +277,164 @@
 
     return-object p0
 
-    .line 193
-    :cond_36
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->settingsFile(Ljava/io/File;)Ljava/io/File;
+    .line 238
+    :cond_3a
+    const-string v5, "enabled"
 
-    move-result-object p0
+    const/4 v6, 0x1
 
-    .line 194
-    new-instance v2, Lorg/json/JSONObject;
+    invoke-virtual {v4, v5, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
 
-    invoke-virtual {p0}, Ljava/io/File;->isFile()Z
+    .line 240
+    new-instance v5, Lorg/json/JSONObject;
 
-    move-result v3
+    invoke-direct {v5}, Lorg/json/JSONObject;-><init>()V
 
-    if-eqz v3, :cond_47
+    .line 241
+    const-string v6, "install"
 
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readAll(Ljava/io/File;)Ljava/lang/String;
+    invoke-virtual {v5, v0, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    move-result-object v3
+    .line 242
+    invoke-virtual {v5, v3, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    goto :goto_49
+    .line 244
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readQueue(Ljava/io/File;)Lorg/json/JSONObject;
 
-    :cond_47
-    const-string v3, "{}"
+    move-result-object v4
 
-    :goto_49
-    invoke-direct {v2, v3}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
-
-    .line 195
-    const-string v3, "enabled"
-
-    const/4 v4, 0x1
-
-    invoke-virtual {v1, v3, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
-
-    .line 198
-    nop
-
-    .line 199
-    const/4 v3, 0x0
-
-    const/4 v4, 0x0
-
-    const/4 v5, 0x0
-
-    :goto_56
-    sget-object v6, Lcom/sillytavern/mobile/HelperScriptInstaller;->HELPER_KEYS:[Ljava/lang/String;
-
-    array-length v7, v6
-
-    if-ge v4, v7, :cond_ad
-
-    .line 200
-    aget-object v6, v6, v4
-
-    invoke-static {v2, v6}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptsArray(Lorg/json/JSONObject;Ljava/lang/String;)Lorg/json/JSONArray;
+    .line 245
+    invoke-virtual {v4, v1}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
 
     move-result-object v6
 
-    .line 201
-    if-nez v6, :cond_64
+    .line 246
+    if-nez v6, :cond_5f
 
-    goto :goto_aa
+    new-instance v6, Lorg/json/JSONArray;
 
-    .line 202
-    :cond_64
+    invoke-direct {v6}, Lorg/json/JSONArray;-><init>()V
+
+    invoke-virtual {v4, v1, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 248
+    :cond_5f
     new-instance v7, Lorg/json/JSONArray;
 
     invoke-direct {v7}, Lorg/json/JSONArray;-><init>()V
 
-    .line 203
+    .line 249
     const/4 v8, 0x0
 
-    :goto_6a
+    :goto_65
     invoke-virtual {v6}, Lorg/json/JSONArray;->length()I
 
     move-result v9
 
-    if-ge v8, v9, :cond_8e
+    if-ge v8, v9, :cond_aa
 
-    .line 204
+    .line 250
     invoke-virtual {v6, v8}, Lorg/json/JSONArray;->opt(I)Ljava/lang/Object;
 
     move-result-object v9
 
-    .line 205
+    .line 251
     instance-of v10, v9, Lorg/json/JSONObject;
 
-    if-eqz v10, :cond_88
+    if-eqz v10, :cond_a4
 
-    .line 206
+    .line 252
     move-object v10, v9
 
     check-cast v10, Lorg/json/JSONObject;
 
-    invoke-static {v10}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptId(Lorg/json/JSONObject;)Ljava/lang/String;
+    .line 253
+    invoke-virtual {v10, v3}, Lorg/json/JSONObject;->opt(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v11
+
+    instance-of v11, v11, Lorg/json/JSONObject;
+
+    if-eqz v11, :cond_8b
+
+    invoke-virtual {v10, v3}, Lorg/json/JSONObject;->opt(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v11
+
+    check-cast v11, Lorg/json/JSONObject;
+
+    invoke-static {v11, p1}, Lcom/sillytavern/mobile/HelperScriptInstaller;->matches(Lorg/json/JSONObject;Ljava/lang/String;)Z
+
+    move-result v11
+
+    if-eqz v11, :cond_8b
+
+    goto :goto_a7
+
+    .line 254
+    :cond_8b
+    const-string v11, "uninstall"
+
+    invoke-virtual {v10, v0, v2}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v12
+
+    invoke-virtual {v11, v12}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v11
+
+    if-eqz v11, :cond_a4
+
+    const-string v11, "id"
+
+    invoke-virtual {v10, v11, v2}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v10
 
-    .line 207
-    if-eqz v10, :cond_88
-
-    invoke-virtual {v10, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    invoke-virtual {p1, v10}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
     move-result v10
 
-    if-eqz v10, :cond_88
+    if-eqz v10, :cond_a4
 
-    goto :goto_8b
+    goto :goto_a7
 
-    .line 209
-    :cond_88
+    .line 256
+    :cond_a4
     invoke-virtual {v7, v9}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
 
-    .line 203
-    :goto_8b
+    .line 249
+    :goto_a7
     add-int/lit8 v8, v8, 0x1
 
-    goto :goto_6a
+    goto :goto_65
 
-    .line 211
-    :cond_8e
-    invoke-virtual {v7, v1}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
+    .line 258
+    :cond_aa
+    invoke-virtual {v7, v5}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
 
-    .line 212
-    const-string v6, "extension_settings"
+    .line 259
+    invoke-virtual {v4, v1, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    invoke-virtual {v2, v6}, Lorg/json/JSONObject;->getJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
+    .line 260
+    invoke-static {p0, v4}, Lcom/sillytavern/mobile/HelperScriptInstaller;->writeQueue(Ljava/io/File;Lorg/json/JSONObject;)V
 
-    move-result-object v6
-
-    sget-object v8, Lcom/sillytavern/mobile/HelperScriptInstaller;->HELPER_KEYS:[Ljava/lang/String;
-
-    aget-object v8, v8, v4
-
-    .line 213
-    invoke-virtual {v6, v8}, Lorg/json/JSONObject;->getJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object v6
-
-    invoke-virtual {v6, v0}, Lorg/json/JSONObject;->getJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object v6
-
-    const-string v8, "scripts"
-
-    invoke-virtual {v6, v8, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-
-    .line 214
-    add-int/lit8 v5, v5, 0x1
-
-    .line 199
-    :goto_aa
-    add-int/lit8 v4, v4, 0x1
-
-    goto :goto_56
-
-    .line 216
-    :cond_ad
-    if-nez v5, :cond_b6
-
-    const-string p0, "\u5199\u5165\u811a\u672c\u6570\u7ec4\u5931\u8d25"
-
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->err(Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object p0
-
-    return-object p0
-
-    .line 217
-    :cond_b6
-    invoke-virtual {v2}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
-
-    move-result-object v0
-
-    invoke-static {p0, v0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->writeAll(Ljava/io/File;Ljava/lang/String;)V
-    :try_end_bd
-    .catchall {:try_start_2 .. :try_end_bd} :catchall_11e
-
-    .line 220
-    nop
-
-    .line 222
-    :try_start_be
-    new-instance v0, Lorg/json/JSONObject;
-
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readAll(Ljava/io/File;)Ljava/lang/String;
-
-    move-result-object p0
-
-    invoke-direct {v0, p0}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
-    :try_end_c7
-    .catchall {:try_start_be .. :try_end_c7} :catchall_fe
-
-    .line 223
-    const/4 p0, 0x0
-
-    const/4 v1, 0x0
-
-    :goto_c9
-    :try_start_c9
-    sget-object v2, Lcom/sillytavern/mobile/HelperScriptInstaller;->HELPER_KEYS:[Ljava/lang/String;
-
-    array-length v4, v2
-
-    if-ge p0, v4, :cond_fa
-
-    .line 224
-    aget-object v2, v2, p0
-
-    invoke-static {v0, v2}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptsArray(Lorg/json/JSONObject;Ljava/lang/String;)Lorg/json/JSONArray;
-
-    move-result-object v2
-
-    .line 225
-    if-nez v2, :cond_d7
-
-    goto :goto_f7
-
-    .line 226
-    :cond_d7
-    const/4 v4, 0x0
-
-    :goto_d8
-    invoke-virtual {v2}, Lorg/json/JSONArray;->length()I
-
-    move-result v5
-
-    if-ge v4, v5, :cond_f7
-
-    .line 227
-    invoke-virtual {v2, v4}, Lorg/json/JSONArray;->opt(I)Ljava/lang/Object;
-
-    move-result-object v5
-
-    .line 228
-    instance-of v6, v5, Lorg/json/JSONObject;
-
-    if-eqz v6, :cond_f4
-
-    check-cast v5, Lorg/json/JSONObject;
-
-    invoke-static {v5}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptId(Lorg/json/JSONObject;)Ljava/lang/String;
-
-    move-result-object v5
-
-    invoke-virtual {p1, v5}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v5
-    :try_end_f0
-    .catchall {:try_start_c9 .. :try_end_f0} :catchall_fb
-
-    if-eqz v5, :cond_f4
-
-    add-int/lit8 v1, v1, 0x1
-
-    .line 226
-    :cond_f4
-    add-int/lit8 v4, v4, 0x1
-
-    goto :goto_d8
-
-    .line 223
-    :cond_f7
-    :goto_f7
-    add-int/lit8 p0, p0, 0x1
-
-    goto :goto_c9
-
-    .line 231
-    :cond_fa
-    goto :goto_100
-
-    :catchall_fb
-    move-exception p0
-
-    move v3, v1
-
-    goto :goto_ff
-
-    :catchall_fe
-    move-exception p0
-
-    :goto_ff
-    move v1, v3
-
-    .line 233
-    :goto_100
-    :try_start_100
-    new-instance p0, Ljava/lang/StringBuilder;
-
-    invoke-direct {p0}, Ljava/lang/StringBuilder;-><init>()V
-
-    const-string p1, "\u5df2\u5b89\u88c5 "
-
-    invoke-virtual {p0, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object p0
-
-    invoke-virtual {p0, v1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
-
-    move-result-object p0
-
-    const-string p1, " \u5904\uff0c\u91cd\u542f\u9152\u9986\u540e\u811a\u672c\u751f\u6548"
-
-    invoke-virtual {p0, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object p0
-
-    invoke-virtual {p0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object p0
+    .line 262
+    const-string p0, "\u5df2\u6392\u5165\u5b89\u88c5\u961f\u5217\uff0c\u8fdb\u5165\u9152\u9986\u540e\u81ea\u52a8\u751f\u6548\uff08\u65e0\u9700\u91cd\u542f\uff09"
 
     invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->okMsg(Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object p0
-    :try_end_11d
-    .catchall {:try_start_100 .. :try_end_11d} :catchall_11e
+    :try_end_b9
+    .catchall {:try_start_8 .. :try_end_b9} :catchall_ba
 
     return-object p0
 
-    .line 234
-    :catchall_11e
+    .line 263
+    :catchall_ba
     move-exception p0
 
-    .line 235
+    .line 264
     new-instance p1, Ljava/lang/StringBuilder;
 
     invoke-direct {p1}, Ljava/lang/StringBuilder;-><init>()V
@@ -510,122 +469,150 @@
 .end method
 
 .method public static isInstalled(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
-    .registers 9
+    .registers 12
 
-    .line 160
-    const/4 v0, 0x0
+    .line 180
+    const-string v0, ""
 
-    :try_start_1
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->settingsFile(Ljava/io/File;)Ljava/io/File;
+    const/4 v1, 0x0
 
-    move-result-object p0
-
-    .line 161
-    invoke-virtual {p0}, Ljava/io/File;->isFile()Z
-
-    move-result v1
-
-    if-nez v1, :cond_10
-
-    invoke-static {v0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->ok(Z)Ljava/lang/String;
-
-    move-result-object p0
-
-    return-object p0
-
-    .line 162
-    :cond_10
-    new-instance v1, Lorg/json/JSONObject;
-
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readAll(Ljava/io/File;)Ljava/lang/String;
-
-    move-result-object p0
-
-    invoke-direct {v1, p0}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
-
-    .line 163
-    const/4 p0, 0x0
-
-    :goto_1a
-    sget-object v2, Lcom/sillytavern/mobile/HelperScriptInstaller;->HELPER_KEYS:[Ljava/lang/String;
-
-    array-length v3, v2
-
-    if-ge p0, v3, :cond_63
-
-    .line 164
-    aget-object v2, v2, p0
-
-    invoke-static {v1, v2}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptsArray(Lorg/json/JSONObject;Ljava/lang/String;)Lorg/json/JSONArray;
+    :try_start_3
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readQueue(Ljava/io/File;)Lorg/json/JSONObject;
 
     move-result-object v2
 
-    .line 165
-    if-nez v2, :cond_28
+    .line 181
+    const-string v3, "ops"
 
-    goto :goto_60
+    invoke-virtual {v2, v3}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
 
-    .line 166
-    :cond_28
+    move-result-object v2
+    :try_end_d
+    .catchall {:try_start_3 .. :try_end_d} :catchall_d6
+
+    .line 182
     const/4 v3, 0x0
 
-    :goto_29
+    .line 183
+    const-string v4, "script"
+
+    const/4 v5, 0x1
+
+    if-eqz v2, :cond_64
+
+    .line 184
+    :try_start_13
     invoke-virtual {v2}, Lorg/json/JSONArray;->length()I
 
-    move-result v4
+    move-result v6
 
-    if-ge v3, v4, :cond_60
+    sub-int/2addr v6, v5
 
-    .line 167
-    invoke-virtual {v2, v3}, Lorg/json/JSONArray;->opt(I)Ljava/lang/Object;
+    :goto_18
+    if-ltz v6, :cond_64
 
-    move-result-object v4
+    .line 185
+    invoke-virtual {v2, v6}, Lorg/json/JSONArray;->opt(I)Ljava/lang/Object;
 
-    .line 168
-    instance-of v5, v4, Lorg/json/JSONObject;
+    move-result-object v7
 
-    if-nez v5, :cond_38
+    .line 186
+    instance-of v8, v7, Lorg/json/JSONObject;
 
-    goto :goto_5d
+    if-nez v8, :cond_23
 
-    .line 169
-    :cond_38
-    move-object v5, v4
+    goto :goto_61
 
-    check-cast v5, Lorg/json/JSONObject;
+    .line 187
+    :cond_23
+    check-cast v7, Lorg/json/JSONObject;
 
-    invoke-static {v5}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptId(Lorg/json/JSONObject;)Ljava/lang/String;
+    .line 188
+    const-string v8, "op"
 
-    move-result-object v5
+    invoke-virtual {v7, v8, v0}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
-    .line 170
-    if-eqz v5, :cond_5d
+    move-result-object v8
 
-    invoke-virtual {v5, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    .line 189
+    const-string v9, "install"
 
-    move-result v5
+    invoke-virtual {v9, v8}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    if-nez v5, :cond_57
+    move-result v9
 
-    check-cast v4, Lorg/json/JSONObject;
+    if-eqz v9, :cond_4a
 
-    const-string v5, "name"
+    invoke-virtual {v7, v4}, Lorg/json/JSONObject;->opt(Ljava/lang/String;)Ljava/lang/Object;
 
-    const-string v6, ""
+    move-result-object v9
 
-    invoke-virtual {v4, v5, v6}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    instance-of v9, v9, Lorg/json/JSONObject;
 
-    move-result-object v4
+    if-eqz v9, :cond_4a
 
-    invoke-virtual {v4, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    .line 190
+    invoke-virtual {v7, v4}, Lorg/json/JSONObject;->opt(Ljava/lang/String;)Ljava/lang/Object;
 
-    move-result v4
+    move-result-object v9
 
-    if-eqz v4, :cond_5d
+    check-cast v9, Lorg/json/JSONObject;
 
-    .line 171
-    :cond_57
-    const/4 p0, 0x1
+    invoke-static {v9, p1}, Lcom/sillytavern/mobile/HelperScriptInstaller;->matches(Lorg/json/JSONObject;Ljava/lang/String;)Z
+
+    move-result v9
+
+    if-eqz v9, :cond_4a
+
+    .line 191
+    sget-object v3, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
+
+    .line 192
+    goto :goto_64
+
+    .line 194
+    :cond_4a
+    const-string v9, "uninstall"
+
+    invoke-virtual {v9, v8}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v8
+
+    if-eqz v8, :cond_61
+
+    const-string v8, "id"
+
+    invoke-virtual {v7, v8, v0}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v7
+
+    invoke-virtual {p1, v7}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v7
+
+    if-eqz v7, :cond_61
+
+    .line 195
+    sget-object v3, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
+
+    .line 196
+    goto :goto_64
+
+    .line 184
+    :cond_61
+    :goto_61
+    add-int/lit8 v6, v6, -0x1
+
+    goto :goto_18
+
+    .line 200
+    :cond_64
+    :goto_64
+    if-eqz v3, :cond_6f
+
+    invoke-virtual {v3}, Ljava/lang/Boolean;->booleanValue()Z
+
+    move-result p0
 
     invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->ok(Z)Ljava/lang/String;
 
@@ -633,64 +620,236 @@
 
     return-object p0
 
-    .line 166
-    :cond_5d
-    :goto_5d
-    add-int/lit8 v3, v3, 0x1
-
-    goto :goto_29
-
-    .line 163
-    :cond_60
-    :goto_60
-    add-int/lit8 p0, p0, 0x1
-
-    goto :goto_1a
-
-    .line 175
-    :cond_63
-    invoke-static {v0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->ok(Z)Ljava/lang/String;
+    .line 203
+    :cond_6f
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->settingsFile(Ljava/io/File;)Ljava/io/File;
 
     move-result-object p0
-    :try_end_67
-    .catchall {:try_start_1 .. :try_end_67} :catchall_68
+
+    .line 204
+    invoke-virtual {p0}, Ljava/io/File;->isFile()Z
+
+    move-result v0
+
+    if-nez v0, :cond_7e
+
+    invoke-static {v1}, Lcom/sillytavern/mobile/HelperScriptInstaller;->ok(Z)Ljava/lang/String;
+
+    move-result-object p0
 
     return-object p0
 
-    .line 176
-    :catchall_68
+    .line 205
+    :cond_7e
+    new-instance v0, Lorg/json/JSONObject;
+
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readAll(Ljava/io/File;)Ljava/lang/String;
+
+    move-result-object p0
+
+    invoke-direct {v0, p0}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+
+    .line 206
+    const/4 p0, 0x0
+
+    :goto_88
+    sget-object v2, Lcom/sillytavern/mobile/HelperScriptInstaller;->HELPER_KEYS:[Ljava/lang/String;
+
+    array-length v3, v2
+
+    if-ge p0, v3, :cond_d1
+
+    .line 207
+    const-string v3, "extension_settings"
+
+    invoke-virtual {v0, v3}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
+
+    move-result-object v3
+
+    .line 208
+    if-nez v3, :cond_96
+
+    goto :goto_ce
+
+    .line 209
+    :cond_96
+    aget-object v2, v2, p0
+
+    invoke-virtual {v3, v2}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
+
+    move-result-object v2
+
+    .line 210
+    if-nez v2, :cond_9f
+
+    goto :goto_ce
+
+    .line 211
+    :cond_9f
+    invoke-virtual {v2, v4}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
+
+    move-result-object v2
+
+    .line 212
+    if-nez v2, :cond_a6
+
+    goto :goto_ce
+
+    .line 213
+    :cond_a6
+    const-string v3, "scripts"
+
+    invoke-virtual {v2, v3}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
+
+    move-result-object v2
+
+    .line 214
+    if-nez v2, :cond_af
+
+    goto :goto_ce
+
+    .line 215
+    :cond_af
+    const/4 v3, 0x0
+
+    :goto_b0
+    invoke-virtual {v2}, Lorg/json/JSONArray;->length()I
+
+    move-result v6
+
+    if-ge v3, v6, :cond_ce
+
+    .line 216
+    invoke-virtual {v2, v3}, Lorg/json/JSONArray;->opt(I)Ljava/lang/Object;
+
+    move-result-object v6
+
+    .line 217
+    instance-of v7, v6, Lorg/json/JSONObject;
+
+    if-eqz v7, :cond_cb
+
+    check-cast v6, Lorg/json/JSONObject;
+
+    invoke-static {v6, p1}, Lcom/sillytavern/mobile/HelperScriptInstaller;->matches(Lorg/json/JSONObject;Ljava/lang/String;)Z
+
+    move-result v6
+
+    if-eqz v6, :cond_cb
+
+    invoke-static {v5}, Lcom/sillytavern/mobile/HelperScriptInstaller;->ok(Z)Ljava/lang/String;
+
+    move-result-object p0
+
+    return-object p0
+
+    .line 215
+    :cond_cb
+    add-int/lit8 v3, v3, 0x1
+
+    goto :goto_b0
+
+    .line 206
+    :cond_ce
+    :goto_ce
+    add-int/lit8 p0, p0, 0x1
+
+    goto :goto_88
+
+    .line 220
+    :cond_d1
+    invoke-static {v1}, Lcom/sillytavern/mobile/HelperScriptInstaller;->ok(Z)Ljava/lang/String;
+
+    move-result-object p0
+    :try_end_d5
+    .catchall {:try_start_13 .. :try_end_d5} :catchall_d6
+
+    return-object p0
+
+    .line 221
+    :catchall_d6
     move-exception p0
 
-    .line 177
-    invoke-static {v0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->ok(Z)Ljava/lang/String;
+    .line 222
+    invoke-static {v1}, Lcom/sillytavern/mobile/HelperScriptInstaller;->ok(Z)Ljava/lang/String;
 
     move-result-object p0
 
     return-object p0
 .end method
 
+.method private static matches(Lorg/json/JSONObject;Ljava/lang/String;)Z
+    .registers 5
+
+    .line 169
+    const/4 v0, 0x0
+
+    if-eqz p0, :cond_20
+
+    if-nez p1, :cond_6
+
+    goto :goto_20
+
+    .line 170
+    :cond_6
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptId(Lorg/json/JSONObject;)Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {p1, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_1e
+
+    const-string v1, "name"
+
+    const-string v2, ""
+
+    invoke-virtual {p0, v1, v2}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object p0
+
+    invoke-virtual {p1, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result p0
+
+    if-eqz p0, :cond_1f
+
+    :cond_1e
+    const/4 v0, 0x1
+
+    :cond_1f
+    return v0
+
+    .line 169
+    :cond_20
+    :goto_20
+    return v0
+.end method
+
 .method private static ok(Z)Ljava/lang/String;
     .registers 4
 
-    .line 40
+    .line 42
     :try_start_0
     new-instance v0, Lorg/json/JSONObject;
 
     invoke-direct {v0}, Lorg/json/JSONObject;-><init>()V
 
-    .line 41
+    .line 43
     const-string v1, "ok"
 
     const/4 v2, 0x1
 
     invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
 
-    .line 42
+    .line 44
     const-string v1, "installed"
 
     invoke-virtual {v0, v1, p0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
 
-    .line 43
+    .line 45
     invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
 
     move-result-object p0
@@ -699,11 +858,11 @@
 
     return-object p0
 
-    .line 44
+    .line 46
     :catchall_15
     move-exception p0
 
-    .line 45
+    .line 47
     const-string p0, "{\"ok\":true}"
 
     return-object p0
@@ -712,25 +871,25 @@
 .method private static okMsg(Ljava/lang/String;)Ljava/lang/String;
     .registers 4
 
-    .line 51
+    .line 53
     :try_start_0
     new-instance v0, Lorg/json/JSONObject;
 
     invoke-direct {v0}, Lorg/json/JSONObject;-><init>()V
 
-    .line 52
+    .line 54
     const-string v1, "ok"
 
     const/4 v2, 0x1
 
     invoke-virtual {v0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
 
-    .line 53
+    .line 55
     const-string v1, "msg"
 
     invoke-virtual {v0, v1, p0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 54
+    .line 56
     invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
 
     move-result-object p0
@@ -739,28 +898,41 @@
 
     return-object p0
 
-    .line 55
+    .line 57
     :catchall_15
     move-exception p0
 
-    .line 56
+    .line 58
     const-string p0, "{\"ok\":true}"
 
     return-object p0
 .end method
 
+.method private static queueFile(Ljava/io/File;)Ljava/io/File;
+    .registers 3
+
+    .line 73
+    new-instance v0, Ljava/io/File;
+
+    const-string v1, "data/default-user/helper_scripts_pending.json"
+
+    invoke-direct {v0, p0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    return-object v0
+.end method
+
 .method private static readAll(Ljava/io/File;)Ljava/lang/String;
     .registers 7
 
-    .line 70
+    .line 77
     new-instance v0, Ljava/lang/StringBuilder;
 
     invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
 
-    .line 71
+    .line 78
     nop
 
-    .line 73
+    .line 80
     const/4 v1, 0x0
 
     :try_start_7
@@ -770,13 +942,13 @@
     :try_end_c
     .catchall {:try_start_7 .. :try_end_c} :catchall_2c
 
-    .line 74
+    .line 81
     const/16 p0, 0x2000
 
     :try_start_e
     new-array p0, p0, [B
 
-    .line 76
+    .line 83
     :goto_10
     invoke-virtual {v2, p0}, Ljava/io/InputStream;->read([B)I
 
@@ -784,7 +956,7 @@
 
     if-lez v1, :cond_22
 
-    .line 77
+    .line 84
     new-instance v3, Ljava/lang/String;
 
     const/4 v4, 0x0
@@ -799,11 +971,11 @@
 
     goto :goto_10
 
-    .line 81
+    .line 88
     :cond_22
     nop
 
-    .line 82
+    .line 89
     :try_start_23
     invoke-virtual {v2}, Ljava/io/InputStream;->close()V
 
@@ -814,7 +986,7 @@
 
     goto :goto_32
 
-    .line 79
+    .line 86
     :catchall_29
     move-exception p0
 
@@ -825,16 +997,16 @@
     :catchall_2c
     move-exception p0
 
-    .line 81
+    .line 88
     :goto_2d
     if-eqz v1, :cond_32
 
-    .line 82
+    .line 89
     invoke-virtual {v1}, Ljava/io/InputStream;->close()V
     :try_end_32
     .catchall {:try_start_23 .. :try_end_32} :catchall_27
 
-    .line 85
+    .line 92
     :cond_32
     :goto_32
     invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
@@ -844,17 +1016,117 @@
     return-object p0
 .end method
 
+.method private static readQueue(Ljava/io/File;)Lorg/json/JSONObject;
+    .registers 3
+
+    .line 119
+    const-string v0, "ops"
+
+    :try_start_2
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->queueFile(Ljava/io/File;)Ljava/io/File;
+
+    move-result-object p0
+
+    .line 120
+    invoke-virtual {p0}, Ljava/io/File;->isFile()Z
+
+    move-result v1
+
+    if-nez v1, :cond_11
+
+    invoke-static {}, Lcom/sillytavern/mobile/HelperScriptInstaller;->emptyQueue()Lorg/json/JSONObject;
+
+    move-result-object p0
+
+    return-object p0
+
+    .line 121
+    :cond_11
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readAll(Ljava/io/File;)Ljava/lang/String;
+
+    move-result-object p0
+
+    .line 122
+    if-eqz p0, :cond_3e
+
+    invoke-virtual {p0}, Ljava/lang/String;->trim()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Ljava/lang/String;->length()I
+
+    move-result v1
+
+    if-nez v1, :cond_22
+
+    goto :goto_3e
+
+    .line 123
+    :cond_22
+    new-instance v1, Lorg/json/JSONObject;
+
+    invoke-direct {v1, p0}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+
+    .line 124
+    invoke-virtual {v1, v0}, Lorg/json/JSONObject;->has(Ljava/lang/String;)Z
+
+    move-result p0
+
+    if-eqz p0, :cond_35
+
+    invoke-virtual {v1, v0}, Lorg/json/JSONObject;->opt(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object p0
+
+    instance-of p0, p0, Lorg/json/JSONArray;
+
+    if-nez p0, :cond_3d
+
+    :cond_35
+    new-instance p0, Lorg/json/JSONArray;
+
+    invoke-direct {p0}, Lorg/json/JSONArray;-><init>()V
+
+    invoke-virtual {v1, v0, p0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    .line 125
+    :cond_3d
+    return-object v1
+
+    .line 122
+    :cond_3e
+    :goto_3e
+    invoke-static {}, Lcom/sillytavern/mobile/HelperScriptInstaller;->emptyQueue()Lorg/json/JSONObject;
+
+    move-result-object p0
+    :try_end_42
+    .catchall {:try_start_2 .. :try_end_42} :catchall_43
+
+    return-object p0
+
+    .line 126
+    :catchall_43
+    move-exception p0
+
+    .line 127
+    invoke-static {}, Lcom/sillytavern/mobile/HelperScriptInstaller;->emptyQueue()Lorg/json/JSONObject;
+
+    move-result-object p0
+
+    return-object p0
+.end method
+
 .method private static scriptId(Lorg/json/JSONObject;)Ljava/lang/String;
     .registers 5
 
-    .line 150
+    .line 161
     const/4 v0, 0x0
 
     if-nez p0, :cond_4
 
     return-object v0
 
-    .line 151
+    .line 162
     :cond_4
     const-string v1, "id"
 
@@ -864,7 +1136,7 @@
 
     move-result-object v1
 
-    .line 152
+    .line 163
     if-eqz v1, :cond_15
 
     invoke-virtual {v1}, Ljava/lang/String;->length()I
@@ -875,7 +1147,7 @@
 
     return-object v1
 
-    .line 153
+    .line 164
     :cond_15
     const-string v1, "name"
 
@@ -883,7 +1155,7 @@
 
     move-result-object p0
 
-    .line 154
+    .line 165
     if-eqz p0, :cond_36
 
     invoke-virtual {p0}, Ljava/lang/String;->length()I
@@ -914,174 +1186,31 @@
     return-object v0
 .end method
 
-.method private static scriptsArray(Lorg/json/JSONObject;)Lorg/json/JSONArray;
-    .registers 3
-
-    .line 146
-    sget-object v0, Lcom/sillytavern/mobile/HelperScriptInstaller;->HELPER_KEYS:[Ljava/lang/String;
-
-    const/4 v1, 0x0
-
-    aget-object v0, v0, v1
-
-    invoke-static {p0, v0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptsArray(Lorg/json/JSONObject;Ljava/lang/String;)Lorg/json/JSONArray;
-
-    move-result-object p0
-
-    return-object p0
-.end method
-
-.method private static scriptsArray(Lorg/json/JSONObject;Ljava/lang/String;)Lorg/json/JSONArray;
-    .registers 8
-
-    .line 111
-    const-string v0, "scripts"
-
-    const-string v1, "global"
-
-    const-string v2, "enabled"
-
-    const-string v3, "script"
-
-    const-string v4, "extension_settings"
-
-    :try_start_a
-    invoke-virtual {p0, v4}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object v5
-
-    .line 112
-    if-nez v5, :cond_18
-
-    .line 113
-    new-instance v5, Lorg/json/JSONObject;
-
-    invoke-direct {v5}, Lorg/json/JSONObject;-><init>()V
-
-    .line 114
-    invoke-virtual {p0, v4, v5}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-
-    .line 116
-    :cond_18
-    invoke-virtual {v5, p1}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object p0
-
-    .line 117
-    if-nez p0, :cond_26
-
-    .line 118
-    new-instance p0, Lorg/json/JSONObject;
-
-    invoke-direct {p0}, Lorg/json/JSONObject;-><init>()V
-
-    .line 119
-    invoke-virtual {v5, p1, p0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-
-    .line 121
-    :cond_26
-    invoke-virtual {p0, v3}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object p1
-
-    .line 122
-    if-nez p1, :cond_34
-
-    .line 123
-    new-instance p1, Lorg/json/JSONObject;
-
-    invoke-direct {p1}, Lorg/json/JSONObject;-><init>()V
-
-    .line 124
-    invoke-virtual {p0, v3, p1}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-
-    .line 127
-    :cond_34
-    invoke-virtual {p1, v2}, Lorg/json/JSONObject;->optJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
-
-    move-result-object p0
-
-    .line 128
-    if-nez p0, :cond_42
-
-    .line 129
-    new-instance p0, Lorg/json/JSONObject;
-
-    invoke-direct {p0}, Lorg/json/JSONObject;-><init>()V
-
-    .line 130
-    invoke-virtual {p1, v2, p0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-
-    .line 132
-    :cond_42
-    invoke-virtual {p0, v1}, Lorg/json/JSONObject;->has(Ljava/lang/String;)Z
-
-    move-result v2
-
-    if-nez v2, :cond_4c
-
-    const/4 v2, 0x1
-
-    invoke-virtual {p0, v1, v2}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
-
-    .line 133
-    :cond_4c
-    invoke-virtual {p1, v0}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
-
-    move-result-object p0
-
-    .line 134
-    if-nez p0, :cond_5a
-
-    .line 135
-    new-instance p0, Lorg/json/JSONArray;
-
-    invoke-direct {p0}, Lorg/json/JSONArray;-><init>()V
-
-    .line 136
-    invoke-virtual {p1, v0, p0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
-    :try_end_5a
-    .catchall {:try_start_a .. :try_end_5a} :catchall_5b
-
-    .line 138
-    :cond_5a
-    return-object p0
-
-    .line 139
-    :catchall_5b
-    move-exception p0
-
-    .line 140
-    const/4 p0, 0x0
-
-    return-object p0
-.end method
-
 .method private static settingsFile(Ljava/io/File;)Ljava/io/File;
     .registers 4
 
-    .line 62
+    .line 64
     new-instance v0, Ljava/io/File;
 
     const-string v1, "data"
 
     invoke-direct {v0, p0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 63
+    .line 65
     new-instance v1, Ljava/io/File;
 
     const-string v2, "default-user"
 
     invoke-direct {v1, v0, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 64
+    .line 66
     new-instance v0, Ljava/io/File;
 
     const-string v2, "settings.json"
 
     invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 65
+    .line 67
     invoke-virtual {v0}, Ljava/io/File;->isFile()Z
 
     move-result v1
@@ -1090,7 +1219,7 @@
 
     return-object v0
 
-    .line 66
+    .line 68
     :cond_1c
     new-instance v0, Ljava/io/File;
 
@@ -1102,211 +1231,198 @@
 .end method
 
 .method public static uninstall(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
-    .registers 12
+    .registers 18
 
-    .line 242
-    :try_start_0
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->settingsFile(Ljava/io/File;)Ljava/io/File;
+    .line 271
+    move-object/from16 v0, p1
 
-    move-result-object p0
+    const-string v1, "script"
 
-    .line 243
-    invoke-virtual {p0}, Ljava/io/File;->isFile()Z
+    const-string v2, "id"
 
-    move-result v0
+    const-string v3, "uninstall"
 
-    if-nez v0, :cond_11
+    const-string v4, ""
 
-    const-string p0, "\u5df2\u5220\u9664"
+    const-string v5, "ops"
 
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->okMsg(Ljava/lang/String;)Ljava/lang/String;
+    const-string v6, "op"
 
-    move-result-object p0
+    :try_start_e
+    new-instance v7, Lorg/json/JSONObject;
 
-    return-object p0
+    invoke-direct {v7}, Lorg/json/JSONObject;-><init>()V
 
-    .line 244
-    :cond_11
-    new-instance v0, Lorg/json/JSONObject;
+    .line 272
+    invoke-virtual {v7, v6, v3}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readAll(Ljava/io/File;)Ljava/lang/String;
+    .line 273
+    invoke-virtual {v7, v2, v0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    move-result-object v1
+    .line 275
+    invoke-static/range {p0 .. p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->readQueue(Ljava/io/File;)Lorg/json/JSONObject;
 
-    invoke-direct {v0, v1}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+    move-result-object v8
 
-    .line 245
-    const/4 v1, 0x0
+    .line 276
+    invoke-virtual {v8, v5}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
 
-    const/4 v2, 0x0
+    move-result-object v9
 
-    :goto_1c
-    sget-object v3, Lcom/sillytavern/mobile/HelperScriptInstaller;->HELPER_KEYS:[Ljava/lang/String;
+    .line 277
+    if-nez v9, :cond_2b
 
-    array-length v4, v3
+    new-instance v9, Lorg/json/JSONArray;
 
-    if-ge v2, v4, :cond_81
+    invoke-direct {v9}, Lorg/json/JSONArray;-><init>()V
 
-    .line 246
-    aget-object v3, v3, v2
+    invoke-virtual {v8, v5, v9}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    invoke-static {v0, v3}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptsArray(Lorg/json/JSONObject;Ljava/lang/String;)Lorg/json/JSONArray;
+    .line 278
+    :cond_2b
+    new-instance v10, Lorg/json/JSONArray;
 
-    move-result-object v3
+    invoke-direct {v10}, Lorg/json/JSONArray;-><init>()V
 
-    .line 247
-    if-nez v3, :cond_2a
+    .line 279
+    const/4 v11, 0x0
 
-    goto :goto_7e
+    :goto_31
+    invoke-virtual {v9}, Lorg/json/JSONArray;->length()I
 
-    .line 248
-    :cond_2a
-    new-instance v4, Lorg/json/JSONArray;
+    move-result v12
 
-    invoke-direct {v4}, Lorg/json/JSONArray;-><init>()V
+    if-ge v11, v12, :cond_7e
 
-    .line 249
-    const/4 v5, 0x0
+    .line 280
+    invoke-virtual {v9, v11}, Lorg/json/JSONArray;->opt(I)Ljava/lang/Object;
 
-    :goto_30
-    invoke-virtual {v3}, Lorg/json/JSONArray;->length()I
+    move-result-object v12
 
-    move-result v6
+    .line 281
+    instance-of v13, v12, Lorg/json/JSONObject;
 
-    if-ge v5, v6, :cond_65
+    if-eqz v13, :cond_78
 
-    .line 250
-    invoke-virtual {v3, v5}, Lorg/json/JSONArray;->opt(I)Ljava/lang/Object;
+    .line 282
+    move-object v13, v12
 
-    move-result-object v6
+    check-cast v13, Lorg/json/JSONObject;
 
-    .line 251
-    instance-of v7, v6, Lorg/json/JSONObject;
+    .line 283
+    const-string v14, "install"
 
-    if-eqz v7, :cond_5f
+    invoke-virtual {v13, v6, v4}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
-    .line 252
-    move-object v7, v6
+    move-result-object v15
 
-    check-cast v7, Lorg/json/JSONObject;
+    invoke-virtual {v14, v15}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    invoke-static {v7}, Lcom/sillytavern/mobile/HelperScriptInstaller;->scriptId(Lorg/json/JSONObject;)Ljava/lang/String;
+    move-result v14
 
-    move-result-object v7
+    if-eqz v14, :cond_63
 
-    .line 253
-    if-eqz v7, :cond_5f
+    invoke-virtual {v13, v1}, Lorg/json/JSONObject;->opt(Ljava/lang/String;)Ljava/lang/Object;
 
-    invoke-virtual {v7, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result-object v14
 
-    move-result v7
+    instance-of v14, v14, Lorg/json/JSONObject;
 
-    if-nez v7, :cond_5e
+    if-eqz v14, :cond_63
 
-    move-object v7, v6
+    .line 284
+    invoke-virtual {v13, v1}, Lorg/json/JSONObject;->opt(Ljava/lang/String;)Ljava/lang/Object;
 
-    check-cast v7, Lorg/json/JSONObject;
+    move-result-object v14
 
-    const-string v8, "name"
+    check-cast v14, Lorg/json/JSONObject;
 
-    const-string v9, ""
+    invoke-static {v14, v0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->matches(Lorg/json/JSONObject;Ljava/lang/String;)Z
 
-    invoke-virtual {v7, v8, v9}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result v14
 
-    move-result-object v7
+    if-eqz v14, :cond_63
 
-    invoke-virtual {v7, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    goto :goto_7b
 
-    move-result v7
+    .line 285
+    :cond_63
+    invoke-virtual {v13, v6, v4}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
-    if-eqz v7, :cond_5f
+    move-result-object v14
 
-    :cond_5e
-    goto :goto_62
+    invoke-virtual {v3, v14}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    .line 255
-    :cond_5f
-    invoke-virtual {v4, v6}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
+    move-result v14
 
-    .line 249
-    :goto_62
-    add-int/lit8 v5, v5, 0x1
+    if-eqz v14, :cond_78
 
-    goto :goto_30
+    invoke-virtual {v13, v2, v4}, Lorg/json/JSONObject;->optString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
-    .line 257
-    :cond_65
-    const-string v3, "extension_settings"
+    move-result-object v13
 
-    invoke-virtual {v0, v3}, Lorg/json/JSONObject;->getJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
+    invoke-virtual {v0, v13}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    move-result-object v3
+    move-result v13
 
-    sget-object v5, Lcom/sillytavern/mobile/HelperScriptInstaller;->HELPER_KEYS:[Ljava/lang/String;
+    if-eqz v13, :cond_78
 
-    aget-object v5, v5, v2
+    goto :goto_7b
 
-    .line 258
-    invoke-virtual {v3, v5}, Lorg/json/JSONObject;->getJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
+    .line 287
+    :cond_78
+    invoke-virtual {v10, v12}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
 
-    move-result-object v3
+    .line 279
+    :goto_7b
+    add-int/lit8 v11, v11, 0x1
 
-    const-string v5, "script"
+    goto :goto_31
 
-    invoke-virtual {v3, v5}, Lorg/json/JSONObject;->getJSONObject(Ljava/lang/String;)Lorg/json/JSONObject;
+    .line 289
+    :cond_7e
+    invoke-virtual {v10, v7}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
 
-    move-result-object v3
+    .line 290
+    invoke-virtual {v8, v5, v10}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    const-string v5, "scripts"
+    .line 291
+    move-object/from16 v0, p0
 
-    invoke-virtual {v3, v5, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-static {v0, v8}, Lcom/sillytavern/mobile/HelperScriptInstaller;->writeQueue(Ljava/io/File;Lorg/json/JSONObject;)V
 
-    .line 245
-    :goto_7e
-    add-int/lit8 v2, v2, 0x1
+    .line 292
+    const-string v0, "\u5df2\u6392\u5165\u5220\u9664\u961f\u5217\uff0c\u8fdb\u5165\u9152\u9986\u540e\u81ea\u52a8\u79fb\u9664"
 
-    goto :goto_1c
+    invoke-static {v0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->okMsg(Ljava/lang/String;)Ljava/lang/String;
 
-    .line 260
-    :cond_81
-    invoke-virtual {v0}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+    move-result-object v0
+    :try_end_8f
+    .catchall {:try_start_e .. :try_end_8f} :catchall_90
 
-    move-result-object p1
+    return-object v0
 
-    invoke-static {p0, p1}, Lcom/sillytavern/mobile/HelperScriptInstaller;->writeAll(Ljava/io/File;Ljava/lang/String;)V
+    .line 293
+    :catchall_90
+    move-exception v0
 
-    .line 261
-    const-string p0, "\u5df2\u5220\u9664\uff0c\u91cd\u542f\u9152\u9986\u751f\u6548"
+    .line 294
+    const-string v0, "\u5220\u9664\u5931\u8d25"
 
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->okMsg(Ljava/lang/String;)Ljava/lang/String;
+    invoke-static {v0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->err(Ljava/lang/String;)Ljava/lang/String;
 
-    move-result-object p0
-    :try_end_8e
-    .catchall {:try_start_0 .. :try_end_8e} :catchall_8f
+    move-result-object v0
 
-    return-object p0
-
-    .line 262
-    :catchall_8f
-    move-exception p0
-
-    .line 263
-    const-string p0, "\u5220\u9664\u5931\u8d25"
-
-    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->err(Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object p0
-
-    return-object p0
+    return-object v0
 .end method
 
 .method private static writeAll(Ljava/io/File;Ljava/lang/String;)V
     .registers 5
 
-    .line 89
+    .line 96
     nop
 
-    .line 91
+    .line 98
     const/4 v0, 0x0
 
     :try_start_2
@@ -1314,7 +1430,7 @@
 
     move-result-object v1
 
-    .line 92
+    .line 99
     if-eqz v1, :cond_11
 
     invoke-virtual {v1}, Ljava/io/File;->exists()Z
@@ -1325,7 +1441,7 @@
 
     invoke-virtual {v1}, Ljava/io/File;->mkdirs()Z
 
-    .line 93
+    .line 100
     :cond_11
     new-instance v1, Ljava/io/FileOutputStream;
 
@@ -1333,7 +1449,7 @@
     :try_end_16
     .catchall {:try_start_2 .. :try_end_16} :catchall_2c
 
-    .line 94
+    .line 101
     :try_start_16
     const-string p0, "UTF-8"
 
@@ -1343,15 +1459,15 @@
 
     invoke-virtual {v1, p0}, Ljava/io/FileOutputStream;->write([B)V
 
-    .line 95
+    .line 102
     invoke-virtual {v1}, Ljava/io/FileOutputStream;->flush()V
     :try_end_22
     .catchall {:try_start_16 .. :try_end_22} :catchall_29
 
-    .line 98
+    .line 105
     nop
 
-    .line 99
+    .line 106
     :try_start_23
     invoke-virtual {v1}, Ljava/io/FileOutputStream;->close()V
 
@@ -1362,7 +1478,7 @@
 
     goto :goto_32
 
-    .line 96
+    .line 103
     :catchall_29
     move-exception p0
 
@@ -1373,17 +1489,47 @@
     :catchall_2c
     move-exception p0
 
-    .line 98
+    .line 105
     :goto_2d
     if-eqz v0, :cond_32
 
-    .line 99
+    .line 106
     invoke-virtual {v0}, Ljava/io/FileOutputStream;->close()V
     :try_end_32
     .catchall {:try_start_23 .. :try_end_32} :catchall_27
 
-    .line 102
+    .line 109
     :cond_32
     :goto_32
+    return-void
+.end method
+
+.method private static writeQueue(Ljava/io/File;Lorg/json/JSONObject;)V
+    .registers 2
+
+    .line 133
+    :try_start_0
+    invoke-static {p0}, Lcom/sillytavern/mobile/HelperScriptInstaller;->queueFile(Ljava/io/File;)Ljava/io/File;
+
+    move-result-object p0
+
+    invoke-virtual {p1}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+
+    move-result-object p1
+
+    invoke-static {p0, p1}, Lcom/sillytavern/mobile/HelperScriptInstaller;->writeAll(Ljava/io/File;Ljava/lang/String;)V
+    :try_end_b
+    .catchall {:try_start_0 .. :try_end_b} :catchall_c
+
+    goto :goto_d
+
+    .line 134
+    :catchall_c
+    move-exception p0
+
+    :goto_d
+    nop
+
+    .line 135
     return-void
 .end method

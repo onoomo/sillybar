@@ -1670,6 +1670,49 @@ setInterval(function () { if (!__stBgHidden) scan(); }, 800);
 setInterval(function () { if (__stBgHidden) scan(); }, 4000);
 scan();
 
+// ===== 酒馆助手脚本队列：通过 TavernHelper 官方 API 安装/删除脚本 =====
+// 背景：不能在图1直接改 settings.json——酒馆助手把 extension_settings 读进
+// Pinia 内存并 deep watch 自动写回，直接改文件会被内存旧数据覆盖。
+// 正解：图1安装器把操作写入待装队列，这里等酒馆助手就绪后调用它自己的
+// window.TavernHelper.updateScriptTreesWith 合并脚本，走正规通道立即生效。
+var __stHelperQueueDone = false;
+function __stConsumeHelperQueue() {
+    if (__stHelperQueueDone) return;
+    try {
+        // 等酒馆助手就绪：TavernHelper 全局对象 + updateScriptTreesWith 方法
+        var TH = window.TavernHelper;
+        if (!TH || typeof TH.updateScriptTreesWith !== 'function') return;
+        if (!window.STLan || typeof window.STLan.consumeHelperScriptQueue !== 'function') return;
+        var raw = window.STLan.consumeHelperScriptQueue();
+        if (!raw) return;
+        var queue;
+        try { queue = JSON.parse(raw); } catch (e) { return; }
+        var ops = (queue && queue.ops) || [];
+        if (!ops.length) return; // 队列为空，停止轮询
+        // 一次性把全部 install/uninstall 应用到全局脚本树
+        var changed = TH.updateScriptTreesWith(function (trees) {
+            var arr = Array.isArray(trees) ? trees.slice() : [];
+            ops.forEach(function (op) {
+                if (op.op === 'install' && op.script && op.script.id) {
+                    arr = arr.filter(function (t) { return t.id !== op.script.id; });
+                    arr.push(op.script);
+                } else if (op.op === 'uninstall' && op.id) {
+                    arr = arr.filter(function (t) { return t.id !== op.id && t.name !== op.id; });
+                }
+            });
+            return arr;
+        }, { type: 'global' });
+        __stHelperQueueDone = true;
+        try { if (window.toastr) toastr.success('酒馆助手脚本已安装，立即生效'); } catch (e) {}
+        try { console.log('[SillyBar] 酒馆助手脚本队列已应用，脚本数=', (changed && changed.length) || 0); } catch (e) {}
+    } catch (e) {
+        try { console.log('[SillyBar] 消费脚本队列异常', e); } catch (ee) {}
+    }
+}
+var __stHelperQueueTimer = setInterval(__stConsumeHelperQueue, 1500);
+// 页面加载后也立即尝试一次
+setTimeout(__stConsumeHelperQueue, 800);
+
 // ===== 主界面数据就绪信号：通知原生首页放行「进入酒馆」=====
 // 背景：原生首页为消除"空框架/黑屏"，需在酒馆前端真正渲染完主界面后才放行。
 // 关键：截图"图1黑屏"正是 firstLoadInit 跑到 getCharacters 之后、但欢迎页
