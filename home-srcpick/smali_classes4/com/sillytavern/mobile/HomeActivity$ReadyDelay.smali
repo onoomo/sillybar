@@ -27,6 +27,9 @@
 
 .field private readyPending:I
 
+# [v1.9.20] 是否观察到过一次 >3MB 的内存变化（证明前端真正开始加载数据）
+.field private sawChange:I
+
 .field final synthetic $st:Lorg/json/JSONObject;
 
 .field final synthetic this$0:Lcom/sillytavern/mobile/HomeActivity;
@@ -51,8 +54,10 @@
 
     iput v0, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
 
-    # readyPending 默认 false（v0 此时仍为 0）
+    # readyPending / sawChange 默认 false（v0 此时仍为 0）
     iput v0, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->readyPending:I
+
+    iput v0, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
 
     const-wide/16 v1, 0x0
 
@@ -169,10 +174,16 @@
 
     cmp-long v1, v6, v8
 
-    # cmp>0 即 diff>3MB → 不稳定；否则落入稳定
-    if-gtz v1, :cond_unstable
+    # [v1.9.20] diff>3MB → 观察到一次明显波动(前端确实在加载数据)：cond_changed
+    if-gtz v1, :cond_changed
 
     :cond_stable
+    # diff<=3MB（平稳）。但只有"先观察到过波动(sawChange=1)"之后的平稳才算数；
+    # 否则是前端尚未开始加载的"假平稳"，直接放行就是"正在初始化"空框架(图1)。
+    iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
+
+    if-eqz v11, :cond_no_change_yet
+
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
 
     add-int/lit8 v11, v11, 0x1
@@ -181,7 +192,20 @@
 
     goto :cond_record
 
-    :cond_unstable
+    :cond_changed
+    # 一次 >3MB 波动：标记已观察到变化，并清零平稳计数（正在变化不算平稳）
+    const/4 v11, 0x1
+
+    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
+
+    const/4 v11, 0x0
+
+    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
+
+    goto :cond_record
+
+    :cond_no_change_yet
+    # 还没观察到内存变化 → 前端多半还没开始加载，这次"平稳"不计入就绪
     const/4 v11, 0x0
 
     iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
@@ -201,10 +225,12 @@
 
     iput v10, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sampleCount:I
 
-    # ---- 连续 3 次稳定？----
+    # ---- 平稳 1 次即可（原为连续 3 次）----
+    # 首次采样仅建立 prevMb 参照、不计稳定；从第二次起只要波动在阈值内即算平稳，
+    # 随即走 800ms 延迟放行，让慢机更快进入。3MB 波动阈值本身不变。
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
 
-    const/4 v12, 0x3
+    const/4 v12, 0x1
 
     if-lt v11, v12, :cond_check_timeout
 
