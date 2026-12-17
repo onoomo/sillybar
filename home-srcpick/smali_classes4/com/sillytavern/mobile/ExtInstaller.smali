@@ -107,65 +107,11 @@
     return-object v2
 
     :goto_is_github
-    # v0 = 候选前缀数组, 共 6 个: [0]=上次成功的源, [1..4]=公共镜像, [5]=直连
-    const/4 v0, 0x6
+    # [统一镜像] v0 = MirrorDownload.candidates(runtimeBase, url)：完整 URL 数组
+    #   （上次成功源 + 公共镜像 + 直连；镜像列表只在 MirrorDownload 维护）
+    invoke-static {p3, p1}, Lcom/sillytavern/mobile/MirrorDownload;->candidates(Ljava/io/File;Ljava/lang/String;)[Ljava/lang/String;
 
-    new-array v0, v0, [Ljava/lang/String;
-
-    # v10 = 偏好文件 (可能为 null)
-    const/4 v10, 0x0
-
-    if-nez p3, :goto_nopref
-
-    new-instance v10, Ljava/io/File;
-
-    const-string v2, "gh_source.txt"
-
-    invoke-direct {v10, p3, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
-
-    invoke-static {v10}, Lcom/sillytavern/mobile/ExtInstaller;->readPref(Ljava/io/File;)Ljava/lang/String;
-
-    move-result-object v2
-
-    goto :goto_putpref
-
-    :goto_nopref
-    const-string v2, ""
-
-    :goto_putpref
-    const/4 v1, 0x0
-
-    aput-object v2, v0, v1
-
-    const/4 v1, 0x1
-
-    const-string v2, "https://ghfast.top/"
-
-    aput-object v2, v0, v1
-
-    const/4 v1, 0x2
-
-    const-string v2, "https://gh-proxy.org/"
-
-    aput-object v2, v0, v1
-
-    const/4 v1, 0x3
-
-    const-string v2, "https://ghproxy.net/"
-
-    aput-object v2, v0, v1
-
-    const/4 v1, 0x4
-
-    const-string v2, "https://gh-proxy.com/"
-
-    aput-object v2, v0, v1
-
-    const/4 v1, 0x5
-
-    const-string v2, ""
-
-    aput-object v2, v0, v1
+    move-result-object v0
 
     const-string v7, "{\"ok\":false,\"msg\":\"\u6240\u6709\u4e0b\u8f7d\u6e90\u5747\u5931\u8d25\"}"
 
@@ -178,40 +124,7 @@
 
     aget-object v2, v0, v1
 
-    # v11 保留原始前缀, 成功后写回
-    move-object v11, v2
-
-    invoke-virtual {v2}, Ljava/lang/String;->isEmpty()Z
-
-    move-result v6
-
-    if-eqz v6, :goto_prefix
-
-    # 空前缀: 索引0说明没有记录, 跳过; 其他位置表示直连
-    if-eqz v1, :goto_next
-
-    move-object v2, p1
-
-    goto :goto_call
-
-    :goto_prefix
-    new-instance v4, Ljava/lang/StringBuilder;
-
-    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
-
-    invoke-virtual {v4, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v4
-
-    invoke-virtual {v4, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v4
-
-    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v2
-
-    :goto_call
+    # v2 已是完整 URL（前缀已由 MirrorDownload 拼好），直接下载
     invoke-virtual {p0, v2, p2}, Lcom/sillytavern/mobile/BackupBridge;->installExtension(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v3
@@ -241,10 +154,8 @@
 
     if-eqz v9, :goto_next
 
-    # 成功: 记住本次生效的前缀, 下次优先用
-    if-eqz v10, :goto_ret_ok
-
-    invoke-static {v10, v11}, Lcom/sillytavern/mobile/ExtInstaller;->writePref(Ljava/io/File;Ljava/lang/String;)V
+    # 成功: 用公共镜像器记住本次生效的镜像前缀, 下次所有安装器都优先用
+    invoke-static {p3, v2, p1}, Lcom/sillytavern/mobile/MirrorDownload;->noteSuccess(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)V
 
     :goto_ret_ok
     return-object v7
