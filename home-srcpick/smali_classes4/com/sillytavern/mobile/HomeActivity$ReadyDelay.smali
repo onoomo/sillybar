@@ -254,7 +254,7 @@
     goto :cond_to_pending
 
     :cond_to_pending
-    # [动态就绪版] 内存已稳定但前端就绪信号未到时的兜底：延迟 1.5 秒再切换。
+    # [动态就绪版] 内存已稳定但前端就绪信号未到时的兜底：延迟 800ms 再切换。
     # 正常快机由 data_ready.flag 信号在 1~2 秒直接放行，不会走到这段延迟。
     const/4 v12, 0x1
 
@@ -264,7 +264,7 @@
 
     move-result-object v13
 
-    const-wide/16 v8, 0x5dc
+    const-wide/16 v8, 0x320
 
     invoke-virtual {v13, p0, v8, v9}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
