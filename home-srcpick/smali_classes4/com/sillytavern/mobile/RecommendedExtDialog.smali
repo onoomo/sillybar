@@ -17,7 +17,8 @@
 .method static constructor <clinit>()V
     .locals 5
 
-    const/4 v0, 0x4
+    # [v1.9.32] 推荐扩展从 4 项扩到 5 项，新增 qr管理器（酒馆助手脚本）
+    const/4 v0, 0x5
 
     # ---- NAMES ----
     new-array v1, v0, [Ljava/lang/String;
@@ -36,6 +37,10 @@
 
     const/4 v2, 0x3
     const-string v3, "\u9ab0\u5b50 (Extension-Dice)"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x4
+    const-string v3, "qr\u7ba1\u7406\u5668 (QR Manager)"
     aput-object v3, v1, v2
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->NAMES:[Ljava/lang/String;
@@ -59,6 +64,10 @@
     const-string v3, "https://github.com/SillyTavern/Extension-Dice/archive/refs/heads/main.zip"
     aput-object v3, v1, v2
 
+    const/4 v2, 0x4
+    const-string v3, "https://raw.githubusercontent.com/onoomo/sillybar/main/plugins/qr-manager-1.5.1.tavern-helper.json"
+    aput-object v3, v1, v2
+
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->URLS:[Ljava/lang/String;
 
     # ---- DIRS ----
@@ -78,6 +87,11 @@
 
     const/4 v2, 0x3
     const-string v3, "Extension-Dice"
+    aput-object v3, v1, v2
+
+    # 第5项用脚本 id 作标识（酒馆助手脚本按 id 检测/安装/删除）
+    const/4 v2, 0x4
+    const-string v3, "c3f1a2d4-9b7e-4e21-8a55-2f6d1c0b7e90"
     aput-object v3, v1, v2
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->DIRS:[Ljava/lang/String;
@@ -102,7 +116,8 @@
     .locals 12
     .param p0, "activity"    # Lcom/sillytavern/mobile/HomeActivity;
 
-    const/4 v0, 0x4
+    # [v1.9.32] 5 项
+    const/4 v0, 0x5
 
     # v1 = 勾选状态
     new-array v1, v0, [Z
@@ -128,10 +143,41 @@
 
     aget-object v5, v5, v4
 
+    # [v1.9.32] 第 5 项(index=4)是酒馆助手脚本，走 HelperScriptInstaller.isInstalled
+    const/4 v8, 0x4
+
+    if-ne v4, v8, :cond_ext_check
+
+    # ---- 脚本类检测：HelperScriptInstaller.isInstalled(runtimeBase, id) ----
+    invoke-static {p0}, Lcom/sillytavern/mobile/HomeActivity;->access$getRuntimeBase$p(Lcom/sillytavern/mobile/HomeActivity;)Ljava/io/File;
+
+    move-result-object v8
+
+    invoke-static {v8, v5}, Lcom/sillytavern/mobile/HelperScriptInstaller;->isInstalled(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v8
+
+    invoke-static {p0, v8}, Lcom/sillytavern/mobile/HomeActivity;->access$parse(Lcom/sillytavern/mobile/HomeActivity;Ljava/lang/String;)Lorg/json/JSONObject;
+
+    move-result-object v8
+
+    const/4 v9, 0x0
+
+    const-string v10, "installed"
+
+    invoke-virtual {v8, v10, v9}, Lorg/json/JSONObject;->optBoolean(Ljava/lang/String;Z)Z
+
+    move-result v6
+
+    goto :goto_got_installed
+
+    :cond_ext_check
+    # ---- 标准扩展检测：bridge.isExtensionInstalled(dir) ----
     invoke-virtual {v3, v5}, Lcom/sillytavern/mobile/BackupBridge;->isExtensionInstalled(Ljava/lang/String;)Z
 
     move-result v6
 
+    :goto_got_installed
     aput-boolean v6, v1, v4
 
     sget-object v5, Lcom/sillytavern/mobile/RecommendedExtDialog;->INSTALLING:[Z

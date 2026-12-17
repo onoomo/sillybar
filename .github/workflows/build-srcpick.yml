@@ -84,11 +84,14 @@ jobs:
           tag_name: srcpick-latest
           name: SillyBar 带首页版（多下载源可切换）
           body: |
-            ## SillyBar 带首页 · 多下载源可切换版（v1.9.31 / versionCode 55）
+            ## SillyBar 带首页 · 多下载源可切换版（v1.9.32 / versionCode 56）
 
             由本仓库 `home-srcpick/` 完整源码经 GitHub Actions 自动构建。
 
-            ### 本次更新（v1.9.31）
+            ### 本次更新（v1.9.32）
+            - **「推荐扩展」新增第 5 项「qr管理器」**：这是一份酒馆助手（TavernHelper）脚本，托管在本仓库 `plugins/qr-manager-1.5.1.tavern-helper.json`。与前 4 项 zip 扩展不同，脚本类插件走新的安装器：勾选下载后解析脚本并合并进 `settings.json` 的 `extension_settings.tavern_helper.script.scripts[]`（按 id 去重，重复安装即更新），取消勾选则移除；已下载检测同样按脚本 id 判断。脚本随酒馆重启生效
+
+            ### 历史更新（v1.9.31）
             - **放行判定定为「连续 2 轮采样（每轮 500ms）平稳即直接放行」**：上一版把采样间隔缩到 300ms，本版改回 500ms（2 轮共约 1 秒），连续 2 次平稳与达标后无延迟直接放行保持不变。加载确认（相对基线偏离 ≥1MB）与 3MB 波动阈值不变；超时兜底相应调回 40 次（约 20 秒），超时同样无延迟放行
 
             ### 历史更新（v1.9.30）

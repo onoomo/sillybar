@@ -100,9 +100,23 @@
 
     move-result-object v4
 
+    # [v1.9.32] 第 5 项(index=4)=酒馆助手脚本，走 HelperScriptInstaller.install(runtimeBase, url)
+    const/16 v8, 0x4
+
+    if-ne v1, v8, :cond_ext_install
+
+    invoke-static {v4, v2}, Lcom/sillytavern/mobile/HelperScriptInstaller;->install(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    goto :goto_install_done
+
+    :cond_ext_install
     invoke-static {v0, v2, v3, v4}, Lcom/sillytavern/mobile/ExtInstaller;->install(Lcom/sillytavern/mobile/BackupBridge;Ljava/lang/String;Ljava/lang/String;Ljava/io/File;)Ljava/lang/String;
 
     move-result-object v2
+
+    :goto_install_done
 
     iget-object v3, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->activity:Lcom/sillytavern/mobile/HomeActivity;
 
@@ -141,10 +155,29 @@
 
     aget-object v2, v2, v1
 
+    # [v1.9.32] 第 5 项(index=4)=酒馆助手脚本，走 HelperScriptInstaller.uninstall
+    const/16 v8, 0x4
+
+    if-ne v1, v8, :cond_ext_del
+
+    iget-object v4, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->activity:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-static {v4}, Lcom/sillytavern/mobile/HomeActivity;->access$getRuntimeBase$p(Lcom/sillytavern/mobile/HomeActivity;)Ljava/io/File;
+
+    move-result-object v4
+
+    invoke-static {v4, v2}, Lcom/sillytavern/mobile/HelperScriptInstaller;->uninstall(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    goto :goto_del_done
+
+    :cond_ext_del
     invoke-virtual {v0, v2}, Lcom/sillytavern/mobile/BackupBridge;->forceDeleteExtension(Ljava/lang/String;)Ljava/lang/String;
 
     move-result-object v2
 
+    :goto_del_done
     const-string v2, "\u5df2\u5220\u9664\uff0c\u91cd\u542f\u9152\u9986\u751f\u6548"
 
     :goto_toast
