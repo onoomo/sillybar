@@ -99,6 +99,9 @@
     # 写此标记。检测到即立即放行：快手机数据 1~2 秒就绪就进，无需等满固定延迟；
     # 未检测到则继续走下面的内存稳定判定 + 固定延迟 + 超时兜底。
     # 用 v13(File)/v14(HomeActivity) 临时寄存器，此段在采样前，不与 long 区冲突。
+    # [修复 v1.9.18] 原为 if-nez，方向写反：文件"存在"反而跳去等内存、"不存在"反而放行，
+    # 与意图相反，导致数据未就绪就放行(空框架)。改为 if-eqz：文件不存在(v13=0)才跳到
+    # cond_readyflag_absent 采样；文件存在(v13!=0)则顺序 goto cond_set_ready 立即放行。
     new-instance v13, Ljava/io/File;
 
     iget-object v14, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->this$0:Lcom/sillytavern/mobile/HomeActivity;
@@ -115,7 +118,7 @@
 
     move-result v13
 
-    if-nez v13, :cond_readyflag_absent
+    if-eqz v13, :cond_readyflag_absent
 
     goto :cond_set_ready
 
