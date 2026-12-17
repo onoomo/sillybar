@@ -32,6 +32,18 @@
 .method public run()V
     .locals 2
 
+    # 关闭进度对话框
+    sget-object v0, Lcom/sillytavern/mobile/RecommendedExtDialog;->PROGRESS:Landroid/app/ProgressDialog;
+
+    if-eqz v0, :cond_skip_dismiss
+
+    invoke-virtual {v0}, Landroid/app/ProgressDialog;->dismiss()V
+
+    const/4 v0, 0x0
+
+    sput-object v0, Lcom/sillytavern/mobile/RecommendedExtDialog;->PROGRESS:Landroid/app/ProgressDialog;
+
+    :cond_skip_dismiss
     iget-object v0, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$ToastRun;->activity:Lcom/sillytavern/mobile/HomeActivity;
 
     iget-object v1, p0, Lcom/sillytavern/mobile/RecommendedExtDialog$ToastRun;->msg:Ljava/lang/String;

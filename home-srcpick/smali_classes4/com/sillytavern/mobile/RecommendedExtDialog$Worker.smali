@@ -82,10 +82,7 @@
     if-eqz v2, :cond_del
 
     # ============ 安装 ============
-    const-string v2, "\u6b63\u5728\u4e0b\u8f7d\uff0c\u5927\u6587\u4ef6\u53ef\u80fd\u9700\u8981\u51e0\u5206\u949f\uff0c\u8bf7\u52ff\u9000\u51fa"
-
-    invoke-direct {p0, v2}, Lcom/sillytavern/mobile/RecommendedExtDialog$Worker;->postToast(Ljava/lang/String;)V
-
+    # 进度对话框已在点击时显示, 此处不再 toast 开始提示(避免提前 dismiss 进度框)
     sget-object v2, Lcom/sillytavern/mobile/RecommendedExtDialog;->URLS:[Ljava/lang/String;
 
     aget-object v2, v2, v1

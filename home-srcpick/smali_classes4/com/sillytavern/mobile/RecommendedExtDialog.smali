@@ -12,6 +12,12 @@
 
 .field public static final INSTALLING:[Z
 
+# 各项目前是否已安装（点一下即据此判断安装/删除）
+.field public static final INSTALLED:[Z
+
+# 当前下载进度对话框（下载结束时 dismiss）
+.field public static PROGRESS:Landroid/app/ProgressDialog;
+
 
 # direct methods
 .method static constructor <clinit>()V
@@ -100,6 +106,16 @@
     new-array v1, v0, [Z
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->INSTALLING:[Z
+
+    # ---- INSTALLED (各项安装状态, 点一下即据此切换) ----
+    new-array v1, v0, [Z
+
+    sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->INSTALLED:[Z
+
+    # ---- PROGRESS = null ----
+    const/4 v1, 0x0
+
+    sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->PROGRESS:Landroid/app/ProgressDialog;
 
     return-void
 .end method
@@ -228,11 +244,14 @@
     goto :goto_loop
 
     :goto_scan_done
+    # 保存安装状态供点击时判断
+    sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->INSTALLED:[Z
+
     new-instance v4, Landroid/app/AlertDialog$Builder;
 
     invoke-direct {v4, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
 
-    const-string v5, "\u63a8\u8350\u6269\u5c55"
+    const-string v5, "\u63a8\u8350\u6269\u5c55\uff08\u70b9\u4e00\u4e0b\u5373\u4e0b\u8f7d/\u5220\u9664\uff09"
 
     invoke-virtual {v4, v5}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
 
@@ -240,7 +259,8 @@
 
     invoke-direct {v5, p0}, Lcom/sillytavern/mobile/RecommendedExtDialog$Listener;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
 
-    invoke-virtual {v4, v2, v1, v5}, Landroid/app/AlertDialog$Builder;->setMultiChoiceItems([Ljava/lang/CharSequence;[ZLandroid/content/DialogInterface$OnMultiChoiceClickListener;)Landroid/app/AlertDialog$Builder;
+    # setItems: 单击某一项立即回调, 对话框随后关闭
+    invoke-virtual {v4, v2, v5}, Landroid/app/AlertDialog$Builder;->setItems([Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
 
     const-string v5, "\u5173\u95ed"
 
