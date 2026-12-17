@@ -30,6 +30,10 @@
 # [v1.9.21] 累计观察到的 >3MB 内存波动次数（>=2 才允许认定平稳，证明前端真的在加载）
 .field private sawChange:I
 
+# [v1.9.25] 启动基线内存（首次采样值）。用于按"相对基线的累计偏离"识别渐进加载，
+# 取代原"相邻采样跳变>3MB"——后者无法捕获渐进上涨，导致 sawChange 卡在门槛下不放行。
+.field private baseMb:J
+
 .field final synthetic $st:Lorg/json/JSONObject;
 
 .field final synthetic this$0:Lcom/sillytavern/mobile/HomeActivity;
@@ -62,6 +66,9 @@
     const-wide/16 v1, 0x0
 
     iput-wide v1, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->prevMb:J
+
+    # [v1.9.25] baseMb 基线初始化为 0，首次采样时置为当时内存
+    iput-wide v1, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->baseMb:J
 
     return-void
 .end method
@@ -170,14 +177,58 @@
     neg-long v6, v6
 
     :cond_abs_done
-    # ---- 阈值 3MB → v8/v9 ----
+    # ---- [v1.9.25] 相对启动基线的偏离，识别"渐进加载" ----
+    # 渐进上涨(188→190→194→195)每次相邻 diff<3MB，旧逻辑看不到波动、sawChange
+    # 永远卡在门槛下 → 稳定了也不放行。改用：dev=abs(curMb - baseMb)，
+    # 只要相对基线累计偏离 >=4MB 即视为"前端确实加载过"，把 sawChange 置为达标(2)。
+    # v4/v5 复用存 baseMb（prevMb 已在 sub-long 用完）；v8/v9 存 dev。
+    iget-wide v4, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->baseMb:J
+
+    sub-long v8, v2, v4
+
+    const-wide/16 v4, 0x0
+
+    cmp-long v1, v8, v4
+
+    if-gez v1, :cond_dev_neg
+
+    goto :cond_dev_done
+
+    :cond_dev_neg
+    neg-long v8, v8
+
+    :cond_dev_done
+    # dev(v8) >= 4MB ?
+    const/16 v12, 0x4
+
+    int-to-long v4, v12
+
+    cmp-long v1, v8, v4
+
+    # dev<4MB → 还没确认加载，跳过置位；dev>=4MB → 落到 cond_loaded
+    if-gez v1, :cond_check_adjacent
+
+    :cond_loaded
+    # 相对基线偏离已达 4MB：确认前端加载过，sawChange 置达标(2)，已达标则跳过
+    iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
+
+    const/4 v12, 0x2
+
+    if-ge v11, v12, :cond_check_adjacent
+
+    const/4 v11, 0x2
+
+    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
+
+    :cond_check_adjacent
+    # ---- 相邻阈值 3MB → v8/v9（重算，v8 上面被 dev 占用）----
     const/16 v12, 0x3
 
     int-to-long v8, v12
 
     cmp-long v1, v6, v8
 
-    # [v1.9.20] diff>3MB → 观察到一次明显波动(前端确实在加载数据)：cond_changed
+    # diff>3MB → 本轮在明显变化：cond_changed（清零平稳计数）
     if-gtz v1, :cond_changed
 
     :cond_stable
@@ -198,13 +249,8 @@
     goto :cond_record
 
     :cond_changed
-    # 一次 >3MB 波动：波动计数 +1，并清零平稳计数（正在变化不算平稳）
-    iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
-
-    add-int/lit8 v11, v11, 0x1
-
-    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
-
+    # [v1.9.25] 相邻 diff>3MB：本轮仍在明显变化，清零平稳计数即可。
+    # sawChange 改为纯"是否确认加载"标志（0/2），由基线偏离判定，此处不再累加。
     const/4 v11, 0x0
 
     iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
@@ -220,6 +266,9 @@
     goto :cond_record
 
     :cond_first
+    # [v1.9.25] 首次采样：把当前内存记为启动基线 baseMb（v2/v3=curMb）
+    iput-wide v2, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->baseMb:J
+
     const/4 v11, 0x0
 
     iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
@@ -286,13 +335,7 @@
 
     iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->readyPending:I
 
-    # 把这次波动计入 sawChange，清零 stableCount
-    iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
-
-    add-int/lit8 v11, v11, 0x1
-
-    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
-
+    # [v1.9.25] 复核期间又波动：清零 stableCount 重新等；sawChange(加载确认)保留
     const/4 v11, 0x0
 
     iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
