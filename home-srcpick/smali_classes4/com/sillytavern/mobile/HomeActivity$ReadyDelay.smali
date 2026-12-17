@@ -135,7 +135,8 @@
 
     if-eqz v11, :cond_begin_sample
 
-    goto :cond_set_ready
+    # [v1.9.22] pending 到期不直接放行，先复核这 800ms 内内存是否真的平稳
+    goto :cond_pending_recheck
 
     :cond_begin_sample
     # ---- curMb → v2/v3 ----
@@ -240,6 +241,63 @@
 
     # [稳定后延迟500ms] 达标不立即切换，先进入 pending
     goto :cond_to_pending
+
+    :cond_pending_recheck
+    # [v1.9.22] 800ms 到期后复核：这段时间内内存是否真的平稳。
+    # 若期间又发生 >3MB 波动（前端还在加载角色数据），作废本次 pending，
+    # 重新等待"波动后再平稳"，杜绝"还没平稳就放行"导致的初始化空框架(图1)。
+    # 采样当前内存
+    invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$memoryMb(Lcom/sillytavern/mobile/HomeActivity;)J
+
+    move-result-wide v2
+
+    # 与进入 pending 时的基线内存比较（prevMb 在 cond_record 已更新）
+    iget-wide v4, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->prevMb:J
+
+    sub-long v6, v2, v4
+
+    const-wide/16 v8, 0x0
+
+    cmp-long v1, v6, v8
+
+    if-gez v1, :cond_pr_abs_neg
+
+    goto :cond_pr_abs_done
+
+    :cond_pr_abs_neg
+    neg-long v6, v6
+
+    :cond_pr_abs_done
+    const/16 v12, 0x3
+
+    int-to-long v8, v12
+
+    cmp-long v1, v6, v8
+
+    # diff<=3MB：800ms 内确实平稳 → 真正放行
+    if-gtz v1, :cond_set_ready
+
+    # diff>3MB：期间又波动 → 撤销 pending，重新等平稳
+    const/4 v11, 0x0
+
+    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->readyPending:I
+
+    # 把这次波动计入 sawChange，清零 stableCount
+    iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
+
+    add-int/lit8 v11, v11, 0x1
+
+    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
+
+    const/4 v11, 0x0
+
+    iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
+
+    # 更新基线内存
+    iput-wide v2, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->prevMb:J
+
+    # 回到 500ms 后再采样
+    goto :cond_wait
 
     :cond_set_ready
     # 标题
