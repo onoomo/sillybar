@@ -1990,7 +1990,7 @@
     move-result-object v0
 
     .line 1163
-    const-string v1, "#chat{transform:translateZ(0);-webkit-overflow-scrolling:touch;}*{ -webkit-tap-highlight-color:transparent;}#chat img{image-rendering:auto;}"
+    const-string v1, "#chat{transform:translateZ(0);-webkit-overflow-scrolling:touch;}*{ -webkit-tap-highlight-color:transparent;}#chat img{image-rendering:auto;}#preloader{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}#loader.splash-screen{display:none!important;}.splash-logo,.splash-message{display:none!important;}"
 
     invoke-static {v1}, Lcom/sillytavern/mobile/MainActivity;->jsStringLiteral(Ljava/lang/String;)Ljava/lang/String;
 
