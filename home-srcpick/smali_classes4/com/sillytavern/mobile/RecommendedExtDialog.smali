@@ -23,8 +23,8 @@
 .method static constructor <clinit>()V
     .locals 5
 
-    # [v1.9.42] 推荐扩展从 5 项扩到 6 项，新增 鱼忆(fish-memory) 标准zip扩展
-    const/4 v0, 0x6
+    # [v1.9.43] 推荐扩展从 6 项扩到 7 项，新增 命运导演(Fate-Director) 标准zip扩展
+    const/4 v0, 0x7
 
     # ---- NAMES ----
     new-array v1, v0, [Ljava/lang/String;
@@ -51,6 +51,10 @@
 
     const/4 v2, 0x5
     const-string v3, "\u9c7c\u5fc6 (fish-memory)"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x6
+    const-string v3, "\u547d\u8fd0\u5bfc\u6f14 (Fate-Director)"
     aput-object v3, v1, v2
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->NAMES:[Ljava/lang/String;
@@ -82,6 +86,10 @@
     const-string v3, "https://github.com/shrink1024/fish-memory/archive/refs/heads/main.zip"
     aput-object v3, v1, v2
 
+    const/4 v2, 0x6
+    const-string v3, "https://github.com/hhergg1/Fate-Director/archive/refs/heads/main.zip"
+    aput-object v3, v1, v2
+
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->URLS:[Ljava/lang/String;
 
     # ---- DIRS ----
@@ -111,6 +119,11 @@
     # 第6项 鱼忆：标准扩展目录名
     const/4 v2, 0x5
     const-string v3, "fish-memory"
+    aput-object v3, v1, v2
+
+    # 第7项 命运导演：标准扩展目录名
+    const/4 v2, 0x6
+    const-string v3, "Fate-Director"
     aput-object v3, v1, v2
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->DIRS:[Ljava/lang/String;
@@ -145,8 +158,8 @@
     .locals 12
     .param p0, "activity"    # Lcom/sillytavern/mobile/HomeActivity;
 
-    # [v1.9.42] 6 项
-    const/4 v0, 0x6
+    # [v1.9.43] 7 项
+    const/4 v0, 0x7
 
     # v1 = 勾选状态
     new-array v1, v0, [Z

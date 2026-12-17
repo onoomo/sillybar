@@ -84,11 +84,14 @@ jobs:
           tag_name: srcpick-latest
           name: SillyBar 带首页版（多下载源可切换）
           body: |
-            ## SillyBar 带首页 · 多下载源可切换版（v1.9.42 / versionCode 66）
+            ## SillyBar 带首页 · 多下载源可切换版（v1.9.43 / versionCode 67）
 
             由本仓库 `home-srcpick/` 完整源码经 GitHub Actions 自动构建。
 
-            ### 本次更新（v1.9.42）
+            ### 本次更新（v1.9.43）
+            - **推荐扩展新增第 7 项「命运导演 (Fate-Director)」**：`hhergg1/Fate-Director` 标准 zip 扩展，点一下即下载/删除，走统一镜像下载器（VPN 下直连优先）
+
+            ### 历史更新（v1.9.42）
             - **推荐扩展新增第 6 项「鱼忆 (fish-memory)」**：`shrink1024/fish-memory` 标准 zip 扩展，点一下即下载/删除，走统一镜像下载器（VPN 下直连优先）。注：`zonde306/ST-Prompt-Template`（提示词模板）本就是列表第 3 项，无需重复添加
 
             ### 历史更新（v1.9.41）
