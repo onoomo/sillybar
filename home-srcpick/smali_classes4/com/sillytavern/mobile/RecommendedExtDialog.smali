@@ -23,8 +23,8 @@
 .method static constructor <clinit>()V
     .locals 5
 
-    # [v1.9.43] 推荐扩展从 6 项扩到 7 项，新增 命运导演(Fate-Director) 标准zip扩展
-    const/4 v0, 0x7
+    # [v1.9.44] 推荐扩展从 7 项扩到 9 项，新增 hide(Gitee) 与 better-tavern-ui 标准zip扩展
+    const/16 v0, 0x9
 
     # ---- NAMES ----
     new-array v1, v0, [Ljava/lang/String;
@@ -55,6 +55,14 @@
 
     const/4 v2, 0x6
     const-string v3, "\u547d\u8fd0\u5bfc\u6f14 (Fate-Director)"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x7
+    const-string v3, "hide \u9690\u85cf\u5668 (Gitee)"
+    aput-object v3, v1, v2
+
+    const/16 v2, 0x8
+    const-string v3, "better-tavern-ui"
     aput-object v3, v1, v2
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->NAMES:[Ljava/lang/String;
@@ -88,6 +96,14 @@
 
     const/4 v2, 0x6
     const-string v3, "https://github.com/hhergg1/Fate-Director/archive/refs/heads/main.zip"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x7
+    const-string v3, "https://gitee.com/dahe-kan/hide/repository/archive/master.zip"
+    aput-object v3, v1, v2
+
+    const/16 v2, 0x8
+    const-string v3, "https://github.com/sjuasie/better-tavern-ui/archive/refs/heads/master.zip"
     aput-object v3, v1, v2
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->URLS:[Ljava/lang/String;
@@ -126,6 +142,15 @@
     const-string v3, "Fate-Director"
     aput-object v3, v1, v2
 
+    # 第8、9项：标准扩展目录名
+    const/4 v2, 0x7
+    const-string v3, "hide"
+    aput-object v3, v1, v2
+
+    const/16 v2, 0x8
+    const-string v3, "better-tavern-ui"
+    aput-object v3, v1, v2
+
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->DIRS:[Ljava/lang/String;
 
     # ---- INSTALLING (下载中标记) ----
@@ -158,8 +183,8 @@
     .locals 12
     .param p0, "activity"    # Lcom/sillytavern/mobile/HomeActivity;
 
-    # [v1.9.43] 7 项
-    const/4 v0, 0x7
+    # [v1.9.44] 9 项
+    const/16 v0, 0x9
 
     # v1 = 勾选状态
     new-array v1, v0, [Z
