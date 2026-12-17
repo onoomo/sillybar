@@ -94,6 +94,33 @@
     # 正常冷启动后 run() 每次首行即返回，永不采样/调度 → 永久卡「准备中」。
     if-eqz v1, :cond_done
 
+    # ---- [前端数据就绪信号] 优先检查 runtimeBase/data_ready.flag ----
+    # 酒馆前端在 APP_READY（firstLoadInit 含 getCharacters 全部完成）后由 JS 桥
+    # 写此标记。检测到即立即放行：快手机数据 1~2 秒就绪就进，无需等满固定延迟；
+    # 未检测到则继续走下面的内存稳定判定 + 固定延迟 + 超时兜底。
+    # 用 v13(File)/v14(HomeActivity) 临时寄存器，此段在采样前，不与 long 区冲突。
+    new-instance v13, Ljava/io/File;
+
+    iget-object v14, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->this$0:Lcom/sillytavern/mobile/HomeActivity;
+
+    invoke-static {v14}, Lcom/sillytavern/mobile/HomeActivity;->access$getRuntimeBase$p(Lcom/sillytavern/mobile/HomeActivity;)Ljava/io/File;
+
+    move-result-object v14
+
+    const-string v12, "data_ready.flag"
+
+    invoke-direct {v13, v14, v12}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v13}, Ljava/io/File;->isFile()Z
+
+    move-result v13
+
+    if-nez v13, :cond_readyflag_absent
+
+    goto :cond_set_ready
+
+    :cond_readyflag_absent
+
     # ---- [稳定后延迟500ms] 若已进入 pending，本次调度到期直接切换 ----
     # 用独立 int 寄存器 v11，避免与守卫 boolean 的 v1 混型
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->readyPending:I
@@ -216,16 +243,16 @@
     return-void
 
     :cond_check_timeout
-    # 20 次（约 10 秒）仍不稳定 → 强制切换（同样延迟 500ms）
-    const/16 v12, 0x14
+    # [动态就绪版] 40 次（约 20 秒）仍不稳定 → 强制切换，给慢手机更多时间等前端就绪信号
+    const/16 v12, 0x28
 
     if-lt v10, v12, :cond_wait
 
     goto :cond_to_pending
 
     :cond_to_pending
-    # [稳定后延迟4秒] 标记 pending，4 秒后再调度一次直接切换 UI
-    # 延长"准备中"持续时间，让后台前端预热/角色数据填充更充分，避免点进入时出现空框架
+    # [动态就绪版] 内存已稳定但前端就绪信号未到时的兜底：延迟 1.5 秒再切换。
+    # 正常快机由 data_ready.flag 信号在 1~2 秒直接放行，不会走到这段延迟。
     const/4 v12, 0x1
 
     iput v12, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->readyPending:I
@@ -234,7 +261,7 @@
 
     move-result-object v13
 
-    const-wide/16 v8, 0xfa0
+    const-wide/16 v8, 0x5dc
 
     invoke-virtual {v13, p0, v8, v9}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 

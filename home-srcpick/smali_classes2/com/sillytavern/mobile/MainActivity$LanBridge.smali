@@ -1344,3 +1344,51 @@
 
     return-object v0
 .end method
+
+.method public markDataReady()V
+    .locals 4
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    # 前端 firstLoadInit 完成(角色数据就绪)后调用：写 runtimeBase/data_ready.flag
+    # HomeActivity 的 ReadyDelay 轮询此文件，检测到即立即放行进入酒馆。
+    :try_start_0
+    new-instance v0, Ljava/io/File;
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/MainActivity$LanBridge;->this$0:Lcom/sillytavern/mobile/MainActivity;
+
+    invoke-static {v1}, Lcom/sillytavern/mobile/MainActivity;->access$300(Lcom/sillytavern/mobile/MainActivity;)Ljava/io/File;
+
+    move-result-object v1
+
+    const-string v2, "data_ready.flag"
+
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
+
+    move-result-wide v2
+
+    invoke-virtual {v1, v2, v3}, Ljava/lang/StringBuilder;->append(J)Ljava/lang/StringBuilder;
+
+    move-result-object v1
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-static {v0, v1}, Lcom/sillytavern/mobile/MainActivity;->access$700(Ljava/io/File;Ljava/lang/String;)V
+    :try_end_0
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+
+    return-void
+
+    :catch_0
+    move-exception v0
+
+    return-void
+.end method

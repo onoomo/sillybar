@@ -1669,4 +1669,46 @@ try {
 setInterval(function () { if (!__stBgHidden) scan(); }, 800);
 setInterval(function () { if (__stBgHidden) scan(); }, 4000);
 scan();
+
+// ===== 角色数据就绪信号：通知原生首页放行「进入酒馆」=====
+// 背景：原生首页为消除"空框架"，需在酒馆前端真正加载完角色数据后才放行。
+// 这里在 SillyTavern 官方 APP_READY（firstLoadInit 全部完成，含 getCharacters
+// 与 loader 隐藏）时，通过 JS 桥写一个 runtimeBase/data_ready.flag 标记，
+// 原生 ReadyDelay 轮询到它即立即切换「已就绪」，快手机无需等满固定延迟。
+// 另加兜底轮询（角色数组非空 + loader 已隐藏），防止事件总线在脚本注入后才
+// 注册导致漏监听。用内存变量去重，每个页面加载只通知一次。
+var __stDataReadySent = false;
+function __stNotifyDataReady() {
+    if (__stDataReadySent) return;
+    try {
+        if (window.STLan && typeof window.STLan.markDataReady === 'function') {
+            window.STLan.markDataReady();
+            __stDataReadySent = true;
+            try { console.log('[SillyBar] 角色数据就绪，已通知原生首页'); } catch (e) {}
+        }
+    } catch (e) {}
+}
+try {
+    var __stCtx = (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || null;
+    if (__stCtx && __stCtx.eventSource && __stCtx.eventTypes) {
+        __stCtx.eventSource.on(__stCtx.eventTypes.APP_READY, __stNotifyDataReady);
+    }
+} catch (e) {}
+// 兜底：每 500ms 检查一次，角色数组已就绪且 loader 不可见即通知。
+// 只在前台且未发送时检查；最多尝试 20 秒后放弃（由原生超时兜底接管）。
+var __stReadyTries = 0;
+var __stReadyTimer = setInterval(function () {
+    if (__stDataReadySent) { clearInterval(__stReadyTimer); return; }
+    if (++__stReadyTries > 40) { clearInterval(__stReadyTimer); return; } // 20 秒放弃
+    try {
+        var ctx = (window.SillyTavern && window.SillyTavern.getContext && window.SillyTavern.getContext()) || null;
+        if (!ctx) return;
+        var chars = ctx.characters;
+        var hasChars = chars && (Array.isArray(chars) ? chars.length >= 0 : Object.keys(chars).length >= 0);
+        // characters 数组存在（即使为 0 个角色也算加载完成），且 loader 遮罩已移除
+        var loaderEl = document.getElementById('loader');
+        var loaderGone = !loaderEl || !loaderEl.classList || !loaderEl.classList.contains('splash-screen') || loaderEl.style.display === 'none';
+        if (hasChars && loaderGone) __stNotifyDataReady();
+    } catch (e) {}
+}, 500);
 })();
