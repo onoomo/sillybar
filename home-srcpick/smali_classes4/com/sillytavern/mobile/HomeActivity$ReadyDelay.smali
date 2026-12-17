@@ -289,20 +289,20 @@
 
     iput v10, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sampleCount:I
 
-    # ---- [v1.9.29] 需连续 3 次平稳才达标 ----
+    # ---- [v1.9.30] 连续 2 轮采样（每轮 300ms）平稳即达标，达标后无延迟直接放行 ----
     # 首次采样仅建立 prevMb 参照、不计稳定。之后波动在阈值内即 stableCount+1，
-    # 但要累计到 3 次连续平稳才进入 800ms 延迟放行（约多等 1 秒）。中途只要出现
-    # 一次 >3MB 波动，stableCount 立即清零重来，可过滤"平稳一下又涨"的假稳。
-    # 配合相对基线偏离 >=1MB 的加载确认与 0.8 秒到期复核，放行更保守稳妥。
+    # 累计到 2 次连续平稳就立即开放"进入酒馆"，不再走 0.8 秒 pending 延迟与到期复核。
+    # 中途只要出现一次 >3MB 波动，stableCount 立即清零重来。
+    # 加载确认仍要求相对启动基线偏离 >=1MB，避免前端尚未开始的假平稳直接放行。
     # 3MB 波动阈值本身不变。
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
 
-    const/4 v12, 0x3
+    const/4 v12, 0x2
 
     if-lt v11, v12, :cond_check_timeout
 
-    # [稳定后延迟500ms] 达标不立即切换，先进入 pending
-    goto :cond_to_pending
+    # [v1.9.30] 达标不再进入 pending 延迟，直接切换为"已就绪"
+    goto :cond_set_ready
 
     :cond_pending_recheck
     # [v1.9.22] 800ms 到期后复核：这段时间内内存是否真的平稳。
@@ -395,12 +395,13 @@
     return-void
 
     :cond_check_timeout
-    # [动态就绪版] 40 次（约 20 秒）仍不稳定 → 强制切换，给慢手机更多时间等前端就绪信号
-    const/16 v12, 0x28
+    # [v1.9.30] 采样间隔改为 300ms 后，66 次约 20 秒仍不稳定 → 强制放行，给慢手机足够时间
+    const/16 v12, 0x42
 
     if-lt v10, v12, :cond_wait
 
-    goto :cond_to_pending
+    # [v1.9.30] 超时兜底同样无延迟直接放行
+    goto :cond_set_ready
 
     :cond_to_pending
     # [动态就绪版] 内存已稳定但前端就绪信号未到时的兜底：延迟 800ms 再切换。
@@ -420,12 +421,12 @@
     return-void
 
     :cond_wait
-    # ---- 未稳定：500ms 后再采样 ----
+    # ---- 未稳定：300ms 后再采样（v1.9.30，原为 500ms）----
     invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getBootHandler$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/os/Handler;
 
     move-result-object v13
 
-    const-wide/16 v8, 0x1f4
+    const-wide/16 v8, 0x12c
 
     invoke-virtual {v13, p0, v8, v9}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
