@@ -23,8 +23,8 @@
 .method static constructor <clinit>()V
     .locals 5
 
-    # [v1.9.32] 推荐扩展从 4 项扩到 5 项，新增 qr管理器（酒馆助手脚本）
-    const/4 v0, 0x5
+    # [v1.9.42] 推荐扩展从 5 项扩到 6 项，新增 鱼忆(fish-memory) 标准zip扩展
+    const/4 v0, 0x6
 
     # ---- NAMES ----
     new-array v1, v0, [Ljava/lang/String;
@@ -47,6 +47,10 @@
 
     const/4 v2, 0x4
     const-string v3, "qr\u7ba1\u7406\u5668 (QR Manager)"
+    aput-object v3, v1, v2
+
+    const/4 v2, 0x5
+    const-string v3, "\u9c7c\u5fc6 (fish-memory)"
     aput-object v3, v1, v2
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->NAMES:[Ljava/lang/String;
@@ -74,6 +78,10 @@
     const-string v3, "https://raw.githubusercontent.com/onoomo/sillybar/main/plugins/qr-manager-1.5.1.tavern-helper.json"
     aput-object v3, v1, v2
 
+    const/4 v2, 0x5
+    const-string v3, "https://github.com/shrink1024/fish-memory/archive/refs/heads/main.zip"
+    aput-object v3, v1, v2
+
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->URLS:[Ljava/lang/String;
 
     # ---- DIRS ----
@@ -98,6 +106,11 @@
     # 第5项用脚本 id 作标识（酒馆助手脚本按 id 检测/安装/删除）
     const/4 v2, 0x4
     const-string v3, "c3f1a2d4-9b7e-4e21-8a55-2f6d1c0b7e90"
+    aput-object v3, v1, v2
+
+    # 第6项 鱼忆：标准扩展目录名
+    const/4 v2, 0x5
+    const-string v3, "fish-memory"
     aput-object v3, v1, v2
 
     sput-object v1, Lcom/sillytavern/mobile/RecommendedExtDialog;->DIRS:[Ljava/lang/String;
@@ -132,8 +145,8 @@
     .locals 12
     .param p0, "activity"    # Lcom/sillytavern/mobile/HomeActivity;
 
-    # [v1.9.32] 5 项
-    const/4 v0, 0x5
+    # [v1.9.42] 6 项
+    const/4 v0, 0x6
 
     # v1 = 勾选状态
     new-array v1, v0, [Z

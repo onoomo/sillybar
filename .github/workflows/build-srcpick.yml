@@ -84,11 +84,14 @@ jobs:
           tag_name: srcpick-latest
           name: SillyBar 带首页版（多下载源可切换）
           body: |
-            ## SillyBar 带首页 · 多下载源可切换版（v1.9.41 / versionCode 65）
+            ## SillyBar 带首页 · 多下载源可切换版（v1.9.42 / versionCode 66）
 
             由本仓库 `home-srcpick/` 完整源码经 GitHub Actions 自动构建。
 
-            ### 本次更新（v1.9.41）
+            ### 本次更新（v1.9.42）
+            - **推荐扩展新增第 6 项「鱼忆 (fish-memory)」**：`shrink1024/fish-memory` 标准 zip 扩展，点一下即下载/删除，走统一镜像下载器（VPN 下直连优先）。注：`zonde306/ST-Prompt-Template`（提示词模板）本就是列表第 3 项，无需重复添加
+
+            ### 历史更新（v1.9.41）
             - **「准备中」超时兜底由约 7 秒进一步压到约 5 秒**：采样间隔 500ms 不变，超时计数从 14 次改为 10 次。真实内存平稳时仍 2~3 秒快速进入，最长不再超过约 5 秒，等待波动收窄到 2~5 秒
 
             ### 历史更新（v1.9.40）
