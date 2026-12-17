@@ -386,8 +386,8 @@
 
     check-cast v12, Ljava/lang/Runnable;
 
-    # [v1.9.30] 首次采样延迟 300ms（原为 500ms），与 ReadyDelay 内部采样间隔一致
-    const-wide/16 v13, 0x12c
+    # [v1.9.31] 首次采样延迟 500ms，与 ReadyDelay 内部采样间隔一致
+    const-wide/16 v13, 0x1f4
 
     invoke-virtual {v11, v12, v13, v14}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 

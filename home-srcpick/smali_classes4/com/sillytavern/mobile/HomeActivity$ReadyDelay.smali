@@ -289,7 +289,7 @@
 
     iput v10, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sampleCount:I
 
-    # ---- [v1.9.30] 连续 2 轮采样（每轮 300ms）平稳即达标，达标后无延迟直接放行 ----
+    # ---- [v1.9.31] 连续 2 轮采样（每轮 500ms）平稳即达标，达标后无延迟直接放行 ----
     # 首次采样仅建立 prevMb 参照、不计稳定。之后波动在阈值内即 stableCount+1，
     # 累计到 2 次连续平稳就立即开放"进入酒馆"，不再走 0.8 秒 pending 延迟与到期复核。
     # 中途只要出现一次 >3MB 波动，stableCount 立即清零重来。
@@ -395,8 +395,8 @@
     return-void
 
     :cond_check_timeout
-    # [v1.9.30] 采样间隔改为 300ms 后，66 次约 20 秒仍不稳定 → 强制放行，给慢手机足够时间
-    const/16 v12, 0x42
+    # [v1.9.31] 采样间隔 500ms，40 次约 20 秒仍不稳定 → 强制放行，给慢手机足够时间
+    const/16 v12, 0x28
 
     if-lt v10, v12, :cond_wait
 
@@ -421,12 +421,12 @@
     return-void
 
     :cond_wait
-    # ---- 未稳定：300ms 后再采样（v1.9.30，原为 500ms）----
+    # ---- 未稳定：500ms 后再采样（v1.9.31，2 轮 × 500ms）----
     invoke-static {v0}, Lcom/sillytavern/mobile/HomeActivity;->access$getBootHandler$p(Lcom/sillytavern/mobile/HomeActivity;)Landroid/os/Handler;
 
     move-result-object v13
 
-    const-wide/16 v8, 0x12c
+    const-wide/16 v8, 0x1f4
 
     invoke-virtual {v13, p0, v8, v9}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
