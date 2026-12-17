@@ -84,11 +84,14 @@ jobs:
           tag_name: srcpick-latest
           name: SillyBar 带首页版（多下载源可切换）
           body: |
-            ## SillyBar 带首页 · 多下载源可切换版（v1.9.32 / versionCode 56）
+            ## SillyBar 带首页 · 多下载源可切换版（v1.9.33 / versionCode 57）
 
             由本仓库 `home-srcpick/` 完整源码经 GitHub Actions 自动构建。
 
-            ### 本次更新（v1.9.32）
+            ### 本次更新（v1.9.33）
+            - **修复「qr管理器」下载失败**：该脚本此前直接连 `raw.githubusercontent.com`，国内网络经常连不上导致下载失败。本版改为与前 4 项一致的多镜像回退下载（`gh-proxy.org` / `ghproxy.net` / `gh-proxy.com` / 直连），逐个尝试并校验返回内容必须是合法脚本 JSON，任一镜像成功即安装，全部失败才报错
+
+            ### 历史更新（v1.9.32）
             - **「推荐扩展」新增第 5 项「qr管理器」**：这是一份酒馆助手（TavernHelper）脚本，托管在本仓库 `plugins/qr-manager-1.5.1.tavern-helper.json`。与前 4 项 zip 扩展不同，脚本类插件走新的安装器：勾选下载后解析脚本并合并进 `settings.json` 的 `extension_settings.tavern_helper.script.scripts[]`（按 id 去重，重复安装即更新），取消勾选则移除；已下载检测同样按脚本 id 判断。脚本随酒馆重启生效
 
             ### 历史更新（v1.9.31）
