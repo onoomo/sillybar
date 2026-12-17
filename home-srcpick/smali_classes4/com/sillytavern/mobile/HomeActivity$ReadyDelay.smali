@@ -182,7 +182,7 @@
     # ---- [v1.9.25] 相对启动基线的偏离，识别"渐进加载" ----
     # 渐进上涨(188→190→194→195)每次相邻 diff<3MB，旧逻辑看不到波动、sawChange
     # 永远卡在门槛下 → 稳定了也不放行。改用：dev=abs(curMb - baseMb)，
-    # 只要相对基线累计偏离 >=4MB 即视为"前端确实加载过"，把 sawChange 置为达标(2)。
+    # 只要相对基线累计偏离 >=1MB 即视为"前端确实加载过"，把 sawChange 置为达标(2)。
     # v4/v5 复用存 baseMb（prevMb 已在 sub-long 用完）；v8/v9 存 dev。
     iget-wide v4, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->baseMb:J
 
@@ -202,19 +202,22 @@
     neg-long v8, v8
 
     :cond_dev_done
-    # dev(v8) >= 4MB ?
-    const/16 v12, 0x4
+    # [v1.9.28] dev(v8) >= 1MB ?（原为 4MB）
+    # 阈值放宽到 1MB：只要内存相对启动基线有过 1MB 以上的偏离，就确认前端确实
+    # 加载过数据，不要求大幅波动。配合"1 次平稳 + 0.8 秒到期复核"仍能挡住
+    # 前端尚未开始的假平稳（内存完全不动时 dev≈0）。
+    const/16 v12, 0x1
 
     int-to-long v4, v12
 
     cmp-long v1, v8, v4
 
-    # [修复 v1.9.26] 原为 if-gez：dev>=4MB（真加载）反而跳过置位，dev<4MB（假平稳）
-    # 反而去置位，方向完全颠倒。正确：dev<4MB 才跳过置位，dev>=4MB 落到 cond_loaded。
+    # [修复 v1.9.26] 原为 if-gez：dev>=阈值（真加载）反而跳过置位，dev<阈值（假平稳）
+    # 反而去置位，方向完全颠倒。正确：dev<阈值 才跳过置位，dev>=阈值 落到 cond_loaded。
     if-ltz v1, :cond_check_adjacent
 
     :cond_loaded
-    # 相对基线偏离已达 4MB：确认前端加载过，sawChange 置达标(2)，已达标则跳过
+    # 相对基线偏离已达阈值(1MB)：确认前端加载过，sawChange 置达标(2)，已达标则跳过
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
 
     const/4 v12, 0x2
@@ -288,7 +291,7 @@
 
     # ---- [v1.9.27] 平稳 1 次即可达标 ----
     # 首次采样仅建立 prevMb 参照、不计稳定。之后只要波动在阈值内即 stableCount+1，
-    # 累计到 1 次平稳就进入 800ms 延迟放行。配合相对基线偏离 >=4MB 的加载确认
+    # 累计到 1 次平稳就进入 800ms 延迟放行。配合相对基线偏离 >=1MB 的加载确认
     # 以及 0.8 秒到期复核，仍能挡住"前端还没加载"的假平稳，但不再多等一轮采样。
     # 3MB 波动阈值本身不变。
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
