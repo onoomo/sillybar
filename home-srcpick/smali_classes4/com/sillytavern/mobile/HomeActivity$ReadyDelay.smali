@@ -123,9 +123,11 @@
 
     move-result v13
 
-    if-eqz v13, :cond_readyflag_absent
-
-    goto :cond_set_ready
+    # [v1.9.24] 不再凭 data_ready.flag 直接放行：实测前端 APP_READY（欢迎页渲染）
+    # 触发时角色数据仍在后台加载（内存随后还会明显上涨），flag 捷径会绕过
+    # "2次波动+2次平稳+800ms复核"判定，导致"没2次平稳就准备好"、点进去空框架。
+    # 现统一：无论 flag 是否存在，都必须走下面的内存平稳判定才放行。
+    goto :cond_readyflag_absent
 
     :cond_readyflag_absent
 
