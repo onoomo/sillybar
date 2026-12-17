@@ -224,7 +224,8 @@
     goto :cond_to_pending
 
     :cond_to_pending
-    # [稳定后延迟500ms] 标记 pending，500ms 后再调度一次直接切换 UI
+    # [稳定后延迟4秒] 标记 pending，4 秒后再调度一次直接切换 UI
+    # 延长"准备中"持续时间，让后台前端预热/角色数据填充更充分，避免点进入时出现空框架
     const/4 v12, 0x1
 
     iput v12, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->readyPending:I
@@ -233,7 +234,7 @@
 
     move-result-object v13
 
-    const-wide/16 v8, 0x1f4
+    const-wide/16 v8, 0xfa0
 
     invoke-virtual {v13, p0, v8, v9}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
