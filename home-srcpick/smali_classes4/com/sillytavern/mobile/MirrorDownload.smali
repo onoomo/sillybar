@@ -55,14 +55,14 @@
 .end method
 
 .method public static candidates(Ljava/io/File;Ljava/lang/String;)[Ljava/lang/String;
-    .registers 9
+    .registers 7
 
-    .line 82
+    .line 84
     invoke-static {p0}, Lcom/sillytavern/mobile/MirrorDownload;->readPref(Ljava/io/File;)Ljava/lang/String;
 
     move-result-object p0
 
-    .line 83
+    .line 85
     invoke-virtual {p0}, Ljava/lang/String;->length()I
 
     move-result v0
@@ -80,70 +80,34 @@
     :cond_e
     const/4 v0, 0x0
 
-    .line 84
-    :goto_f
-    sget-object v3, Lcom/sillytavern/mobile/MirrorDownload;->PREFIXES:[Ljava/lang/String;
-
-    array-length v3, v3
-
-    add-int/2addr v3, v2
-
-    add-int/2addr v3, v0
-
-    new-array v2, v3, [Ljava/lang/String;
-
-    .line 85
-    nop
-
     .line 86
-    const/4 v3, 0x0
+    :goto_f
+    add-int/lit8 v3, v0, 0x1
 
-    :goto_18
     sget-object v4, Lcom/sillytavern/mobile/MirrorDownload;->PREFIXES:[Ljava/lang/String;
 
-    array-length v5, v4
+    array-length v4, v4
 
-    if-ge v1, v5, :cond_38
+    add-int/2addr v3, v4
 
-    add-int/lit8 v5, v3, 0x1
-
-    new-instance v6, Ljava/lang/StringBuilder;
-
-    invoke-direct {v6}, Ljava/lang/StringBuilder;-><init>()V
-
-    aget-object v4, v4, v1
-
-    invoke-virtual {v6, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v4
-
-    invoke-virtual {v4, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v4
-
-    invoke-virtual {v4}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v4
-
-    aput-object v4, v2, v3
-
-    add-int/lit8 v1, v1, 0x1
-
-    move v3, v5
-
-    goto :goto_18
+    new-array v3, v3, [Ljava/lang/String;
 
     .line 87
-    :cond_38
-    if-eqz v0, :cond_50
+    nop
 
-    add-int/lit8 v0, v3, 0x1
+    .line 88
+    aput-object p1, v3, v1
 
-    new-instance v1, Ljava/lang/StringBuilder;
+    .line 89
+    if-eqz v0, :cond_31
 
-    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    const/4 v0, 0x2
 
-    invoke-virtual {v1, p0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    new-instance v4, Ljava/lang/StringBuilder;
+
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v4, p0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object p0
 
@@ -155,27 +119,63 @@
 
     move-result-object p0
 
-    aput-object p0, v2, v3
+    aput-object p0, v3, v2
 
-    move v3, v0
+    const/4 v2, 0x2
 
-    .line 88
-    :cond_50
-    aput-object p1, v2, v3
+    .line 90
+    :cond_31
+    nop
 
-    .line 89
-    return-object v2
+    :goto_32
+    sget-object p0, Lcom/sillytavern/mobile/MirrorDownload;->PREFIXES:[Ljava/lang/String;
+
+    array-length v0, p0
+
+    if-ge v1, v0, :cond_52
+
+    add-int/lit8 v0, v2, 0x1
+
+    new-instance v4, Ljava/lang/StringBuilder;
+
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+
+    aget-object p0, p0, v1
+
+    invoke-virtual {v4, p0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object p0
+
+    invoke-virtual {p0, p1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object p0
+
+    invoke-virtual {p0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object p0
+
+    aput-object p0, v3, v2
+
+    add-int/lit8 v1, v1, 0x1
+
+    move v2, v0
+
+    goto :goto_32
+
+    .line 91
+    :cond_52
+    return-object v3
 .end method
 
 .method public static fetchBytes(Ljava/io/File;Ljava/lang/String;)[B
     .registers 6
 
-    .line 165
+    .line 167
     invoke-static {p0, p1}, Lcom/sillytavern/mobile/MirrorDownload;->candidates(Ljava/io/File;Ljava/lang/String;)[Ljava/lang/String;
 
     move-result-object v0
 
-    .line 166
+    .line 168
     const/4 v1, 0x0
 
     :goto_5
@@ -183,35 +183,35 @@
 
     if-ge v1, v2, :cond_1c
 
-    .line 167
+    .line 169
     aget-object v2, v0, v1
 
     invoke-static {v2}, Lcom/sillytavern/mobile/MirrorDownload;->fetchOnce(Ljava/lang/String;)[B
 
     move-result-object v2
 
-    .line 168
+    .line 170
     if-eqz v2, :cond_19
 
     array-length v3, v2
 
     if-lez v3, :cond_19
 
-    .line 169
+    .line 171
     aget-object v0, v0, v1
 
     invoke-static {p0, v0, p1}, Lcom/sillytavern/mobile/MirrorDownload;->rememberPref(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)V
 
-    .line 170
+    .line 172
     return-object v2
 
-    .line 166
+    .line 168
     :cond_19
     add-int/lit8 v1, v1, 0x1
 
     goto :goto_5
 
-    .line 173
+    .line 175
     :cond_1c
     const/4 p0, 0x0
 
@@ -221,12 +221,12 @@
 .method public static fetchJsonOfType(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     .registers 9
 
-    .line 126
+    .line 128
     invoke-static {p0, p1}, Lcom/sillytavern/mobile/MirrorDownload;->candidates(Ljava/io/File;Ljava/lang/String;)[Ljava/lang/String;
 
     move-result-object v0
 
-    .line 127
+    .line 129
     const/4 v1, 0x0
 
     :goto_5
@@ -234,14 +234,14 @@
 
     if-ge v1, v2, :cond_39
 
-    .line 128
+    .line 130
     aget-object v2, v0, v1
 
     invoke-static {v2}, Lcom/sillytavern/mobile/MirrorDownload;->fetchOnce(Ljava/lang/String;)[B
 
     move-result-object v2
 
-    .line 129
+    .line 131
     if-eqz v2, :cond_36
 
     array-length v3, v2
@@ -250,7 +250,7 @@
 
     goto :goto_36
 
-    .line 131
+    .line 133
     :cond_14
     :try_start_14
     new-instance v3, Ljava/lang/String;
@@ -259,12 +259,12 @@
 
     invoke-direct {v3, v2, v4}, Ljava/lang/String;-><init>([BLjava/lang/String;)V
 
-    .line 132
+    .line 134
     new-instance v2, Lorg/json/JSONObject;
 
     invoke-direct {v2, v3}, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
 
-    .line 133
+    .line 135
     const-string v4, "type"
 
     const-string v5, ""
@@ -279,32 +279,32 @@
 
     if-eqz v2, :cond_34
 
-    .line 134
+    .line 136
     aget-object v2, v0, v1
 
     invoke-static {p0, v2, p1}, Lcom/sillytavern/mobile/MirrorDownload;->rememberPref(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)V
     :try_end_33
     .catchall {:try_start_14 .. :try_end_33} :catchall_35
 
-    .line 135
+    .line 137
     return-object v3
 
-    .line 139
+    .line 141
     :cond_34
     goto :goto_36
 
-    .line 137
+    .line 139
     :catchall_35
     move-exception v2
 
-    .line 127
+    .line 129
     :cond_36
     :goto_36
     add-int/lit8 v1, v1, 0x1
 
     goto :goto_5
 
-    .line 141
+    .line 143
     :cond_39
     const/4 p0, 0x0
 
@@ -314,10 +314,10 @@
 .method private static fetchOnce(Ljava/lang/String;)[B
     .registers 7
 
-    .line 94
+    .line 96
     nop
 
-    .line 96
+    .line 98
     const/4 v0, 0x0
 
     :try_start_2
@@ -325,7 +325,7 @@
 
     invoke-direct {v1, p0}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
 
-    .line 97
+    .line 99
     invoke-virtual {v1}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
 
     move-result-object p0
@@ -334,35 +334,35 @@
     :try_end_d
     .catchall {:try_start_2 .. :try_end_d} :catchall_60
 
-    .line 98
+    .line 100
     const/4 v1, 0x1
 
     :try_start_e
     invoke-virtual {p0, v1}, Ljava/net/HttpURLConnection;->setInstanceFollowRedirects(Z)V
 
-    .line 99
+    .line 101
     const/16 v1, 0x1f40
 
     invoke-virtual {p0, v1}, Ljava/net/HttpURLConnection;->setConnectTimeout(I)V
 
-    .line 100
+    .line 102
     const/16 v1, 0x3a98
 
     invoke-virtual {p0, v1}, Ljava/net/HttpURLConnection;->setReadTimeout(I)V
 
-    .line 101
+    .line 103
     const-string v1, "User-Agent"
 
     const-string v2, "Mozilla/5.0 (Linux; Android) SillyTavernMobile"
 
     invoke-virtual {p0, v1, v2}, Ljava/net/HttpURLConnection;->setRequestProperty(Ljava/lang/String;Ljava/lang/String;)V
 
-    .line 102
+    .line 104
     invoke-virtual {p0}, Ljava/net/HttpURLConnection;->getResponseCode()I
 
     move-result v1
 
-    .line 103
+    .line 105
     const/16 v2, 0xc8
 
     if-lt v1, v2, :cond_56
@@ -373,23 +373,23 @@
 
     goto :goto_56
 
-    .line 104
+    .line 106
     :cond_2f
     invoke-virtual {p0}, Ljava/net/HttpURLConnection;->getInputStream()Ljava/io/InputStream;
 
     move-result-object v1
 
-    .line 105
+    .line 107
     new-instance v2, Ljava/io/ByteArrayOutputStream;
 
     invoke-direct {v2}, Ljava/io/ByteArrayOutputStream;-><init>()V
 
-    .line 106
+    .line 108
     const/16 v3, 0x2000
 
     new-array v3, v3, [B
 
-    .line 108
+    .line 110
     :goto_3c
     invoke-virtual {v1, v3}, Ljava/io/InputStream;->read([B)I
 
@@ -403,21 +403,21 @@
 
     goto :goto_3c
 
-    .line 109
+    .line 111
     :cond_47
     invoke-virtual {v1}, Ljava/io/InputStream;->close()V
 
-    .line 110
+    .line 112
     invoke-virtual {v2}, Ljava/io/ByteArrayOutputStream;->toByteArray()[B
 
     move-result-object v0
     :try_end_4e
     .catchall {:try_start_e .. :try_end_4e} :catchall_5e
 
-    .line 114
+    .line 116
     if-eqz p0, :cond_55
 
-    .line 115
+    .line 117
     :try_start_50
     invoke-virtual {p0}, Ljava/net/HttpURLConnection;->disconnect()V
     :try_end_53
@@ -428,17 +428,17 @@
     :catchall_54
     move-exception p0
 
-    .line 110
+    .line 112
     :cond_55
     :goto_55
     return-object v0
 
-    .line 114
+    .line 116
     :cond_56
     :goto_56
     if-eqz p0, :cond_5d
 
-    .line 115
+    .line 117
     :try_start_58
     invoke-virtual {p0}, Ljava/net/HttpURLConnection;->disconnect()V
     :try_end_5b
@@ -449,12 +449,12 @@
     :catchall_5c
     move-exception p0
 
-    .line 103
+    .line 105
     :cond_5d
     :goto_5d
     return-object v0
 
-    .line 111
+    .line 113
     :catchall_5e
     move-exception v1
 
@@ -465,14 +465,14 @@
 
     move-object p0, v0
 
-    .line 112
+    .line 114
     :goto_62
     nop
 
-    .line 114
+    .line 116
     if-eqz p0, :cond_6a
 
-    .line 115
+    .line 117
     :try_start_65
     invoke-virtual {p0}, Ljava/net/HttpURLConnection;->disconnect()V
     :try_end_68
@@ -483,7 +483,7 @@
     :catchall_69
     move-exception p0
 
-    .line 112
+    .line 114
     :cond_6a
     :goto_6a
     return-object v0
@@ -492,12 +492,12 @@
 .method public static fetchText(Ljava/io/File;Ljava/lang/String;)Ljava/lang/String;
     .registers 6
 
-    .line 148
+    .line 150
     invoke-static {p0, p1}, Lcom/sillytavern/mobile/MirrorDownload;->candidates(Ljava/io/File;Ljava/lang/String;)[Ljava/lang/String;
 
     move-result-object v0
 
-    .line 149
+    .line 151
     const/4 v1, 0x0
 
     :goto_5
@@ -505,26 +505,26 @@
 
     if-ge v1, v2, :cond_2a
 
-    .line 150
+    .line 152
     aget-object v2, v0, v1
 
     invoke-static {v2}, Lcom/sillytavern/mobile/MirrorDownload;->fetchOnce(Ljava/lang/String;)[B
 
     move-result-object v2
 
-    .line 151
+    .line 153
     if-eqz v2, :cond_27
 
     array-length v3, v2
 
     if-lez v3, :cond_27
 
-    .line 152
+    .line 154
     aget-object v0, v0, v1
 
     invoke-static {p0, v0, p1}, Lcom/sillytavern/mobile/MirrorDownload;->rememberPref(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)V
 
-    .line 154
+    .line 156
     :try_start_18
     new-instance p0, Ljava/lang/String;
 
@@ -536,24 +536,24 @@
 
     return-object p0
 
-    .line 155
+    .line 157
     :catchall_20
     move-exception p0
 
-    .line 156
+    .line 158
     new-instance p0, Ljava/lang/String;
 
     invoke-direct {p0, v2}, Ljava/lang/String;-><init>([B)V
 
     return-object p0
 
-    .line 149
+    .line 151
     :cond_27
     add-int/lit8 v1, v1, 0x1
 
     goto :goto_5
 
-    .line 160
+    .line 162
     :cond_2a
     const/4 p0, 0x0
 
@@ -563,10 +563,10 @@
 .method public static noteSuccess(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)V
     .registers 3
 
-    .line 186
+    .line 188
     invoke-static {p0, p1, p2}, Lcom/sillytavern/mobile/MirrorDownload;->rememberPref(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)V
 
-    .line 187
+    .line 189
     return-void
 .end method
 
@@ -733,7 +733,7 @@
 .method private static rememberPref(Ljava/io/File;Ljava/lang/String;Ljava/lang/String;)V
     .registers 5
 
-    .line 178
+    .line 180
     invoke-virtual {p1}, Ljava/lang/String;->length()I
 
     move-result v0
@@ -750,7 +750,7 @@
 
     if-eqz v0, :cond_21
 
-    .line 179
+    .line 181
     const/4 v0, 0x0
 
     invoke-virtual {p1}, Ljava/lang/String;->length()I
@@ -767,10 +767,10 @@
 
     move-result-object p1
 
-    .line 180
+    .line 182
     invoke-static {p0, p1}, Lcom/sillytavern/mobile/MirrorDownload;->writePref(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 182
+    .line 184
     :cond_21
     return-void
 .end method
