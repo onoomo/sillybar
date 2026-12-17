@@ -230,12 +230,14 @@
 
     iput v10, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sampleCount:I
 
-    # ---- 平稳 1 次即可（原为连续 3 次）----
-    # 首次采样仅建立 prevMb 参照、不计稳定；从第二次起只要波动在阈值内即算平稳，
-    # 随即走 800ms 延迟放行，让慢机更快进入。3MB 波动阈值本身不变。
+    # ---- [v1.9.23] 第一次平稳不算，需连续 2 次平稳才达标 ----
+    # 首次采样仅建立 prevMb 参照、不计稳定。之后波动在阈值内即 stableCount+1，
+    # 但要累计到 2 次连续平稳才进入 800ms 延迟放行。这样"平稳一下又波动"的情况
+    # （如 186MB 稳一次又涨到 195MB）会被过滤，避免前端还在加载就放行。
+    # 3MB 波动阈值本身不变。
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
 
-    const/4 v12, 0x1
+    const/4 v12, 0x2
 
     if-lt v11, v12, :cond_check_timeout
 
