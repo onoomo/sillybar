@@ -27,7 +27,7 @@
 
 .field private readyPending:I
 
-# [v1.9.20] 是否观察到过一次 >3MB 的内存变化（证明前端真正开始加载数据）
+# [v1.9.21] 累计观察到的 >3MB 内存波动次数（>=2 才允许认定平稳，证明前端真的在加载）
 .field private sawChange:I
 
 .field final synthetic $st:Lorg/json/JSONObject;
@@ -178,11 +178,13 @@
     if-gtz v1, :cond_changed
 
     :cond_stable
-    # diff<=3MB（平稳）。但只有"先观察到过波动(sawChange=1)"之后的平稳才算数；
+    # diff<=3MB（平稳）。但只有"先累计观察到 >=2 次波动"之后的平稳才算数；
     # 否则是前端尚未开始加载的"假平稳"，直接放行就是"正在初始化"空框架(图1)。
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
 
-    if-eqz v11, :cond_no_change_yet
+    const/4 v12, 0x2
+
+    if-lt v11, v12, :cond_no_change_yet
 
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
 
@@ -193,8 +195,10 @@
     goto :cond_record
 
     :cond_changed
-    # 一次 >3MB 波动：标记已观察到变化，并清零平稳计数（正在变化不算平稳）
-    const/4 v11, 0x1
+    # 一次 >3MB 波动：波动计数 +1，并清零平稳计数（正在变化不算平稳）
+    iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
+
+    add-int/lit8 v11, v11, 0x1
 
     iput v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sawChange:I
 
