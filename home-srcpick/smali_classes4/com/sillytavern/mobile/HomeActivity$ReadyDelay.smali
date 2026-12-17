@@ -169,7 +169,9 @@
 
     cmp-long v1, v6, v8
 
-    if-gez v1, :cond_abs_neg
+    # [修复 v1.9.26] 原为 if-gez：差值>=0 时反而去取负，导致 diff 恒 <=0，
+    # 相邻波动永远被判"平稳"，cond_changed 永不进入。正确：差值为负才取负。
+    if-lez v1, :cond_abs_neg
 
     goto :cond_abs_done
 
@@ -190,7 +192,9 @@
 
     cmp-long v1, v8, v4
 
-    if-gez v1, :cond_dev_neg
+    # [修复 v1.9.26] 原为 if-gez：差值为正时反而取负，dev 恒 <=0，基线偏离判定失效。
+    # 正确：差值为负才取负。
+    if-ltz v1, :cond_dev_neg
 
     goto :cond_dev_done
 
@@ -205,8 +209,9 @@
 
     cmp-long v1, v8, v4
 
-    # dev<4MB → 还没确认加载，跳过置位；dev>=4MB → 落到 cond_loaded
-    if-gez v1, :cond_check_adjacent
+    # [修复 v1.9.26] 原为 if-gez：dev>=4MB（真加载）反而跳过置位，dev<4MB（假平稳）
+    # 反而去置位，方向完全颠倒。正确：dev<4MB 才跳过置位，dev>=4MB 落到 cond_loaded。
+    if-ltz v1, :cond_check_adjacent
 
     :cond_loaded
     # 相对基线偏离已达 4MB：确认前端加载过，sawChange 置达标(2)，已达标则跳过
@@ -313,7 +318,8 @@
 
     cmp-long v1, v6, v8
 
-    if-gez v1, :cond_pr_abs_neg
+    # [修复 v1.9.26] 原为 if-gez：差值为正时反而取负，复核用的 diff 恒 <=0。
+    if-ltz v1, :cond_pr_abs_neg
 
     goto :cond_pr_abs_done
 
@@ -327,8 +333,12 @@
 
     cmp-long v1, v6, v8
 
-    # diff<=3MB：800ms 内确实平稳 → 真正放行
-    if-gtz v1, :cond_set_ready
+    # [修复 v1.9.26] 原为 if-gtz，方向写反：diff>3MB（又波动）反而跳去放行、
+    # diff<=3MB（真平稳）反而撤销 pending 重等 —— 这会让"稳定了也进不去"：
+    # 每次达标进 pending，到期复核发现平稳→撤销→清零→再达标→再撤销，无限循环，
+    # 20 秒超时也永远走不到（超时只在 stableCount<2 时检查）。
+    # 正确：diff<=3MB（平稳）才放行；diff>3MB（又波动）顺序落到下面撤销重等。
+    if-lez v1, :cond_set_ready
 
     # diff>3MB：期间又波动 → 撤销 pending，重新等平稳
     const/4 v11, 0x0
