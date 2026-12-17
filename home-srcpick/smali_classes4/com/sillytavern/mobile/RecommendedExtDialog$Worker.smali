@@ -144,6 +144,18 @@
 
     move-result-object v2
 
+    # [v1.9.38] 英文 timeout 转中文友好提示
+    const-string v6, "timeout"
+
+    invoke-virtual {v6, v2}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
+
+    move-result v6
+
+    if-eqz v6, :goto_keep_msg
+
+    const-string v2, "\u7f51\u7edc\u8d85\u65f6\uff0c\u8bf7\u68c0\u67e5\u7f51\u7edc\u540e\u91cd\u8bd5"
+
+    :goto_keep_msg
     goto :goto_toast
 
     :cond_del
