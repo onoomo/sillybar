@@ -273,6 +273,8 @@
 
 
 # static fields
+.field private static bgRemindShown:Z
+
 .field private static ACCENT:I
 
 .field private static BG:I
@@ -22939,10 +22941,28 @@
 .end method
 
 .method public onRequestPermissionsResult(I[Ljava/lang/String;[I)V
-    .locals 3
+    .locals 4
 
     invoke-super {p0, p1, p2, p3}, Landroid/app/Activity;->onRequestPermissionsResult(I[Ljava/lang/String;[I)V
 
+    # [首次打开/老版本升级] 权限弹窗关闭后再排一次检测，标记保证只会弹一次
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->isFinishing()Z
+
+    move-result v0
+
+    if-nez v0, :cond_skip_remind_in_perm
+
+    new-instance v0, Lcom/sillytavern/mobile/HomeActivity$BgFullRemindCheck;
+
+    invoke-direct {v0, p0}, Lcom/sillytavern/mobile/HomeActivity$BgFullRemindCheck;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/HomeActivity;->ui:Landroid/os/Handler;
+
+    const-wide/16 v2, 0x320
+
+    invoke-virtual {v1, v0, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    :cond_skip_remind_in_perm
     const/16 v0, 0x7d2
 
     if-eq p1, v0, :cond_check
@@ -23085,7 +23105,7 @@
 .end method
 
 .method protected onResume()V
-    .locals 0
+    .locals 4
 
     .line 1470
     invoke-super {p0}, Landroid/app/Activity;->onResume()V
@@ -23101,6 +23121,24 @@
     # LAN 关闭时不会启动。
     invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->syncLanNotify()V
 
+    # [首次打开/老版本升级] 延迟 800ms 检测后台完全行为，避开通知权限系统弹窗
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->isFinishing()Z
+
+    move-result v0
+
+    if-nez v0, :cond_skip_bg_remind
+
+    new-instance v0, Lcom/sillytavern/mobile/HomeActivity$BgFullRemindCheck;
+
+    invoke-direct {v0, p0}, Lcom/sillytavern/mobile/HomeActivity$BgFullRemindCheck;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+
+    iget-object v1, p0, Lcom/sillytavern/mobile/HomeActivity;->ui:Landroid/os/Handler;
+
+    const-wide/16 v2, 0x320
+
+    invoke-virtual {v1, v0, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    :cond_skip_bg_remind
     .line 1473
     return-void
 .end method
@@ -23381,4 +23419,264 @@
 
     :cond_45
     return-void
+.end method
+
+# ── [首次打开/老版本升级提醒] 检测后台完全行为，弹窗成功显示后只提醒一次 ──
+.method public maybeRemindFullBackground()V
+    .locals 3
+
+    :try_start_0
+    # 每次打开 App 都实时检测；同一次进程启动内只弹一次，避免 onResume 与权限回调重复弹窗
+    sget-boolean v0, Lcom/sillytavern/mobile/HomeActivity;->bgRemindShown:Z
+
+    if-nez v0, :cond_ret
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->isFinishing()Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->isDestroyed()Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
+    invoke-static {p0}, Lcom/sillytavern/mobile/SystemBridge;->isFullBackgroundAllowed(Landroid/content/Context;)Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
+    # 用户已确认开启则不再打扰（应对 ROM 私有开关未同步到公开接口导致的误报）
+    new-instance v0, Ljava/io/File;
+
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->getFilesDir()Ljava/io/File;
+
+    move-result-object v1
+
+    const-string v2, "bg_full_user_ok.txt"
+
+    invoke-direct {v0, v1, v2}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
+
+    invoke-virtual {v0}, Ljava/io/File;->isFile()Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->showFullBackgroundReminder()V
+    return-void
+
+    :cond_ret
+    return-void
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    :catchall_0
+    move-exception v2
+
+    return-void
+.end method
+
+.method private showFullBackgroundReminder()V
+    .locals 4
+
+    :try_start_0
+    invoke-virtual {p0}, Lcom/sillytavern/mobile/HomeActivity;->isFinishing()Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
+    new-instance v0, Landroid/app/AlertDialog$Builder;
+    move-object v1, p0
+    check-cast v1, Landroid/content/Context;
+    invoke-direct {v0, v1}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+
+    const-string v1, "\u5efa\u8bae\u5141\u8bb8\u5b8c\u5168\u540e\u53f0\u884c\u4e3a"
+    check-cast v1, Ljava/lang/CharSequence;
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+
+    invoke-direct {p0}, Lcom/sillytavern/mobile/HomeActivity;->getBgRemindMessage()Ljava/lang/String;
+
+    move-result-object v1
+
+    check-cast v1, Ljava/lang/CharSequence;
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+
+    const-string v1, "\u53bb\u5f00\u542f"
+    check-cast v1, Ljava/lang/CharSequence;
+    new-instance v2, Lcom/sillytavern/mobile/HomeActivity$BgFullRemindListener;
+    invoke-direct {v2, p0}, Lcom/sillytavern/mobile/HomeActivity$BgFullRemindListener;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+
+    const-string v1, "\u5df2\u5f00\u542f\u4e0d\u518d\u63d0\u9192"
+    check-cast v1, Ljava/lang/CharSequence;
+    new-instance v3, Lcom/sillytavern/mobile/HomeActivity$BgFullAckListener;
+    invoke-direct {v3, p0}, Lcom/sillytavern/mobile/HomeActivity$BgFullAckListener;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
+    invoke-virtual {v0, v1, v3}, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+
+    invoke-virtual {v0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+
+    # 仅在 show() 成功后标记本次进程已弹; 不写文件标记, 下次打开 App 会重新实时检测
+    const/4 v0, 0x1
+
+    sput-boolean v0, Lcom/sillytavern/mobile/HomeActivity;->bgRemindShown:Z
+    return-void
+
+    :cond_ret
+    return-void
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    :catchall_0
+    return-void
+.end method
+
+.method private getBgRemindMessage()Ljava/lang/String;
+    .locals 3
+
+    :try_start_0
+    sget-object v0, Landroid/os/Build;->MANUFACTURER:Ljava/lang/String;
+
+    sget-object v2, Ljava/util/Locale;->ROOT:Ljava/util/Locale;
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->toLowerCase(Ljava/util/Locale;)Ljava/lang/String;
+
+    move-result-object v0
+
+    const-string v2, "realme"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_oppo
+
+    goto :cond_msg_oppo
+
+    :cond_oppo
+    const-string v2, "oppo"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_oneplus
+
+    goto :cond_msg_oppo
+
+    :cond_oneplus
+    const-string v2, "oneplus"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_xiaomi
+
+    :cond_msg_oppo
+    const-string v0, "\u771f\u6211 / OPPO / \u4e00\u52a0\u8bf7\u786e\u8ba4\u5df2\u5f00\u542f\u300c\u5b8c\u5168\u5141\u8bb8\u540e\u53f0\u884c\u4e3a\u300d\uff1a\u5e94\u7528\u8be6\u60c5 \u2192 \u8017\u7535\u7ba1\u7406 \u2192 \u5b8c\u5168\u5141\u8bb8\u540e\u53f0\u884c\u4e3a\uff0c\u5e76\u6253\u5f00\u81ea\u542f\u52a8\uff1b\u540c\u65f6\u5173\u95ed\u7701\u7535\u6a21\u5f0f\u3001\u5728\u6700\u8fd1\u4efb\u52a1\u4e2d\u9501\u5b9a SillyBar\u3002\u5426\u5219\u5207\u540e\u53f0\u6216\u9501\u5c4f\u540e\u9152\u9986\u670d\u52a1\u53ef\u80fd\u88ab\u9650\u5236\uff0c\u5bfc\u81f4\u6d4f\u89c8\u5668\u6253\u4e0d\u5f00\u6216\u8bbe\u7f6e\u65e0\u6cd5\u4fdd\u5b58\u3002"
+
+    return-object v0
+
+    :cond_xiaomi
+    const-string v2, "xiaomi"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_redmi
+
+    goto :cond_msg_miui
+
+    :cond_redmi
+    const-string v2, "redmi"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_poco
+
+    goto :cond_msg_miui
+
+    :cond_poco
+    const-string v2, "poco"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_huawei
+
+    :cond_msg_miui
+    const-string v0, "\u5c0f\u7c73 / \u7ea2\u7c73\u8bf7\u786e\u8ba4\uff1a\u5e94\u7528\u8bbe\u7f6e \u2192 \u81ea\u542f\u52a8\u6253\u5f00\uff0c\u7701\u7535\u7b56\u7565\u8bbe\u4e3a\u300c\u65e0\u9650\u5236\u300d\uff0c\u5e76\u5173\u95ed\u7701\u7535\u6a21\u5f0f\u3001\u5728\u6700\u8fd1\u4efb\u52a1\u4e2d\u9501\u5b9a SillyBar\u3002\u5426\u5219\u5207\u540e\u53f0\u6216\u9501\u5c4f\u540e\u9152\u9986\u670d\u52a1\u53ef\u80fd\u88ab\u9650\u5236\uff0c\u5bfc\u81f4\u6d4f\u89c8\u5668\u6253\u4e0d\u5f00\u6216\u8bbe\u7f6e\u65e0\u6cd5\u4fdd\u5b58\u3002"
+
+    return-object v0
+
+    :cond_huawei
+    const-string v2, "huawei"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_honor
+
+    goto :cond_msg_huawei
+
+    :cond_honor
+    const-string v2, "honor"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_vivo
+
+    :cond_msg_huawei
+    const-string v0, "\u534e\u4e3a / \u8363\u8000\u8bf7\u786e\u8ba4\uff1a\u5e94\u7528\u542f\u52a8\u7ba1\u7406\u4e2d\u5173\u95ed\u300c\u81ea\u52a8\u7ba1\u7406\u300d\uff0c\u624b\u52a8\u6253\u5f00\u81ea\u542f\u52a8\u3001\u5173\u8054\u542f\u52a8\u4e0e\u540e\u53f0\u6d3b\u52a8\uff1b\u7535\u6c60\u8bbe\u7f6e\u8bbe\u4e3a\u300c\u4e0d\u4f18\u5316\u300d\uff0c\u5e76\u5728\u6700\u8fd1\u4efb\u52a1\u4e2d\u9501\u5b9a SillyBar\u3002\u5426\u5219\u5207\u540e\u53f0\u540e\u9152\u9986\u670d\u52a1\u53ef\u80fd\u88ab\u9650\u5236\uff0c\u5bfc\u81f4\u6d4f\u89c8\u5668\u6253\u4e0d\u5f00\u6216\u8bbe\u7f6e\u65e0\u6cd5\u4fdd\u5b58\u3002"
+
+    return-object v0
+
+    :cond_vivo
+    const-string v2, "vivo"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_iqoo
+
+    goto :cond_msg_vivo
+
+    :cond_iqoo
+    const-string v2, "iqoo"
+
+    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_generic
+
+    :cond_msg_vivo
+    const-string v0, "vivo / iQOO \u8bf7\u786e\u8ba4\uff1a\u5e94\u7528\u8be6\u60c5 \u2192 \u6743\u9650\u7ba1\u7406 \u2192 \u6253\u5f00\u81ea\u542f\u52a8\u3001\u5173\u8054\u542f\u52a8\u3001\u540e\u53f0\u5f39\u51fa\u754c\u9762\uff0c\u5e76\u5141\u8bb8\u540e\u53f0\u9ad8\u8017\u7535\uff1b\u540c\u65f6\u5173\u95ed\u7701\u7535\u6a21\u5f0f\u3001\u5728\u6700\u8fd1\u4efb\u52a1\u4e2d\u9501\u5b9a SillyBar\u3002\u5426\u5219\u5207\u540e\u53f0\u6216\u9501\u5c4f\u540e\u9152\u9986\u670d\u52a1\u53ef\u80fd\u88ab\u9650\u5236\uff0c\u5bfc\u81f4\u6d4f\u89c8\u5668\u6253\u4e0d\u5f00\u6216\u8bbe\u7f6e\u65e0\u6cd5\u4fdd\u5b58\u3002"
+
+    return-object v0
+
+    :cond_generic
+    const-string v0, "\u68c0\u6d4b\u5230\u5c1a\u672a\u786e\u8ba4\u300c\u5141\u8bb8\u5b8c\u5168\u540e\u53f0\u884c\u4e3a\u300d\u3002\u8bf7\u5728\u7cfb\u7edf\u8bbe\u7f6e\u4e2d\u628a SillyBar \u52a0\u5165\u7535\u6c60\u4f18\u5316\u767d\u540d\u5355\uff0c\u5141\u8bb8\u81ea\u542f\u52a8\u4e0e\u540e\u53f0\u8fd0\u884c\uff0c\u5e76\u5728\u6700\u8fd1\u4efb\u52a1\u4e2d\u9501\u5b9a\u5e94\u7528\u3002\u5426\u5219\u5207\u540e\u53f0\u6216\u9501\u5c4f\u540e\u9152\u9986\u670d\u52a1\u53ef\u80fd\u88ab\u9650\u5236\uff0c\u5bfc\u81f4\u6d4f\u89c8\u5668\u6253\u4e0d\u5f00\u6216\u8bbe\u7f6e\u65e0\u6cd5\u4fdd\u5b58\u3002"
+
+    return-object v0
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    :catchall_0
+    const-string v0, "\u68c0\u6d4b\u5230\u5c1a\u672a\u786e\u8ba4\u300c\u5141\u8bb8\u5b8c\u5168\u540e\u53f0\u884c\u4e3a\u300d\u3002\u8bf7\u5728\u7cfb\u7edf\u8bbe\u7f6e\u4e2d\u628a SillyBar \u52a0\u5165\u7535\u6c60\u4f18\u5316\u767d\u540d\u5355\uff0c\u5141\u8bb8\u81ea\u542f\u52a8\u4e0e\u540e\u53f0\u8fd0\u884c\uff0c\u5e76\u5728\u6700\u8fd1\u4efb\u52a1\u4e2d\u9501\u5b9a\u5e94\u7528\u3002\u5426\u5219\u5207\u540e\u53f0\u6216\u9501\u5c4f\u540e\u9152\u9986\u670d\u52a1\u53ef\u80fd\u88ab\u9650\u5236\uff0c\u5bfc\u81f4\u6d4f\u89c8\u5668\u6253\u4e0d\u5f00\u6216\u8bbe\u7f6e\u65e0\u6cd5\u4fdd\u5b58\u3002"
+
+    return-object v0
 .end method

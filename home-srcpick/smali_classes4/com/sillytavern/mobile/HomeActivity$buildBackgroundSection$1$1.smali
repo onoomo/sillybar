@@ -94,7 +94,8 @@
 
     check-cast p1, Landroid/content/Context;
 
-    invoke-static {p1}, Lcom/sillytavern/mobile/SystemBridge;->openBatterySettings(Landroid/content/Context;)V
+    # [后台完全行为] 直达应用详情页(耗电行为控制→允许完全后台行为)，不再打开电池优化列表
+    invoke-static {p1}, Lcom/sillytavern/mobile/SystemBridge;->openAppBgFullSettings(Landroid/content/Context;)V
 
     .line 1438
     return-void
