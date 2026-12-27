@@ -295,6 +295,93 @@ log('boot', 'rewritten argv=' + JSON.stringify(process.argv));
   }
 })();
 
+// ── [角色卡延迟加载] 后端 shallow 浅加载 + 首屏并行拉取角色列表 ──
+// 原版 firstLoadInit() 串行 await getCharacters() 后才执行 getBackgrounds /
+// initTokenizers / initWelcomeScreen / initScrapers 等，且 /api/characters/all
+// 默认返回每张卡的完整 JSON，角色多时网络 + DOMPurify + printCharacters 阻塞首屏。
+// 这里在 server 启动前打两处幂等补丁：
+//   1) src/endpoints/characters.js: performance.lazyLoadCharacters 默认 true
+//      （/all 仅返回列表所需浅字段；选中角色时前端 unshallowCharacter →
+//      /api/characters/get 按需拉完整卡；config.yaml 显式设 false 可关闭）
+//   2) public/script.js: firstLoadInit 中 getCharacters() 与后续初始化并行，
+//      在 initLoaderHandle.hide() / APP_READY 之前 await 汇合，语义不变但省去串行等待
+(function patchCharacterLazyLoad() {
+  var jobs = [
+    {
+      rel: 'src/endpoints/characters.js',
+      from: "const useShallowCharacters = !!getConfigValue('performance.lazyLoadCharacters', false, 'boolean');",
+      to: "// __ST_CHAR_LAZY: 默认开启角色卡浅加载（config.yaml 显式设 false 可关闭）\n" +
+          "const useShallowCharacters = getConfigValue('performance.lazyLoadCharacters', true, 'boolean') !== false;"
+    },
+    {
+      rel: 'public/script.js',
+      from: '    await getCharacters();\n    await getBackgrounds();',
+      to: '    // __ST_CHAR_LAZY: 角色列表与后续首屏初始化并行，后端 shallow 减小传输与解析\n' +
+          "    const __stCharactersPromise = getCharacters().catch(function (e) { console.error('[ST char lazy] getCharacters failed', e); });\n" +
+          '    await getBackgrounds();'
+    },
+    {
+      rel: 'public/script.js',
+      from: '    await initLoaderHandle.hide();\n    await fixViewport();',
+      to: '    await __stCharactersPromise;\n    await initLoaderHandle.hide();\n    await fixViewport();'
+    }
+  ];
+  var watched = ['src/endpoints/characters.js', 'public/script.js', 'bootstrap.cjs'];
+  var marker = path.join(__dirname, '.st_charlazy1.done');
+  function fingerprint() {
+    return watched.map(function (f) {
+      try {
+        var st = fs.statSync(path.join(__dirname, f));
+        return [st.size, st.mtimeMs || 0];
+      } catch (e) { return null; }
+    });
+  }
+  try {
+    var cached = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    var now = fingerprint();
+    if (cached && cached.v === 'ST-CHARLAZY-1' && cached.files &&
+        cached.files.length === now.length &&
+        cached.files.every(function (f, i) {
+          return (!f && !now[i]) ||
+                 (f && now[i] && f[0] === now[i][0] && f[1] === now[i][1]);
+        })) {
+      log('boot', 'character lazy-load patch cached (skipped file reads)');
+      return;
+    }
+  } catch (e) {}
+
+  try {
+    var byRel = {};
+    jobs.forEach(function (j) { (byRel[j.rel] = byRel[j.rel] || []).push(j); });
+    var allOk = true;
+    Object.keys(byRel).forEach(function (rel) {
+      var abs = path.join(__dirname, rel);
+      if (!fs.existsSync(abs)) { allOk = false; return; }
+      var src = fs.readFileSync(abs, 'utf8');
+      if (src.indexOf('__ST_CHAR_LAZY') >= 0) {
+        log('boot', 'character lazy-load patch already present in ' + rel);
+        return;
+      }
+      var patched = src;
+      byRel[rel].forEach(function (j) {
+        if (patched.indexOf(j.from) < 0) allOk = false;
+        else patched = patched.replace(j.from, j.to);
+      });
+      if (patched !== src) {
+        fs.writeFileSync(abs, patched, 'utf8');
+        log('boot', 'character lazy-load patch applied to ' + rel);
+      }
+    });
+    if (!allOk) {
+      log('WARN', 'character lazy-load patch anchors incomplete, marker not written');
+      return;
+    }
+    fs.writeFileSync(marker, JSON.stringify({ v: 'ST-CHARLAZY-1', files: fingerprint() }), 'utf8');
+  } catch (e) {
+    log('WARN', 'character lazy-load patch skipped: ' + (e && e.stack ? e.stack : String(e)));
+  }
+})();
+
 // ── [首页开关同步] 读取原生首页写入的 home_flags/*.flag，生成前端可访问的 JSON ──
 // 首页 HomeActivity 把夜间/懒加载等开关写到 SillyTavern/home_flags/*.flag，
 // 这里转成 public/home_flags.json，前端 lan_button.js 启动时 fetch 后同步 localStorage。

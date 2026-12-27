@@ -729,7 +729,7 @@
     const-string v0, "patch/bootstrap.cjs"
 
     # [冷启动提速] 升级 bootstrap 标记，让已安装用户的 runtimeDir/bootstrap.cjs 更新一次
-    const-string v1, "ST-NOICU-5"
+    const-string v1, "ST-NOICU-6"
 
     const-string v2, "bootstrap.cjs"
 
