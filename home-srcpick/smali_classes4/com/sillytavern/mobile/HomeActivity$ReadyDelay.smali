@@ -289,15 +289,14 @@
 
     iput v10, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->sampleCount:I
 
-    # ---- [v1.9.31] 连续 2 轮采样（每轮 500ms）平稳即达标，达标后无延迟直接放行 ----
-    # 首次采样仅建立 prevMb 参照、不计稳定。之后波动在阈值内即 stableCount+1，
-    # 累计到 2 次连续平稳就立即开放"进入酒馆"，不再走 0.8 秒 pending 延迟与到期复核。
-    # 中途只要出现一次 >3MB 波动，stableCount 立即清零重来。
-    # 加载确认仍要求相对启动基线偏离 >=1MB，避免前端尚未开始的假平稳直接放行。
-    # 3MB 波动阈值本身不变。
+    # ---- [ST 冷启动提速] 连续 1 轮采样（500ms）平稳即达标，达标后无延迟直接放行 ----
+    # 首次采样仅建立 prevMb/baseMb 基线、不计稳定；第二轮波动 <=3MB 且相对基线
+    # 偏离 >=1MB（确认前端确实加载过）即立即开放"进入酒馆"。
+    # 相比原 2 轮平稳，后端就绪后最少约 1s 即可放行，省 500ms；
+    # 1MB 加载确认 + 3MB 波动阈值 + 10 次(约5s)超时兜底均保留。
     iget v11, p0, Lcom/sillytavern/mobile/HomeActivity$ReadyDelay;->stableCount:I
 
-    const/4 v12, 0x2
+    const/4 v12, 0x1
 
     if-lt v11, v12, :cond_check_timeout
 

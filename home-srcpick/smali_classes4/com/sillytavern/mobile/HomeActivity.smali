@@ -12544,7 +12544,11 @@
 
     invoke-direct {v1, v2, v7}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    invoke-virtual {v1}, Ljava/io/File;->delete()Z
+    # [启动提速/状态一致性] 不再无条件删除 boot_status.json：
+    # 首页重建（旋转/从酒馆返回）时 :node 服务可能仍在运行，删除就绪状态会导致
+    # 首页误判为"冷启动中"并重复触发预热；真正的新启动由 MainActivity.onCreate
+    # 中 BootStatus.markStart() 覆盖写入 ready=0，无需在此删除。
+    nop
     :try_end_2
     .catchall {:try_start_2 .. :try_end_2} :catchall_2
 
@@ -19864,7 +19868,9 @@
     nop
 
     .line 1112
-    const-wide/16 v2, 0x5dc
+    # [冷启动提速] 首次轮询由 1500ms 缩至 300ms；后续仍按 500ms / 1500ms 退避，
+    # 快速启动时最多提前 1.2s 检出 boot_status.json 就绪并放行进入酒馆。
+    const-wide/16 v2, 0x12c
 
     invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
@@ -22817,7 +22823,9 @@
 
     invoke-direct {v4, p0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda34;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
 
-    const-wide/16 v5, 0x12c
+    # [冷启动提速] 取消 300ms 固定等待：UI 与状态已就绪后立即触发 :node 后台预热，
+    # 让 Node/native lib 初始化与首页剩余绘制并行，省下 300ms 串行空等。
+    const-wide/16 v5, 0x0
 
     invoke-virtual {v3, v4, v5, v6}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 

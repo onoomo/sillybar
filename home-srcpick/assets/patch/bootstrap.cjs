@@ -1,7 +1,7 @@
 // Mobile entry point: invoked by JNI node::Start with argv:
 //   node <bootstrap.cjs> <port> <session>
 // Bootstraps SillyTavern's ESM server.js with the correct argv.
-// ST-NOICU-3
+// ST-NOICU-5
 'use strict';
 const path = require('node:path');
 const fs = require('node:fs');
@@ -103,6 +103,35 @@ log('boot', 'rewritten argv=' + JSON.stringify(process.argv));
     'node_modules/sillytavern-transformers/src/tokenizers.js',
     'public/scripts/extensions/tts/lib/kokoro.web.js'
   ];
+
+  // ── [冷启动提速] 指纹缓存：原版每次启动都同步 readFileSync 这 4 个大 JS 文件做
+  // indexOf，即便早已打过补丁也照读不误（transformers/kokoro 可达数 MB，低速
+  // eMMC 上耗时明显）。改为仅 stat 5 个文件的 size+mtimeMs 与 .st_noicu4.done
+  // 比对；一致则直接跳过全部读取，runtime 升级/重装导致指纹变化时自动重新校验打补丁。
+  var marker = path.join(__dirname, '.st_noicu4.done');
+  var watch = files.concat(['bootstrap.cjs']);
+  function fingerprint() {
+    return watch.map(function (rel) {
+      try {
+        var st = fs.statSync(path.join(__dirname, rel));
+        return [st.size, st.mtimeMs || 0];
+      } catch (e) { return null; }
+    });
+  }
+  try {
+    var cached = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    var now = fingerprint();
+    if (cached && cached.v === 'ST-NOICU-4' && cached.files &&
+        cached.files.length === now.length &&
+        cached.files.every(function (f, i) {
+          return (!f && !now[i]) ||
+                 (f && now[i] && f[0] === now[i][0] && f[1] === now[i][1]);
+        })) {
+      log('boot', 'no-ICU regex patch cached (skipped file reads)');
+      return;
+    }
+  } catch (e) {}
+
   // 原正则文本（用反斜杠拼接，源码中不出现完整 \p{} 字面量）
   var bs = String.fromCharCode(92); // backslash
   var OLD = '/' + '^' + bs + 'p{Cc}|' + bs + 'p{Cf}|' + bs + 'p{Co}|' + bs + 'p{Cs}' + '$/u';
@@ -157,6 +186,113 @@ log('boot', 'rewritten argv=' + JSON.stringify(process.argv));
     }
   });
   if (changed) log('boot', 'no-ICU unicode regex patched in ' + changed + ' file(s)');
+  // 记录打补丁后的文件指纹，供下次冷启动零读取跳过
+  try {
+    fs.writeFileSync(marker, JSON.stringify({ v: 'ST-NOICU-4', files: fingerprint() }), 'utf8');
+  } catch (e) {
+    log('WARN', 'no-ICU patch marker skipped: ' + (e && e.message ? e.message : String(e)));
+  }
+})();
+
+// ── [扩展延迟加载] 首屏只激活核心内置扩展，重型/第三方扩展空闲后分批加载 ──
+// 原版 public/scripts/extensions.js 的 activateExtensions() 逐个 await 串行激活
+// 所有扩展，且被 script.js 首屏 await；装的扩展越多，首屏白屏/卡住越久。
+// 这里在 server 启动前给前端 extensions.js 打一次幂等补丁：
+//   1) activateExtensions(__stOnly) 增加批次白名单过滤，依赖判定仍基于完整 manifests；
+//   2) loadExtensionSettings 中先 await 核心扩展，页面 load 后用 requestIdleCallback
+//      每批 2 个激活 tts/vectors/translate/stable-diffusion/third-party 等重型扩展。
+// 回退：浏览器控制台执行 localStorage.setItem('__st_ext_defer', '0') 后刷新即可恢复原版行为。
+(function patchExtensionLazyLoad() {
+  var rel = 'public/scripts/extensions.js';
+  var abs = path.join(__dirname, rel);
+  var marker = path.join(__dirname, '.st_extdefer1.done');
+  var watch = [rel, 'bootstrap.cjs'];
+  function fingerprint() {
+    return watch.map(function (f) {
+      try {
+        var st = fs.statSync(path.join(__dirname, f));
+        return [st.size, st.mtimeMs || 0];
+      } catch (e) { return null; }
+    });
+  }
+  try {
+    var cached = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    var now = fingerprint();
+    if (cached && cached.v === 'ST-EXTDEFER-1' && cached.files &&
+        cached.files.length === now.length &&
+        cached.files.every(function (f, i) {
+          return (!f && !now[i]) ||
+                 (f && now[i] && f[0] === now[i][0] && f[1] === now[i][1]);
+        })) {
+      log('boot', 'extension lazy-load patch cached (skipped file read)');
+      return;
+    }
+  } catch (e) {}
+
+  try {
+    if (!fs.existsSync(abs)) return;
+    var src = fs.readFileSync(abs, 'utf8');
+    if (src.indexOf('__ST-EXT-DEFER') >= 0) {
+      log('boot', 'extension lazy-load patch already present');
+    } else {
+      var A = 'async function activateExtensions() {';
+      var B = '    for (let entry of extensions) {\n        const name = entry[0];';
+      var C = '    if (versionChanged && enableAutoUpdate) {\n        await autoUpdateExtensions(false);\n    }\n\n    await activateExtensions();';
+      if (src.indexOf(A) < 0 || src.indexOf(B) < 0 || src.indexOf(C) < 0) {
+        log('WARN', 'extension lazy-load patch anchors not found, skipped (runtime version mismatch)');
+        return;
+      }
+      var patched = src.replace(A, 'async function activateExtensions(__stOnly) {');
+      patched = patched.replace(B,
+        '    for (let entry of extensions) {\n' +
+        '        if (__stOnly && !__stOnly.has(entry[0])) continue; // __ST-EXT-DEFER\n' +
+        '        const name = entry[0];');
+      var deferBlock = [
+        '    // __ST-EXT-DEFER: 首屏先激活核心扩展，重型/第三方扩展空闲后分批激活',
+        '    await (async () => {',
+        '        const DEFER = /^(tts|vectors|translate|stable-diffusion|third-party\\/)/;',
+        '        let enabled = true;',
+        '        try { enabled = localStorage.getItem(\'__st_ext_defer\') !== \'0\'; } catch (e) {}',
+        '        const allNames = Object.keys(manifests);',
+        '        const deferredSet = new Set(enabled ? allNames.filter(n => DEFER.test(n)) : []);',
+        '        for (const n of allNames) {',
+        '            if (deferredSet.has(n)) continue;',
+        '            const deps = manifests[n] && manifests[n].dependencies;',
+        '            if (Array.isArray(deps) && deps.some(d => deferredSet.has(d))) deferredSet.add(n);',
+        '        }',
+        '        const deferred = allNames.filter(n => deferredSet.has(n));',
+        '        if (!deferred.length) return await activateExtensions();',
+        '        const immediate = new Set(allNames.filter(n => !deferredSet.has(n)));',
+        '        await activateExtensions(immediate);',
+        '        const queue = deferred.slice();',
+        '        const runBatch = () => {',
+        '            const batch = queue.splice(0, 2);',
+        '            if (!batch.length) return;',
+        '            return activateExtensions(new Set(batch))',
+        '                .catch(e => console.warn(\'[ST-EXT-DEFER] batch failed\', e))',
+        '                .finally(() => { if (queue.length) schedule(); });',
+        '        };',
+        '        const schedule = () => {',
+        '            const fire = () => {',
+        '                if (typeof requestIdleCallback === \'function\') requestIdleCallback(runBatch, { timeout: 2000 });',
+        '                else setTimeout(runBatch, 0);',
+        '            };',
+        '            if (document.readyState === \'complete\') fire();',
+        '            else window.addEventListener(\'load\', fire, { once: true });',
+        '        };',
+        '        schedule();',
+        '        console.log(\'[ST-EXT-DEFER] immediate=\' + immediate.size + \', deferred=\' + deferred.length);',
+        '    })();'
+      ].join('\n');
+      patched = patched.replace(C,
+        '    if (versionChanged && enableAutoUpdate) {\n        await autoUpdateExtensions(false);\n    }\n\n' + deferBlock);
+      fs.writeFileSync(abs, patched, 'utf8');
+      log('boot', 'extension lazy-load patch applied to ' + rel);
+    }
+    fs.writeFileSync(marker, JSON.stringify({ v: 'ST-EXTDEFER-1', files: fingerprint() }), 'utf8');
+  } catch (e) {
+    log('WARN', 'extension lazy-load patch skipped: ' + (e && e.stack ? e.stack : String(e)));
+  }
 })();
 
 // ── [首页开关同步] 读取原生首页写入的 home_flags/*.flag，生成前端可访问的 JSON ──

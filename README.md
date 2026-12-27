@@ -25,7 +25,7 @@ bash build-srcpick.sh   # 产物：out/SillyBar-srcpick.apk
 - 选择版本 / 新建实例后自动下载；下载完成自动刷新为「已就绪」（无需重启）
 - **下载固定优先走 Gitee**，失败依次回退 GitHub / ghfast
 - **1 分片 × 8 线程**下载，降低断流
-- 核心酒馆文件原版未动：`assets/patch/bootstrap.cjs` MD5 `d095568f…`
+- **冷启动提速**：首页 0ms 触发 `:node` 后台预热、300ms 首次就绪轮询、`bootstrap.cjs` no-ICU 补丁指纹缓存；`assets/patch/bootstrap.cjs` MD5 `914bc61c…`（详见 `启动流程优化说明.md`）
 
 一键本地构建（依赖 JDK 17 / python3 / curl / unzip，工具自动下载到 `.tools/`）：
 

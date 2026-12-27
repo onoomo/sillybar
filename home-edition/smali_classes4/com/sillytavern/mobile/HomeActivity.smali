@@ -10633,7 +10633,8 @@
 
     invoke-direct {v1, v2, v7}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    invoke-virtual {v1}, Ljava/io/File;->delete()Z
+    # [启动提速/状态一致性] 不再无条件删除 boot_status.json（真启动由 markStart 覆盖）
+    nop
     :try_end_2
     .catchall {:try_start_2 .. :try_end_2} :catchall_2
 
@@ -17559,7 +17560,8 @@
     nop
 
     .line 1112
-    const-wide/16 v2, 0x5dc
+    # [冷启动提速] 首次轮询由 1500ms 缩至 300ms
+    const-wide/16 v2, 0x12c
 
     invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
@@ -20298,7 +20300,8 @@
 
     invoke-direct {v4, p0}, Lcom/sillytavern/mobile/HomeActivity$$ExternalSyntheticLambda34;-><init>(Lcom/sillytavern/mobile/HomeActivity;)V
 
-    const-wide/16 v5, 0x12c
+    # [冷启动提速] 取消 300ms 固定等待：UI 与状态已就绪后立即触发 :node 后台预热
+    const-wide/16 v5, 0x0
 
     invoke-virtual {v3, v4, v5, v6}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 

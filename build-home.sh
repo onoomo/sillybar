@@ -6,7 +6,7 @@
 #   - 原生首页（HomeActivity 作为 LAUNCHER，可启动酒馆）
 #   - 下载固定优先走 Gitee，失败回退 GitHub / ghfast
 #   - 1 分片 × 8 线程下载，下载完成自动刷新为“已就绪”
-#   - 核心酒馆文件原版未动（bootstrap.cjs MD5 d095568f…）
+#   - 冷启动优化版（bootstrap.cjs MD5 914bc61c…）
 #
 # 用法（本地或 CI）：
 #   bash build-home.sh
@@ -64,7 +64,7 @@ test -f "$SRC/apktool.yml" || { echo "ERROR: 缺少 home-edition/apktool.yml"; e
 test -d "$SRC/smali_classes4" || { echo "ERROR: 缺少 smali_classes4"; exit 1; }
 CORE_MD5=$(md5sum "$SRC/assets/patch/bootstrap.cjs" | awk '{print $1}')
 echo "  核心文件 bootstrap.cjs MD5: $CORE_MD5"
-if [ "$CORE_MD5" != "d095568fe681f2b78a45cbeb1426c0e4" ]; then
+if [ "$CORE_MD5" != "914bc61c913155dbbf4aafbe3a314d55" ]; then
   echo "  ERROR: 核心酒馆文件被改动，拒绝构建"; exit 1
 fi
 
@@ -121,7 +121,7 @@ java -jar "$TOOLS/apksigner.jar" verify --verbose "$APK" 2>&1 \
   && echo "  v3 签名: OK" \
   || { echo "  ERROR: v3 签名失败"; exit 1; }
 OUT_MD5=$(unzip -p "$APK" assets/patch/bootstrap.cjs | md5sum | awk '{print $1}')
-[ "$OUT_MD5" = "d095568fe681f2b78a45cbeb1426c0e4" ] \
+[ "$OUT_MD5" = "914bc61c913155dbbf4aafbe3a314d55" ] \
   && echo "  核心文件 MD5: OK ($OUT_MD5)" \
   || { echo "  ERROR: 产物核心文件 MD5 不符"; exit 1; }
 # .so 页对齐校验（防止 INSTALL_FAILED_INVALID_APK）
